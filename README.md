@@ -134,6 +134,30 @@ Scan the QR code with each phone and open the controller page in the browser tha
 - Do not open `/screen/` in Incognito. That window has no saved host token, so the page shows `HOST ACCESS MISSING — OPEN IN THE ORIGINAL BROWSER WINDOW` and the QR stays empty.
 - If Chrome blocks the page before it loads, the LAN IP is missing from the certificate. Regenerate `certs/dev.pem` with the current LAN IP.
 
+### Switching Wi-Fi Networks (Playing at a Friend's House / New Location)
+
+Friends' phones do not need to download or install the certificate again. The `mkcert` root CA is tied to your host computer (your Mac or Windows PC), not the Wi-Fi network.
+
+From the repo root, run the one-liner for your OS to regenerate `certs/dev.pem` for the new LAN IP:
+
+**macOS**
+
+```sh
+mkcert -key-file certs/dev-key.pem -cert-file certs/dev.pem localhost 127.0.0.1 $(ipconfig getifaddr en0 || ipconfig getifaddr en1)
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$lan = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -notmatch 'Loopback|vEthernet' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress; mkcert -key-file certs/dev-key.pem -cert-file certs/dev.pem localhost 127.0.0.1 $lan
+```
+
+Then run `pnpm play`:
+
+```sh
+pnpm play
+```
+
 ## When I Close the Laptop
 
 Press `Ctrl+C` in the terminal running the server.
