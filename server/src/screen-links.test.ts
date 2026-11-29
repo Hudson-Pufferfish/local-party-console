@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { expect, test } from 'vitest';
 import { CONTROLLER_REV } from '../../shared/src/sdp/qr-target.ts';
-import { resolvePublicHost } from './index.ts';
+import { loadLocalEnv, resolvePublicHost } from './index.ts';
 import { screenLinkLines } from './screen-links.ts';
 
 test('formats categorized startup banner with standalone clickable URLs', () => {
@@ -62,4 +65,29 @@ test('resolves public host with DUCKDNS_DOMAIN > HOST_DOMAIN > LAN IP fallback',
   expect(
     resolvePublicHost({}, () => '127.0.0.1'),
   ).toBe('127.0.0.1');
+});
+
+test('loads .env.local without overwriting existing env vars and ignores missing file', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'lpc-env-'));
+  const prevDomain = process.env.DUCKDNS_DOMAIN;
+  const prevHost = process.env.HOST_DOMAIN;
+  try {
+    expect(() => loadLocalEnv(path.join(dir, 'missing.env'))).not.toThrow();
+
+    const envFile = path.join(dir, '.env.local');
+    writeFileSync(envFile, '# DuckDNS config\nDUCKDNS_DOMAIN=dorm-party\nHOST_DOMAIN=file.local\n');
+    delete process.env.DUCKDNS_DOMAIN;
+    process.env.HOST_DOMAIN = 'shell.local';
+
+    loadLocalEnv(envFile);
+    expect(process.env.DUCKDNS_DOMAIN).toBe('dorm-party');
+    expect(process.env.HOST_DOMAIN).toBe('shell.local');
+    expect(resolvePublicHost(process.env, () => '10.0.0.1')).toBe('dorm-party.duckdns.org');
+  } finally {
+    if (prevDomain === undefined) delete process.env.DUCKDNS_DOMAIN;
+    else process.env.DUCKDNS_DOMAIN = prevDomain;
+    if (prevHost === undefined) delete process.env.HOST_DOMAIN;
+    else process.env.HOST_DOMAIN = prevHost;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

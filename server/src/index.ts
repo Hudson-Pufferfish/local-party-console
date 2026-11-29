@@ -10,6 +10,12 @@ import { screenLinkLines } from './screen-links.ts';
 
 const CERT_PATH = path.resolve(import.meta.dirname, '../../certs/dev.pem');
 const KEY_PATH = path.resolve(import.meta.dirname, '../../certs/dev-key.pem');
+const ENV_LOCAL_PATH = path.resolve(import.meta.dirname, '../../.env.local');
+
+export function loadLocalEnv(envPath: string = ENV_LOCAL_PATH): void {
+  if (!existsSync(envPath)) return;
+  process.loadEnvFile(envPath);
+}
 
 export interface RelayHandle {
   port: number;
@@ -112,6 +118,7 @@ export async function startRelay(): Promise<RelayHandle> {
 }
 
 export async function start(): Promise<void> {
+  loadLocalEnv();
   if (!existsSync(CERT_PATH) || !existsSync(KEY_PATH)) {
     throw new Error('Refusing to start. Missing certs/dev.pem or certs/dev-key.pem.');
   }
