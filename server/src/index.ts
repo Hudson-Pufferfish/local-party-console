@@ -75,9 +75,10 @@ function addRoutes(app: FastifyInstance, store: RoomStore): void {
   app.post('/api/rooms', async () => createRoom(store));
   app.get('/api/host', async (request) => {
     const lanIp = isRfc1918(request.hostname) ? request.hostname : firstNonInternalIpv4();
+    const publicHost = resolvePublicHost(process.env, () => lanIp);
     const address = app.server.address();
     const port = typeof address === 'object' && address !== null ? address.port : listenPort();
-    return { lanIp, port };
+    return { lanIp, publicHost, port };
   });
 }
 

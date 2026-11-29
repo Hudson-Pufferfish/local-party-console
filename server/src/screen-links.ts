@@ -1,6 +1,9 @@
 import { qrTarget } from '../../shared/src/sdp/qr-target.ts';
 
-const TEAM_VIEWS = ['team-1', 'team-2'] as const;
+const TEAM_VIEWS = [
+  { label: 'Team 1:', view: 'team-1' },
+  { label: 'Team 2:', view: 'team-2' },
+] as const;
 const MIN_BOX_INNER_WIDTH = 58;
 
 export function screenLinkLines(
@@ -27,10 +30,18 @@ export function screenLinkLines(
     screenUrl('127.0.0.1', port, roomId, hostToken, 'holistic'),
     '',
     '3. MULTI-SCREEN (Optional Team Monitors: team-1, team-2)',
-    ...TEAM_VIEWS.map((view) => screenUrl(host, port, roomId, hostToken, view)),
+    ...TEAM_VIEWS.flatMap(({ label, view }) => [
+      label,
+      screenUrl(host, port, roomId, hostToken, view),
+    ]),
     '',
     '4. DIRECT CONTROLLER URL (phone fallback)',
     qrTarget(host, port, encodeURIComponent(roomId)),
+    '',
+    '👉 COPY ONE OF THE LINKS ABOVE DEPENDING ON YOUR GAME SETUP TO YOUR BROWSER:',
+    '   • Standard Living Room / TV: Copy Link #1 (Main Display - Holistic View)',
+    '   • Laptop Solo Testing: Copy Link #2 (Local Host)',
+    '   • Multi-Monitor / Split-Screen: Copy Team 1 or Team 2 for dedicated monitors',
   ];
 }
 

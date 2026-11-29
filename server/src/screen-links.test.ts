@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { CONTROLLER_REV } from '../../shared/src/sdp/qr-target.ts';
-import { loadLocalEnv, resolvePublicHost } from './index.ts';
+import { loadLocalEnv, resolvePublicHost, startRelay } from './index.ts';
 import { screenLinkLines } from './screen-links.ts';
 
-test('formats categorized startup banner with standalone clickable URLs', () => {
+test('formats categorized startup banner with labeled multi-screen links, standalone URLs, and copy guide', () => {
   const host = 'living-room.duckdns.org';
   const lines = screenLinkLines(host, 8443, 'ABCD', 'abc');
 
@@ -36,9 +36,73 @@ test('formats categorized startup banner with standalone clickable URLs', () => 
 
   expect(lines[headingIndices[0] + 1]).toBe(urlLines[0]);
   expect(lines[headingIndices[1] + 1]).toBe(urlLines[1]);
-  expect(lines[headingIndices[2] + 1]).toBe(urlLines[2]);
-  expect(lines[headingIndices[2] + 2]).toBe(urlLines[3]);
+  expect(lines[headingIndices[2] + 1]).toBe('Team 1:');
+  expect(lines[headingIndices[2] + 2]).toBe(urlLines[2]);
+  expect(lines[headingIndices[2] + 3]).toBe('Team 2:');
+  expect(lines[headingIndices[2] + 4]).toBe(urlLines[3]);
   expect(lines[headingIndices[3] + 1]).toBe(urlLines[4]);
+
+  const guideLines = [
+    '👉 COPY ONE OF THE LINKS ABOVE DEPENDING ON YOUR GAME SETUP TO YOUR BROWSER:',
+    '   • Standard Living Room / TV: Copy Link #1 (Main Display - Holistic View)',
+    '   • Laptop Solo Testing: Copy Link #2 (Local Host)',
+    '   • Multi-Monitor / Split-Screen: Copy Team 1 or Team 2 for dedicated monitors',
+  ];
+  const guideStart = lines.indexOf(guideLines[0]);
+  expect(guideStart).toBeGreaterThan(headingIndices[3] + 1);
+  expect(lines.slice(guideStart, guideStart + guideLines.length)).toEqual(guideLines);
+});
+
+test('GET /api/host returns publicHost alongside numeric lanIp and port', async () => {
+  const prevDuck = process.env.DUCKDNS_DOMAIN;
+  const prevHost = process.env.HOST_DOMAIN;
+  const relay = await startRelay();
+  try {
+    process.env.DUCKDNS_DOMAIN = 'hudson-party';
+    delete process.env.HOST_DOMAIN;
+
+    const withDuck = await fetch(`http://127.0.0.1:${relay.port}/api/host`);
+    expect(withDuck.status).toBe(200);
+    const duckBody = (await withDuck.json()) as {
+      lanIp: string;
+      publicHost: string;
+      port: number;
+    };
+    expect(duckBody.lanIp).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+    expect(duckBody.publicHost).toBe('hudson-party.duckdns.org');
+    expect(duckBody.port).toBe(relay.port);
+
+    delete process.env.DUCKDNS_DOMAIN;
+    process.env.HOST_DOMAIN = 'party-box.local';
+    const withCustom = await fetch(`http://127.0.0.1:${relay.port}/api/host`);
+    expect(withCustom.status).toBe(200);
+    const customBody = (await withCustom.json()) as {
+      lanIp: string;
+      publicHost: string;
+      port: number;
+    };
+    expect(customBody.lanIp).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+    expect(customBody.publicHost).toBe('party-box.local');
+    expect(customBody.port).toBe(relay.port);
+
+    delete process.env.HOST_DOMAIN;
+    const withFallback = await fetch(`http://127.0.0.1:${relay.port}/api/host`);
+    expect(withFallback.status).toBe(200);
+    const fallbackBody = (await withFallback.json()) as {
+      lanIp: string;
+      publicHost: string;
+      port: number;
+    };
+    expect(fallbackBody.lanIp).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+    expect(fallbackBody.publicHost).toBe(fallbackBody.lanIp);
+    expect(fallbackBody.port).toBe(relay.port);
+  } finally {
+    if (prevDuck === undefined) delete process.env.DUCKDNS_DOMAIN;
+    else process.env.DUCKDNS_DOMAIN = prevDuck;
+    if (prevHost === undefined) delete process.env.HOST_DOMAIN;
+    else process.env.HOST_DOMAIN = prevHost;
+    await relay.close();
+  }
 });
 
 test('resolves public host with DUCKDNS_DOMAIN > HOST_DOMAIN > LAN IP fallback', () => {

@@ -1,0 +1,211 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { CONTROLLER_REV } from '../../shared/src/sdp/qr-target.ts';
+import { startSession } from './session.ts';
+import { resetTabLocksForTest } from './sim-lock.ts';
+
+class MockSocket extends EventTarget {
+  static OPEN = 1;
+  binaryType = 'arraybuffer';
+  readyState = MockSocket.OPEN;
+  sent: string[] = [];
+  constructor(_url: string) {
+    super();
+    sockets.push(this);
+  }
+  send(data: string): void {
+    this.sent.push(data);
+  }
+  close(): void {}
+}
+
+class MockChannel {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  postMessage(): void {}
+  close(): void {}
+}
+
+class MockPeerConnection extends EventTarget {
+  iceGatheringState: RTCIceGatheringState = 'complete';
+  signalingState: RTCSignalingState = 'stable';
+  localDescription: RTCSessionDescriptionInit | null = null;
+  onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+
+  createDataChannel(): RTCDataChannel {
+    return {
+      binaryType: 'arraybuffer',
+      onmessage: null,
+      close() {},
+    } as unknown as RTCDataChannel;
+  }
+
+  async createOffer(): Promise<RTCSessionDescriptionInit> {
+    return {
+      type: 'offer',
+      sdp: [
+        'v=0',
+        'a=candidate:1 1 udp 2122260223 host-mdns.local 54321 typ host',
+        '',
+      ].join('\r\n'),
+    };
+  }
+
+  async setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+    if (desc.type === 'rollback') {
+      this.signalingState = 'stable';
+      return;
+    }
+    this.localDescription = desc;
+    this.signalingState = 'have-local-offer';
+  }
+
+  close(): void {}
+}
+
+const sockets: MockSocket[] = [];
+
+function setupBrowserEnv(hostBody: Record<string, unknown>): void {
+  sockets.length = 0;
+  const memory = new Map<string, string>([['party-host-ABCD', 'host-secret']]);
+  const win = Object.assign(new EventTarget(), {
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  });
+
+  globalThis.window = win as unknown as Window & typeof globalThis;
+  vi.stubGlobal('location', {
+    search: '?room=ABCD&view=holistic',
+    host: 'hudson-party.duckdns.org:8443',
+    pathname: '/screen',
+  });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+  });
+  vi.stubGlobal('navigator', {
+    locks: {
+      request: (
+        _name: string,
+        _options: LockOptions,
+        cb: (lock: Lock | null) => Promise<void> | void,
+      ) => Promise.resolve(cb({ name: _name, mode: 'exclusive' } as Lock)),
+    },
+  });
+  vi.stubGlobal('WebSocket', MockSocket);
+  vi.stubGlobal('BroadcastChannel', MockChannel);
+  vi.stubGlobal('RTCPeerConnection', MockPeerConnection);
+  vi.stubGlobal('fetch', async () => ({
+    ok: true,
+    json: async () => hostBody,
+  }));
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 6; i += 1) {
+    await Promise.resolve();
+  }
+}
+
+afterEach(() => {
+  resetTabLocksForTest();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(globalThis, 'window');
+});
+
+test('uses publicHost for QR target while keeping numeric lanIp for WebRTC SDP munging', async () => {
+  setupBrowserEnv({
+    lanIp: '192.168.1.42',
+    publicHost: 'hudson-party.duckdns.org',
+    port: 8443,
+  });
+
+  let qrUrl = '';
+  const session = startSession({
+    setRoomId() {},
+    setQrUrl(value) {
+      qrUrl = value;
+    },
+    setPlayers() {},
+    setPrimary() {},
+    setSdpWarning() {},
+    setStandby() {},
+    setMatch() {},
+    setMatchOver() {},
+    setScoreRows() {},
+    setBanner() {},
+    setNotice() {},
+    setSelectedId() {},
+    setBotLobby() {},
+  });
+
+  try {
+    const socket = sockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    socket.dispatchEvent(new Event('open'));
+    await flushMicrotasks();
+
+    expect(qrUrl).toBe(`https://hudson-party.duckdns.org:8443/controller?rev=${CONTROLLER_REV}&room=ABCD`);
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:players',
+        payload: {
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00', teamId: null, connected: true }],
+        },
+      }),
+    }));
+    await flushMicrotasks();
+
+    const offerFrame = socket.sent
+      .map((raw) => JSON.parse(raw) as { type: string; payload?: { toSlot?: number; sdp?: string } })
+      .find((frame) => frame.type === 'signal:offer');
+    expect(offerFrame).toBeDefined();
+    expect(offerFrame?.payload?.toSlot).toBe(0);
+    expect(offerFrame?.payload?.sdp).toContain('192.168.1.42');
+    expect(offerFrame?.payload?.sdp).not.toContain('hudson-party.duckdns.org');
+  } finally {
+    session.stop();
+  }
+});
+
+test('falls back to numeric lanIp for QR target when publicHost is absent or blank', async () => {
+  for (const hostBody of [
+    { lanIp: '192.168.1.42', port: 8443 },
+    { lanIp: '10.0.0.72', publicHost: '   ', port: 8443 },
+  ]) {
+    resetTabLocksForTest();
+    setupBrowserEnv(hostBody);
+
+    let qrUrl = '';
+    const session = startSession({
+      setRoomId() {},
+      setQrUrl(value) {
+        qrUrl = value;
+      },
+      setPlayers() {},
+      setPrimary() {},
+      setSdpWarning() {},
+      setStandby() {},
+      setMatch() {},
+      setMatchOver() {},
+      setScoreRows() {},
+      setBanner() {},
+      setNotice() {},
+      setSelectedId() {},
+      setBotLobby() {},
+    });
+
+    try {
+      await flushMicrotasks();
+      expect(qrUrl).toBe(`https://${hostBody.lanIp}:8443/controller?rev=${CONTROLLER_REV}&room=ABCD`);
+    } finally {
+      session.stop();
+    }
+  }
+});

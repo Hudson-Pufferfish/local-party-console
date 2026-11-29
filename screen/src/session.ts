@@ -819,10 +819,16 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
       handlers.setNotice('SERVER OFFLINE — START THE HOST SERVER AND RELOAD');
       return;
     }
-    const body = await response.json() as { lanIp?: unknown; port?: unknown };
+    const body = (await response.json()) as {
+      lanIp?: unknown;
+      publicHost?: unknown;
+      port?: unknown;
+    };
     if (typeof body.lanIp !== 'string' || typeof body.port !== 'number') return;
+    const rawPublicHost = typeof body.publicHost === 'string' ? body.publicHost.trim() : '';
+    const qrHost = rawPublicHost !== '' ? rawPublicHost : body.lanIp;
     lanIp = body.lanIp;
-    qrUrl = qrTarget(body.lanIp, body.port, room);
+    qrUrl = qrTarget(qrHost, body.port, room);
     handlers.setQrUrl(qrUrl);
     paintQr();
     offerConnected();
