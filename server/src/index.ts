@@ -39,6 +39,24 @@ export function firstNonInternalIpv4(): string {
   return '127.0.0.1';
 }
 
+const DUCKDNS_SUFFIX = '.duckdns.org';
+
+export function resolvePublicHost(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  fallbackHost: () => string = firstNonInternalIpv4,
+): string {
+  const duckdnsRaw = env.DUCKDNS_DOMAIN?.trim() ?? '';
+  if (duckdnsRaw !== '') {
+    const base = duckdnsRaw.toLowerCase().endsWith(DUCKDNS_SUFFIX)
+      ? duckdnsRaw.slice(0, -DUCKDNS_SUFFIX.length)
+      : duckdnsRaw;
+    if (base !== '') return `${base}${DUCKDNS_SUFFIX}`;
+  }
+  const hostDomain = env.HOST_DOMAIN?.trim() ?? '';
+  if (hostDomain !== '') return hostDomain;
+  return fallbackHost();
+}
+
 function listenPort(): number {
   const raw = process.env.PORT;
   if (raw === undefined || raw === '') return 8443;
@@ -106,7 +124,8 @@ export async function start(): Promise<void> {
   const address = app.server.address();
   const port = typeof address === 'object' && address !== null ? address.port : listenPort();
   const created = createRoom(store);
-  for (const line of screenLinkLines(firstNonInternalIpv4(), port, created.roomId, created.hostToken)) {
+  const publicHost = resolvePublicHost();
+  for (const line of screenLinkLines(publicHost, port, created.roomId, created.hostToken)) {
     console.log(line);
   }
 }

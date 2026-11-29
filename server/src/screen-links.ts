@@ -1,24 +1,40 @@
-const VIEWS = ['holistic', 'team-1', 'team-2'] as const;
+import { qrTarget } from '../../shared/src/sdp/qr-target.ts';
+
+const TEAM_VIEWS = ['team-1', 'team-2'] as const;
+const MIN_BOX_INNER_WIDTH = 58;
 
 export function screenLinkLines(
-  lanIp: string,
+  host: string,
   port: number,
   roomId: string,
   hostToken: string,
 ): string[] {
-  const lines = [
-    linkLine('holistic', lanIp, port, roomId, hostToken, 'holistic'),
-    linkLine('local', '127.0.0.1', port, roomId, hostToken, 'holistic'),
+  const title = 'LOCAL PARTY CONSOLE';
+  const meta = `[ROOM: ${roomId}] | Host Domain: ${host}`;
+  const innerWidth = Math.max(MIN_BOX_INNER_WIDTH, title.length, meta.length);
+  const border = '═'.repeat(innerWidth + 4);
+
+  return [
+    `╔${border}╗`,
+    `║  ${title.padEnd(innerWidth, ' ')}  ║`,
+    `║  ${meta.padEnd(innerWidth, ' ')}  ║`,
+    `╚${border}╝`,
+    '',
+    '1. MAIN DISPLAY (TV / Living Room Holistic View)',
+    screenUrl(host, port, roomId, hostToken, 'holistic'),
+    '',
+    '2. LOCAL HOST (Laptop Loopback 127.0.0.1)',
+    screenUrl('127.0.0.1', port, roomId, hostToken, 'holistic'),
+    '',
+    '3. MULTI-SCREEN (Optional Team Monitors: team-1, team-2)',
+    ...TEAM_VIEWS.map((view) => screenUrl(host, port, roomId, hostToken, view)),
+    '',
+    '4. DIRECT CONTROLLER URL (phone fallback)',
+    qrTarget(host, port, encodeURIComponent(roomId)),
   ];
-  for (const view of VIEWS) {
-    if (view === 'holistic') continue;
-    lines.push(linkLine(view, lanIp, port, roomId, hostToken, view));
-  }
-  return lines;
 }
 
-function linkLine(
-  label: string,
+function screenUrl(
   host: string,
   port: number,
   roomId: string,
@@ -26,5 +42,5 @@ function linkLine(
   view: string,
 ): string {
   const query = `room=${encodeURIComponent(roomId)}&view=${encodeURIComponent(view)}&hostToken=${encodeURIComponent(hostToken)}`;
-  return `${label.padEnd(8, ' ')}  https://${host}:${port}/screen/?${query}`;
+  return `https://${host}:${port}/screen/?${query}`;
 }
