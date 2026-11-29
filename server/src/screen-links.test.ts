@@ -14,11 +14,16 @@ test('formats categorized startup banner with labeled multi-screen links, standa
   expect(new Set(headerLines.map((line) => line.length)).size).toBe(1);
   expect(headerLines.some((line) => line.includes(`[ROOM: ABCD] | Host Domain: ${host}`))).toBe(true);
 
+  const output = lines.join('\n');
+  expect(output).not.toContain('127.0.0.1');
+  expect(output).not.toContain('LOCAL HOST');
+  expect(output).not.toContain('Link #2');
+  expect(output).not.toContain('Local Host');
+
   const headings = [
     '1. MAIN DISPLAY (TV / Living Room Holistic View)',
-    '2. LOCAL HOST (Laptop Loopback 127.0.0.1)',
-    '3. MULTI-SCREEN (Optional Team Monitors: team-1, team-2)',
-    '4. DIRECT CONTROLLER URL (phone fallback)',
+    '2. MULTI-SCREEN (Optional Team Monitors: team-1, team-2)',
+    '3. DIRECT CONTROLLER URL (phone fallback)',
   ];
   const headingIndices = headings.map((heading) => lines.indexOf(heading));
   expect(headingIndices.every((index) => index > 3)).toBe(true);
@@ -27,7 +32,6 @@ test('formats categorized startup banner with labeled multi-screen links, standa
   const urlLines = lines.filter((line) => line.includes('https://'));
   expect(urlLines).toEqual([
     `https://${host}:8443/screen/?room=ABCD&view=holistic&hostToken=abc`,
-    'https://127.0.0.1:8443/screen/?room=ABCD&view=holistic&hostToken=abc',
     `https://${host}:8443/screen/?room=ABCD&view=team-1&hostToken=abc`,
     `https://${host}:8443/screen/?room=ABCD&view=team-2&hostToken=abc`,
     `https://${host}:8443/controller?rev=${CONTROLLER_REV}&room=ABCD`,
@@ -35,22 +39,20 @@ test('formats categorized startup banner with labeled multi-screen links, standa
   expect(urlLines.every((line) => line === line.trim() && !/\s/.test(line))).toBe(true);
 
   expect(lines[headingIndices[0] + 1]).toBe(urlLines[0]);
-  expect(lines[headingIndices[1] + 1]).toBe(urlLines[1]);
-  expect(lines[headingIndices[2] + 1]).toBe('Team 1:');
-  expect(lines[headingIndices[2] + 2]).toBe(urlLines[2]);
-  expect(lines[headingIndices[2] + 3]).toBe('Team 2:');
-  expect(lines[headingIndices[2] + 4]).toBe(urlLines[3]);
-  expect(lines[headingIndices[3] + 1]).toBe(urlLines[4]);
+  expect(lines[headingIndices[1] + 1]).toBe('Team 1:');
+  expect(lines[headingIndices[1] + 2]).toBe(urlLines[1]);
+  expect(lines[headingIndices[1] + 3]).toBe('Team 2:');
+  expect(lines[headingIndices[1] + 4]).toBe(urlLines[2]);
+  expect(lines[headingIndices[2] + 1]).toBe(urlLines[3]);
 
   const guideLines = [
     '👉 COPY ONE OF THE LINKS ABOVE DEPENDING ON YOUR GAME SETUP TO YOUR BROWSER:',
     '   • Standard Living Room / TV: Copy Link #1 (Main Display - Holistic View)',
-    '   • Laptop Solo Testing: Copy Link #2 (Local Host)',
     '   • Multi-Monitor / Split-Screen: Copy Team 1 or Team 2 for dedicated monitors',
   ];
   const guideStart = lines.indexOf(guideLines[0]);
-  expect(guideStart).toBeGreaterThan(headingIndices[3] + 1);
-  expect(lines.slice(guideStart, guideStart + guideLines.length)).toEqual(guideLines);
+  expect(guideStart).toBeGreaterThan(headingIndices[2] + 1);
+  expect(lines.slice(guideStart)).toEqual(guideLines);
 });
 
 test('GET /api/host returns publicHost alongside numeric lanIp and port', async () => {

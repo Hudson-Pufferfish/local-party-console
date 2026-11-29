@@ -74,8 +74,7 @@ The server loads `.env.local` automatically and listens on `0.0.0.0:8443`. Your 
 
 1. Copy one of the printed links into a normal Chrome window depending on your game setup:
    - **Standard Living Room / TV:** Copy **Link #1 (Main Display - Holistic View)** (`https://<your-subdomain>.duckdns.org:8443/screen/?...`).
-   - **Laptop Solo Testing:** Copy **Link #2 (Local Host)** (`https://127.0.0.1:8443/screen/?...`).
-   - **Multi-Monitor / Split-Screen Team Games:** Copy **Team 1** and **Team 2** from section #3 onto your dedicated external monitors.
+   - **Multi-Monitor / Split-Screen Team Games:** Copy **Team 1** and **Team 2** from section #2 onto your dedicated external monitors.
 2. Scan the on-screen QR code with your phone camera to join and play. Because the server uses a real Let's Encrypt certificate, every phone gets a green HTTPS padlock with zero downloads and zero certificate warnings.
 3. Pick a game and press Start. With the bot count at 0, Start stays disabled until at least 2 players join.
 
