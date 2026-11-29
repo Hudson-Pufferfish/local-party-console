@@ -8,6 +8,7 @@ This document records durable architectural decisions for `local-party-console`.
 | :--- | :--- | :--- | :--- |
 | [ADR-001](#adr-001-zero-config-lan-webrtc-server-assisted-p2p-without-stunturn) | Zero-Config LAN WebRTC: Server-Assisted P2P Without STUN/TURN | Accepted | 2026-11-24 |
 | [ADR-002](#adr-002-multi-button-input-loss-protection-toggle-bits-vs-rolling-window) | Multi-Button Input Loss Protection: Toggle Bits vs Rolling Window | Accepted | 2026-11-25 |
+| [ADR-003](#adr-003-local-https-provisioning-public-split-brain-dns-duckdns-vs-custom-root-ca-mkcert) | Local HTTPS Provisioning: Public Split-Brain DNS (DuckDNS) vs. Custom Root CA (mkcert) | Accepted | 2026-11-28 |
 
 ---
 
@@ -367,3 +368,44 @@ Time 50ms:   Player keeps steering.
 - [controller/src/send-input.ts](../controller/src/send-input.ts)
 - [screen/src/host-loop.ts](../screen/src/host-loop.ts)
 - [specifications/SPEC.md](../specifications/SPEC.md)
+
+---
+
+## ADR-003: Local HTTPS Provisioning: Public Split-Brain DNS (DuckDNS) vs. Custom Root CA (mkcert)
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+
+### Context & Problem
+
+Mobile browsers enforce Secure Contexts (`https://`) on non-localhost origins for key party-console APIs:
+- Encrypted WebSockets (`wss://`) for lobby signaling and input fallback.
+- Screen Wake Lock so phone controllers do not sleep mid-match.
+- WebRTC peer connections (`RTCPeerConnection`).
+
+Because guest phones connect over LAN Wi-Fi to the host laptop, the local Fastify server (`:8443`) must serve a browser-trusted TLS certificate without exposing game traffic to the public internet.
+
+### Evaluated Options
+
+| Criteria | Option A: Custom Local Root CA (`mkcert`) — Historical Prototype | Option B: Public Split-Brain DNS (DuckDNS + Let's Encrypt) — Accepted |
+| :--- | :--- | :--- |
+| **Certificate Issuer** | Self-generated Root CA on the host laptop (`rootCA.pem` / `rootCA-key.pem`). | Publicly trusted CA (Let's Encrypt) via automated DNS-01 validation (`certbot-dns-duckdns`). |
+| **Guest Onboarding** | High friction: every friend must download a CA profile and enable **Full Root Trust** in iOS/Android settings. | Zero friction: friends scan the QR code and get a valid green padlock immediately. |
+| **Security Blast Radius** | **Unbounded ("Blank Check"):** a leaked `rootCA-key.pem` can forge valid HTTPS certificates for any site (`google.com`, banks) on every guest phone. | **Strictly scoped:** the leaf cert covers only `<subdomain>.duckdns.org` and uses factory-installed OS trust stores. |
+| **Gameplay Traffic Path** | 100% local LAN Wi-Fi. | 100% local LAN Wi-Fi after one DNS lookup (`<subdomain>.duckdns.org` -> `192.168.x.x`). |
+| **Operational Trade-Off** | Works completely offline, but creates unacceptable security and social-engineering risk. | Needs internet for 90-day renewal and initial DNS lookup; campus routers with DNS rebinding protection need a travel router or phone hotspot. |
+
+### Decision
+
+Adopt **Option B: Public Split-Brain DNS (DuckDNS + Let's Encrypt)** as the standard platform architecture. Automated setup scripts (`scripts/setup-ssl.sh` and `scripts/setup-ssl.ps1`) issue a real 90-day Let's Encrypt certificate via DNS-01 and point `<subdomain>.duckdns.org` to the host laptop's RFC 1918 LAN IP. Guest phones never install custom root profiles, and all live HTTPS, `wss://`, and WebRTC game traffic stays on local Wi-Fi.
+
+For the full PKI breakdown, MITM attack diagrams, and security trade-offs, read [`docs/security-risk.md`](./security-risk.md).
+
+### References
+
+- [docs/security-risk.md](./security-risk.md)
+- [scripts/setup-ssl.sh](../scripts/setup-ssl.sh)
+- [scripts/setup-ssl.ps1](../scripts/setup-ssl.ps1)
+- [shared/src/sdp/qr-target.ts](../shared/src/sdp/qr-target.ts)
+- [server/src/index.ts](../server/src/index.ts)
+- [README.md](../README.md)
