@@ -9,6 +9,7 @@ import {
   BOMB_PLAYER_STRIDE as STRIDE,
   BOMB_ROUND_FLAG as RF,
 } from './constants.ts';
+import { shortTag } from '@shared';
 
 const SLOTS = C.maxPlayers;
 const FALLBACK_COLOR = '#111111';
@@ -159,20 +160,7 @@ export function scoreRules(state: Float32Array): ScoreRules | null {
   return { guide: BOMB_GUIDE, rows };
 }
 
-export function shortTag(name: string, slot: number): string {
-  let letters = '';
-  const raw = name.toUpperCase();
-  for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    const digit = code >= 48 && code <= 57;
-    const alpha = code >= 65 && code <= 90;
-    if (!digit && !alpha) continue;
-    letters += raw.charAt(index);
-    if (letters.length === 6) break;
-  }
-  if (letters.length > 0) return letters;
-  return `P${slot + 1}`;
-}
+export { shortTag };
 
 export function scoreboardRows(
   state: Float32Array,
