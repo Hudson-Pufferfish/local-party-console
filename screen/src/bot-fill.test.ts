@@ -261,6 +261,24 @@ it('rosterForStart assigns lowest-available unique P{X} bot names avoiding human
   expect(rosterD?.botNames).toEqual(['', '', 'P2', 'P3', '', '', '', '']);
 });
 
+it('rosterForStart avoids bot name collisions with player shortTag fallbacks', () => {
+  const named = (index: number, name: string): PlayerSlot => ({
+    index,
+    name,
+    color: '#111111',
+    teamId: null,
+    connected: true,
+  });
+
+  // Symbol-only name at slot 0 resolves via shortTag to P1 -> bot must not take P1
+  const symbolRoster = rosterForStart([named(0, '!!!')], SUMO, 1);
+  expect(symbolRoster?.botNames).toEqual(['', 'P2', '', '', '', '', '', '']);
+
+  // Spaced/punctuated names whose shortTag resolves to P1/P2 -> bot skips both
+  const tagRoster = rosterForStart([named(0, 'p-1'), named(1, 'P 2')], SUMO, 1);
+  expect(tagRoster?.botNames).toEqual(['', '', 'P3', '', '', '', '', '']);
+});
+
 it('createBotFill forwards sim.auxState to writeBotInput', () => {
   const auxState = new Uint8Array(16);
   auxState[5] = 7;

@@ -1,3 +1,5 @@
+import type { NameRejectReason } from '../name-service.ts';
+
 export interface Envelope {
   type: string;
   roomId: string;
@@ -18,7 +20,7 @@ export interface RoomKickedPayload {
   reason: 'kicked';
 }
 
-export type RoomRejectReason = 'EMPTY' | 'DUPLICATE' | 'MATCH_IN_PROGRESS';
+export type RoomRejectReason = NameRejectReason | 'MATCH_IN_PROGRESS';
 
 export interface RoomRejectedPayload {
   reason: RoomRejectReason;

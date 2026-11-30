@@ -1,13 +1,16 @@
 import {
   normalizeName,
   validatePlayerName,
-} from '../../shared/src/name-service.ts';
-import { ntpOffset } from '../../shared/src/sync/clock.ts';
-import { HEARTBEAT_MS } from '../../shared/src/sync/heartbeat.ts';
-import { WINDOW_MS, nextDelayMs } from '../../shared/src/sync/tdma.ts';
-import { routeFastInput, type FastInputRoute } from '../../shared/src/transport/policy.ts';
-import type { RoomPhase, RoomRejectReason } from '../../shared/src/types/envelope.ts';
-import { isGameControlMessageType } from '../../shared/src/types/game-control.ts';
+} from '@shared';
+import { ntpOffset } from '@shared/sync/clock';
+import { HEARTBEAT_MS } from '@shared/sync/heartbeat';
+import { WINDOW_MS, nextDelayMs } from '@shared/sync/tdma';
+import { routeFastInput, type FastInputRoute } from '@shared/transport/policy';
+import {
+  isGameControlMessageType,
+  type RoomPhase,
+  type RoomRejectReason,
+} from '@shared/types';
 import {
   bindTransport,
   flushHeartbeat,
@@ -45,6 +48,7 @@ export type SendResult = 'open' | 'queued' | 'closed';
 export const LINK_DOWN_NOTICE = 'DISCONNECTED FROM HOST — CHECK WI-FI OR RELOAD';
 export const EMPTY_NAME_NOTICE = 'ENTER AT LEAST 1 CHARACTER';
 export const DUPLICATE_NAME_NOTICE = 'NAME ALREADY TAKEN — CHOOSE ANOTHER';
+export const INVALID_CHARACTERS_NOTICE = 'LETTERS AND NUMBERS ONLY';
 export const MATCH_IN_PROGRESS_NOTICE = 'MATCH IN PROGRESS — CANNOT JOIN MID-GAME';
 
 export function joinNotice(result: SendResult | 'missing'): string {
@@ -54,9 +58,20 @@ export function joinNotice(result: SendResult | 'missing'): string {
 }
 
 export function rejectNotice(reason: RoomRejectReason): string {
-  if (reason === 'DUPLICATE') return DUPLICATE_NAME_NOTICE;
-  if (reason === 'MATCH_IN_PROGRESS') return MATCH_IN_PROGRESS_NOTICE;
-  return EMPTY_NAME_NOTICE;
+  switch (reason) {
+    case 'EMPTY':
+      return EMPTY_NAME_NOTICE;
+    case 'DUPLICATE':
+      return DUPLICATE_NAME_NOTICE;
+    case 'INVALID_CHARACTERS':
+      return INVALID_CHARACTERS_NOTICE;
+    case 'MATCH_IN_PROGRESS':
+      return MATCH_IN_PROGRESS_NOTICE;
+    default: {
+      const exhaustive: never = reason;
+      return exhaustive;
+    }
+  }
 }
 
 export function prepareJoinName(
@@ -609,7 +624,10 @@ function readPhase(payload: unknown): RoomPhase | null {
 function readRejectReason(payload: unknown): RoomRejectReason | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const reason = (payload as { reason?: unknown }).reason;
-  return reason === 'EMPTY' || reason === 'DUPLICATE' || reason === 'MATCH_IN_PROGRESS'
+  return reason === 'EMPTY'
+    || reason === 'DUPLICATE'
+    || reason === 'INVALID_CHARACTERS'
+    || reason === 'MATCH_IN_PROGRESS'
     ? reason
     : null;
 }
