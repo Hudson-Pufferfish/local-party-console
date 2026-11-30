@@ -1,3 +1,4 @@
+import { ORDINALS } from '@shared';
 import { For, Show, type VoidComponent } from 'solid-js';
 import type { RoundPanelMode, RoundPanelRankRow } from './round-panel-model.ts';
 import type { ScoreRow, ScoreRules } from './register-games.ts';
@@ -145,8 +146,6 @@ export const RoundRanking: VoidComponent<{
     </aside>
   );
 };
-
-const ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'] as const;
 
 function ordinalLabel(place: number): string {
   if (place >= 1 && place <= 8) {

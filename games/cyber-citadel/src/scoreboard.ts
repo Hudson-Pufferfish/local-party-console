@@ -7,35 +7,18 @@ import {
   CYBER_PLAYER_OFFSET,
 } from './constants.ts';
 import { playerBase } from './state.ts';
-import { shortTag } from '@shared';
+import {
+  shortTag,
+  type ScorePlayerStatus,
+  type ScoreRow,
+  type ScoreRuleRow,
+  type ScoreRules,
+} from '@shared';
 
 const FALLBACK_COLOR = '#111111';
 
-export interface ScoreRow {
-  readonly slot: number;
-  readonly color: string;
-  readonly name: string;
-  readonly score: number | string;
-  readonly status?: 'LIVE' | 'AWAY';
-  readonly ratio?: number;
-}
-
-export interface ScorePlayerStatus {
-  readonly index: number;
-  readonly connected: boolean;
-}
-
-export interface ScoreRuleRow {
-  readonly label: string;
-  readonly value: string;
-}
-
-export interface ScoreRules {
-  readonly guide?: readonly string[];
-  readonly rows: readonly ScoreRuleRow[];
-}
-
 export { shortTag };
+export type { ScorePlayerStatus, ScoreRow, ScoreRuleRow, ScoreRules };
 
 export function scoreboardHeader(state: Float32Array): string {
   const phase = state[CYBER_HEADER.phaseEnum] ?? 0;

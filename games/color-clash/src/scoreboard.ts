@@ -9,7 +9,14 @@ import {
   PHASE_ROUND_ACTIVE,
   PHASE_ROUND_END,
 } from './constants.ts';
-import { shortTag } from '@shared';
+import {
+  ORDINALS,
+  shortTag,
+  type ScorePlayerStatus,
+  type ScoreRow,
+  type ScoreRuleRow,
+  type ScoreRules,
+} from '@shared';
 
 const TICK = 0;
 const PHASE = 1;
@@ -18,30 +25,6 @@ const PLAYER = 8;
 const STRIDE = 10;
 const SLOTS = 8;
 const FALLBACK_COLOR = '#111111';
-const ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'] as const;
-
-export interface ScoreRow {
-  readonly slot: number;
-  readonly color: string;
-  readonly name: string;
-  readonly score: number;
-  readonly status?: 'LIVE' | 'AWAY';
-}
-
-export interface ScorePlayerStatus {
-  readonly index: number;
-  readonly connected: boolean;
-}
-
-export interface ScoreRuleRow {
-  readonly label: string;
-  readonly value: string;
-}
-
-export interface ScoreRules {
-  readonly guide?: readonly string[];
-  readonly rows: readonly ScoreRuleRow[];
-}
 
 export function targetScoreForCount(playerCount: number): number {
   const scaled = (playerCount - 1) * C.targetMultiplier;
@@ -100,6 +83,7 @@ export function hasUniqueWinner(state: Float32Array, win?: number): boolean {
 }
 
 export { shortTag };
+export type { ScorePlayerStatus, ScoreRow, ScoreRuleRow, ScoreRules };
 
 function formatClock(seconds: number): string {
   const clamped = seconds > 0 ? Math.ceil(seconds) : 0;

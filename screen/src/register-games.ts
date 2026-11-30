@@ -3,10 +3,13 @@ import { COLOR_CLASH_MANIFEST } from '../../games/color-clash/src/manifest.ts';
 import { CYBER_CITADEL_MANIFEST } from '../../games/cyber-citadel/src/manifest.ts';
 import { LAST_LIGHT_MANIFEST } from '../../games/last-light/src/manifest.ts';
 import { SUMO_DASH_MANIFEST } from '../../games/sumo-dash/src/manifest.ts';
+import type { ScoreRuleRow, ScoreRules } from '@shared';
 import type { Envelope } from '../../shared/src/types/envelope.ts';
 import type { GameManifest, PlayerSlot } from '../../shared/src/types/game.ts';
 import type { BotLevels, StandbyBotLevel, WriteBotInput } from './bot-fill.ts';
 import type { ScreenSim } from './host-loop.ts';
+
+export type { ScoreRuleRow, ScoreRules };
 
 export interface ArenaRenderer {
   draw(): void;
@@ -22,16 +25,6 @@ export interface ScoreRow {
   readonly status?: 'LIVE' | 'AWAY';
   readonly ratio?: number;
   readonly incoming?: number;
-}
-
-export interface ScoreRuleRow {
-  readonly label: string;
-  readonly value: string;
-}
-
-export interface ScoreRules {
-  readonly guide?: readonly string[];
-  readonly rows: readonly ScoreRuleRow[];
 }
 
 export type RoundStage = 'idle' | 'live' | 'final';
