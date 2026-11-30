@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { DEFAULT_BOT_DIFFICULTY, normalizeName } from '@shared';
 import { validatePlayerName } from '@shared/name-service';
 import { clampRadialBoundary } from '@shared/physics-2d';
@@ -7,8 +7,13 @@ import { ArcadeButton } from '@shared/ui';
 
 describe('@shared path alias resolution', () => {
   it('resolves barrel, file, directory, type, and ui subpaths from screen', () => {
-    const slot: PlayerSlot | null = null;
-    expect(slot).toBeNull();
+    expectTypeOf<PlayerSlot>().toMatchObjectType<{
+      index: number;
+      name: string;
+      color: string;
+      teamId: number | null;
+      connected: boolean;
+    }>();
     expect(normalizeName('  ada  ')).toBe('ADA');
     expect(DEFAULT_BOT_DIFFICULTY).toBeDefined();
     expect(validatePlayerName('Ada', []).valid).toBe(true);
