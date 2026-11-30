@@ -14,4 +14,10 @@ export {
   type NameRejectReason,
   type NameValidationResult,
 } from './name-service.ts';
-export { shortTag } from './engine/arbiter/scoreboard.ts';
+export { ORDINALS, shortTag } from './engine/arbiter/scoreboard.ts';
+export type {
+  ScorePlayerStatus,
+  ScoreRow,
+  ScoreRuleRow,
+  ScoreRules,
+} from './engine/arbiter/scoreboard.ts';

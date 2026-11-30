@@ -12,3 +12,29 @@ export function shortTag(name: string, slot: number): string {
   if (letters.length > 0) return letters;
   return `P${slot + 1}`;
 }
+
+export interface ScoreRow {
+  readonly slot: number;
+  readonly color: string;
+  readonly name: string;
+  readonly score: number | string;
+  readonly status?: 'LIVE' | 'AWAY';
+  readonly ratio?: number;
+}
+
+export interface ScorePlayerStatus {
+  readonly index: number;
+  readonly connected: boolean;
+}
+
+export interface ScoreRuleRow {
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface ScoreRules {
+  readonly guide?: readonly string[];
+  readonly rows: readonly ScoreRuleRow[];
+}
+
+export const ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'] as const;

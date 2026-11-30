@@ -9,35 +9,18 @@ import {
   BOMB_PLAYER_STRIDE as STRIDE,
   BOMB_ROUND_FLAG as RF,
 } from './constants.ts';
-import { shortTag } from '@shared';
+import {
+  ORDINALS,
+  shortTag,
+  type ScorePlayerStatus,
+  type ScoreRow,
+  type ScoreRuleRow,
+  type ScoreRules,
+} from '@shared';
 
 const SLOTS = C.maxPlayers;
 const FALLBACK_COLOR = '#111111';
-const ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'] as const;
 const ACTIVE_FLAGS = BOMB_FLAG_ALIVE | BOMB_FLAG_EXPLODED | BOMB_FLAG_SD_CONTENDER;
-
-export interface ScoreRow {
-  readonly slot: number;
-  readonly color: string;
-  readonly name: string;
-  readonly score: number;
-  readonly status?: 'LIVE' | 'AWAY';
-}
-
-export interface ScorePlayerStatus {
-  readonly index: number;
-  readonly connected: boolean;
-}
-
-export interface ScoreRuleRow {
-  readonly label: string;
-  readonly value: string;
-}
-
-export interface ScoreRules {
-  readonly guide?: readonly string[];
-  readonly rows: readonly ScoreRuleRow[];
-}
 
 export type RoundStage = 'idle' | 'live' | 'final';
 
@@ -161,6 +144,7 @@ export function scoreRules(state: Float32Array): ScoreRules | null {
 }
 
 export { shortTag };
+export type { ScorePlayerStatus, ScoreRow, ScoreRuleRow, ScoreRules };
 
 export function scoreboardRows(
   state: Float32Array,
