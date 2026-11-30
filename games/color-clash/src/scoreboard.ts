@@ -9,6 +9,7 @@ import {
   PHASE_ROUND_ACTIVE,
   PHASE_ROUND_END,
 } from './constants.ts';
+import { shortTag } from '@shared';
 
 const TICK = 0;
 const PHASE = 1;
@@ -98,20 +99,7 @@ export function hasUniqueWinner(state: Float32Array, win?: number): boolean {
   return max >= target && leaderCountForState(state, max) === 1;
 }
 
-export function shortTag(name: string, slot: number): string {
-  let letters = '';
-  const raw = name.toUpperCase();
-  for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    const digit = code >= 48 && code <= 57;
-    const alpha = code >= 65 && code <= 90;
-    if (!digit && !alpha) continue;
-    letters += raw.charAt(index);
-    if (letters.length === 6) break;
-  }
-  if (letters.length > 0) return letters;
-  return `P${slot + 1}`;
-}
+export { shortTag };
 
 function formatClock(seconds: number): string {
   const clamped = seconds > 0 ? Math.ceil(seconds) : 0;

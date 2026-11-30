@@ -14,3 +14,4 @@ export {
   type NameRejectReason,
   type NameValidationResult,
 } from './name-service.ts';
+export { shortTag } from './engine/arbiter/scoreboard.ts';

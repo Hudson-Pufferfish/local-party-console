@@ -7,6 +7,7 @@ import {
   CYBER_PLAYER_OFFSET,
 } from './constants.ts';
 import { playerBase } from './state.ts';
+import { shortTag } from '@shared';
 
 const FALLBACK_COLOR = '#111111';
 
@@ -34,20 +35,7 @@ export interface ScoreRules {
   readonly rows: readonly ScoreRuleRow[];
 }
 
-export function shortTag(name: string, slot: number): string {
-  let letters = '';
-  const raw = name.toUpperCase();
-  for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    const digit = code >= 48 && code <= 57;
-    const alpha = code >= 65 && code <= 90;
-    if (!digit && !alpha) continue;
-    letters += raw.charAt(index);
-    if (letters.length === 6) break;
-  }
-  if (letters.length > 0) return letters;
-  return `P${slot + 1}`;
-}
+export { shortTag };
 
 export function scoreboardHeader(state: Float32Array): string {
   const phase = state[CYBER_HEADER.phaseEnum] ?? 0;
