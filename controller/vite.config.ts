@@ -8,6 +8,9 @@ const repoRoot = path.resolve(import.meta.dirname, '..');
 export default defineConfig({
   root: import.meta.dirname,
   base: '/controller/',
+  resolve: {
+    tsconfigPaths: true,
+  },
   plugins: [solid(), tailwindcss()],
   server: {
     allowedHosts: true,
