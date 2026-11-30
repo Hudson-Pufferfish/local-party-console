@@ -1,7 +1,6 @@
 export const MAX_PLAYER_NAME_LENGTH = 16;
 
 const ALLOWED_NAME_PATTERN = /^[A-Z0-9 ]+$/;
-const HAS_ALPHANUMERIC_PATTERN = /[A-Z0-9]/;
 
 export type NameRejectReason = 'EMPTY' | 'DUPLICATE' | 'INVALID_CHARACTERS';
 
@@ -21,7 +20,7 @@ export function validatePlayerName(
   if (normalized.length < 1) {
     return { valid: false, reason: 'EMPTY' };
   }
-  if (!ALLOWED_NAME_PATTERN.test(normalized) || !HAS_ALPHANUMERIC_PATTERN.test(normalized)) {
+  if (!ALLOWED_NAME_PATTERN.test(normalized)) {
     return { valid: false, reason: 'INVALID_CHARACTERS' };
   }
   for (const player of currentPlayers) {

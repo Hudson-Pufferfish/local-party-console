@@ -13,10 +13,15 @@
     "./theme": "./src/theme.ts",
     "./codec/input-packet": "./src/codec/input-packet.ts",
     "./controller/orientation": "./src/controller/orientation.ts",
+    "./controller/preflight": "./src/controller/preflight.ts",
     "./view/policy": "./src/view/policy.ts",
     "./transport/policy": "./src/transport/policy.ts",
     "./sdp/munge-lan": "./src/sdp/munge-lan.ts",
     "./sdp/qr-target": "./src/sdp/qr-target.ts",
+    "./sync/clock": "./src/sync/clock.ts",
+    "./sync/heartbeat": "./src/sync/heartbeat.ts",
+    "./sync/tdma": "./src/sync/tdma.ts",
+    "./sync/tier": "./src/sync/tier.ts",
     "./ui": {
       "browser": "./src/ui/index.tsx"
     },
