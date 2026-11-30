@@ -9,6 +9,10 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@shared": ["./shared/src/index.ts"],
+      "@shared/*": ["./shared/src/*"]
+    }
   }
 }

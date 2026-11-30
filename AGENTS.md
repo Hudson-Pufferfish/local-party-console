@@ -71,6 +71,16 @@ Do not commit `.cursor/mcp.json` or secrets.
 - Respect the Industrial Neo-Brutalism ban list and the six `/shared/ui` primitives in `SPEC.md` Part 4.
 - Zero heap allocations on the gameplay hot path (`pointermove` send + `simulation.step`).
 
+## Module imports and path aliases
+
+- Prefer root path aliases (`@shared` and `@shared/*`) over deep relative paths (`../../../shared/src/...`) in `screen`, `controller`, and `games/*`.
+- Check `tsconfig.base.json`, `shared/package.json` (`exports`), and the package Vite or Vitest configs before you write cross-package imports.
+- Do not override `compilerOptions.paths` in child `tsconfig.json` files. TypeScript replaces inherited `paths` instead of merging them.
+- Keep `resolve: { tsconfigPaths: true }` in Vite and Vitest configs for `screen`, `controller`, and `games/*` so bundlers and tests read `tsconfig.base.json`.
+- Update `shared/package.json` (`exports`) when you add a new public entry point under `shared/src/`.
+- In `server/src/`, use `@shared` and `@shared/*` for `import type` only. Use relative `.ts` paths (`../../shared/src/...`) for runtime value imports. `server` runs directly under `node --experimental-strip-types`, which does not resolve `tsconfig.json` `paths` or `@shared` specifiers.
+- Inside `shared/src/`, keep internal imports relative with explicit `.ts` or `.tsx` extensions so `server` can load `shared/src/*` directly under Node.js.
+
 ## Screen bundle and shared CSS rules
 
 - Keep only `GameManifest` eager in `screen/src/register-games.ts`. Load each game runtime and its game-specific CSS with Vite dynamic `import()` on game selection and `START`. This keeps new games out of the initial lobby bundle.
