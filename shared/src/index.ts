@@ -41,5 +41,13 @@ export type {
   ScoreRuleRow,
   ScoreRules,
 } from './engine/arbiter/index.ts';
+export {
+  MAX_FRAME_MS,
+  MAX_SUBSTEPS,
+  STEP_MS,
+  STEP_SECONDS,
+  createFixedStepClock,
+} from './platform/clock/index.ts';
+export type { FixedStepClock } from './platform/clock/index.ts';
 export { createEntityPool } from './platform/memory/index.ts';
 export type { EntityPool } from './platform/memory/index.ts';

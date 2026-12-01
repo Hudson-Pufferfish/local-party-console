@@ -9,6 +9,8 @@
     "./engine/arbiter": "./src/engine/arbiter/index.ts",
     "./engine/arbiter/banner-copy": "./src/engine/arbiter/banner-copy.ts",
     "./engine/arbiter/scoreboard": "./src/engine/arbiter/scoreboard.ts",
+    "./platform/clock": "./src/platform/clock/index.ts",
+    "./platform/clock/fixed-step-clock": "./src/platform/clock/fixed-step-clock.ts",
     "./platform/memory": "./src/platform/memory/index.ts",
     "./platform/memory/entity-pool": "./src/platform/memory/entity-pool.ts",
     "./engine/participants/bots/bot-difficulty": "./src/engine/participants/bots/bot-difficulty.ts",
