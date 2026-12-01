@@ -55,3 +55,5 @@ export type { FixedStepClock } from './platform/clock/index.ts';
 export { createEntityPool } from './platform/memory/index.ts';
 export type { EntityPool } from './platform/memory/index.ts';
 export { pointToSegmentDistSq } from './physics/2d/index.ts';
+export { createSteerVec2, steerSeek2d } from './physics/2d/steering/index.ts';
+export type { SteerVec2 } from './physics/2d/steering/index.ts';
