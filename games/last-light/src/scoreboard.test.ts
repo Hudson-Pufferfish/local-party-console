@@ -65,7 +65,7 @@ describe('Last Light scoreboard and rules', () => {
   });
 
   test('renders scoreboard rows with LIVE/AWAY status and shortTag normalization', () => {
-    expect(shortTag('ada-01!', 0)).toBe('ADA01');
+    expect(shortTag('ada-01!', 0)).toBe('ADA-01');
     expect(shortTag('!!!', 2)).toBe('P3');
 
     const state = makeState([0, 1], [2, 3], 0, 1);

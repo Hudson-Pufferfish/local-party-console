@@ -22,12 +22,16 @@ test('validatePlayerName rejects empty and case-insensitive duplicate names and 
   expect(validatePlayerName('x', players)).toEqual({ valid: true });
 });
 
-test('validatePlayerName allows alphanumeric names with spaces and rejects symbols with INVALID_CHARACTERS', () => {
+test('validatePlayerName allows printable ASCII names with at least one letter or digit and rejects symbol-only or non-printable inputs', () => {
   expect(validatePlayerName('Player 1', [])).toEqual({ valid: true });
   expect(validatePlayerName('  a 09  ', [])).toEqual({ valid: true });
+  expect(validatePlayerName('ada-01!', [])).toEqual({ valid: true });
+  expect(validatePlayerName('MR.ROBOT', [])).toEqual({ valid: true });
+  expect(validatePlayerName('p_1 @#!', [])).toEqual({ valid: true });
   expect(validatePlayerName('!!!', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
-  expect(validatePlayerName('ada-01!', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
+  expect(validatePlayerName('---', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
   expect(validatePlayerName('🔥', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
+  expect(validatePlayerName('ada🔥', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
   expect(validatePlayerName('a\tb', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
   expect(validatePlayerName('   ', [])).toEqual({ valid: false, reason: 'EMPTY' });
 });

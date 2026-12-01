@@ -52,10 +52,6 @@ import { lastSentSeq, readSendClock, sendAxes, sendButton, setSendClock } from '
 
 const room = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('room') ?? '');
 
-export function sanitizeNameInput(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, MAX_PLAYER_NAME_LENGTH);
-}
-
 export interface JoinAttemptOptions {
   readonly rawName: string;
   readonly joined: boolean;
@@ -510,11 +506,8 @@ export const App: VoidComponent = () => {
                   autocomplete="off"
                   value={name()}
                   onInput={(event) => {
-                    const sanitized = sanitizeNameInput(event.currentTarget.value);
-                    if (event.currentTarget.value !== sanitized) {
-                      event.currentTarget.value = sanitized;
-                    }
-                    setName(sanitized);
+                    const upper = event.currentTarget.value.toUpperCase().slice(0, MAX_PLAYER_NAME_LENGTH);
+                    setName(upper);
                   }}
                   onBlur={resetViewportScroll}
                 />

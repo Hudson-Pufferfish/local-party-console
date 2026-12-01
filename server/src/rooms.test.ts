@@ -22,13 +22,15 @@ test('createRoom generates unique 4-character room IDs from ROOM_ALPHABET', () =
   expect(store.rooms.size).toBe(100);
 });
 
-test('joinRoom rejects non-alphanumeric player names with INVALID_CHARACTERS', () => {
+test('joinRoom accepts punctuated alphanumeric player names and rejects symbol-only names with INVALID_CHARACTERS', () => {
   const store = createRoomStore();
   const { roomId } = createRoom(store);
   const room = store.rooms.get(roomId);
   if (room === undefined) throw new Error('missing room');
 
   expect(joinRoom(room, '!!!')).toEqual({ kind: 'rejected', reason: 'INVALID_CHARACTERS' });
-  expect(joinRoom(room, 'ada-01!')).toEqual({ kind: 'rejected', reason: 'INVALID_CHARACTERS' });
+  expect(joinRoom(room, '---')).toEqual({ kind: 'rejected', reason: 'INVALID_CHARACTERS' });
+  expect(joinRoom(room, 'ada-01!').kind).toBe('joined');
+  expect(joinRoom(room, 'MR.ROBOT').kind).toBe('joined');
   expect(joinRoom(room, 'Player 1').kind).toBe('joined');
 });

@@ -1,15 +1,18 @@
 import { expect, test } from 'vitest';
 import { ORDINALS, shortTag, type ScoreRow } from './scoreboard.ts';
 
-test('shortTag keeps the first 6 letters or digits, uppercased, and drops other characters', () => {
-  expect(shortTag('Hudson123', 0)).toBe('HUDSON');
+test('shortTag preserves printable ASCII up to 6 chars, uppercased, trimming trailing space', () => {
+  expect(shortTag('ADA-01!', 0)).toBe('ADA-01');
+  expect(shortTag('ada-01!', 0)).toBe('ADA-01');
+  expect(shortTag('MR.ROBOT', 0)).toBe('MR.ROB');
   expect(shortTag('Hudson Nguyen', 0)).toBe('HUDSON');
-  expect(shortTag('ada-01!', 0)).toBe('ADA01');
+  expect(shortTag('Hudson123', 0)).toBe('HUDSON');
+  expect(shortTag('ALICE B', 0)).toBe('ALICE');
   expect(shortTag('abcdefg', 1)).toBe('ABCDEF');
   expect(shortTag('p1', 4)).toBe('P1');
 });
 
-test('shortTag falls back to P{slot+1} when no letters or digits remain', () => {
+test('shortTag falls back to P{slot+1} when no letters or digits exist', () => {
   expect(shortTag('!!!', 2)).toBe('P3');
   expect(shortTag('  ', 2)).toBe('P3');
   expect(shortTag('', 0)).toBe('P1');

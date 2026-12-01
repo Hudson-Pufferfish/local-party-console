@@ -1,16 +1,20 @@
 export function shortTag(name: string, slot: number): string {
-  let letters = '';
-  const raw = name.toUpperCase();
+  const raw = name.trim().toUpperCase();
+  let hasAlnum = false;
+  let tag = '';
   for (let index = 0; index < raw.length; index += 1) {
     const code = raw.charCodeAt(index);
-    const digit = code >= 48 && code <= 57;
-    const alpha = code >= 65 && code <= 90;
-    if (!digit && !alpha) continue;
-    letters += raw.charAt(index);
-    if (letters.length === 6) break;
+    if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90)) {
+      hasAlnum = true;
+    }
+    if (code >= 32 && code <= 126 && tag.length < 6) {
+      tag += raw.charAt(index);
+    }
+    if (hasAlnum && tag.length === 6) break;
   }
-  if (letters.length > 0) return letters;
-  return `P${slot + 1}`;
+  if (!hasAlnum) return `P${slot + 1}`;
+  const trimmed = tag.trim();
+  return trimmed.length > 0 ? trimmed : `P${slot + 1}`;
 }
 
 export interface ScoreRow {

@@ -232,15 +232,17 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
   expect(prepareJoinName('')).toEqual({ ok: false, notice: EMPTY_NAME_NOTICE });
   expect(prepareJoinName('   ')).toEqual({ ok: false, notice: EMPTY_NAME_NOTICE });
   expect(prepareJoinName('!!!')).toEqual({ ok: false, notice: INVALID_CHARACTERS_NOTICE });
-  expect(prepareJoinName('ada-01!')).toEqual({ ok: false, notice: INVALID_CHARACTERS_NOTICE });
+  expect(prepareJoinName('---')).toEqual({ ok: false, notice: INVALID_CHARACTERS_NOTICE });
+  expect(prepareJoinName('ada-01!')).toEqual({ ok: true, name: 'ADA-01!' });
+  expect(prepareJoinName('mr.robot')).toEqual({ ok: true, name: 'MR.ROBOT' });
   expect(prepareJoinName('  bob  ')).toEqual({ ok: true, name: 'BOB' });
   expect(prepareJoinName('Alice')).toEqual({ ok: true, name: 'ALICE' });
   expect(rejectNotice('EMPTY')).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(rejectNotice('DUPLICATE')).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
-  expect(rejectNotice('INVALID_CHARACTERS')).toBe('LETTERS AND NUMBERS ONLY');
+  expect(rejectNotice('INVALID_CHARACTERS')).toBe('NEED AT LEAST 1 LETTER OR DIGIT');
   expect(EMPTY_NAME_NOTICE).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(DUPLICATE_NAME_NOTICE).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
-  expect(INVALID_CHARACTERS_NOTICE).toBe('LETTERS AND NUMBERS ONLY');
+  expect(INVALID_CHARACTERS_NOTICE).toBe('NEED AT LEAST 1 LETTER OR DIGIT');
 
   const memory = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -329,7 +331,7 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
     'ENTER AT LEAST 1 CHARACTER',
     'NAME ALREADY TAKEN — CHOOSE ANOTHER',
     'ENTER AT LEAST 1 CHARACTER',
-    'LETTERS AND NUMBERS ONLY',
+    'NEED AT LEAST 1 LETTER OR DIGIT',
   ]);
   expect(joinedNames).toEqual(['BOB']);
 });

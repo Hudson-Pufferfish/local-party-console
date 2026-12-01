@@ -48,7 +48,7 @@ export type SendResult = 'open' | 'queued' | 'closed';
 export const LINK_DOWN_NOTICE = 'DISCONNECTED FROM HOST — CHECK WI-FI OR RELOAD';
 export const EMPTY_NAME_NOTICE = 'ENTER AT LEAST 1 CHARACTER';
 export const DUPLICATE_NAME_NOTICE = 'NAME ALREADY TAKEN — CHOOSE ANOTHER';
-export const INVALID_CHARACTERS_NOTICE = 'LETTERS AND NUMBERS ONLY';
+export const INVALID_CHARACTERS_NOTICE = 'NEED AT LEAST 1 LETTER OR DIGIT';
 export const MATCH_IN_PROGRESS_NOTICE = 'MATCH IN PROGRESS — CANNOT JOIN MID-GAME';
 
 export function joinNotice(result: SendResult | 'missing'): string {

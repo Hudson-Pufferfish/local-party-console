@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { attemptAutoResume, sanitizeNameInput, submitJoinAttempt } from './app.tsx';
-import { LINK_DOWN_NOTICE, type PhoneLink, type SendResult } from './peer.ts';
+import { attemptAutoResume, submitJoinAttempt } from './app.tsx';
+import { INVALID_CHARACTERS_NOTICE, LINK_DOWN_NOTICE, type PhoneLink, type SendResult } from './peer.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -185,9 +185,53 @@ test('attemptAutoResume dispatches room:join with stored token and name on load,
   ]);
 });
 
-test('sanitizeNameInput strips non-alphanumeric characters except spaces, uppercases, and caps length', () => {
-  expect(sanitizeNameInput('ada 01')).toBe('ADA 01');
-  expect(sanitizeNameInput('!!!')).toBe('');
-  expect(sanitizeNameInput('ada-01! 🔥')).toBe('ADA01 ');
-  expect(sanitizeNameInput('abcdefghijklmnopqr!')).toBe('ABCDEFGHIJKLMNOP');
+test('submitJoinAttempt preserves punctuation in valid names and blocks symbol-only names', () => {
+  const sent: Array<{ type: string; payload: unknown }> = [];
+  const names: string[] = [];
+  const notices: string[] = [];
+  const link: PhoneLink = {
+    sendText(message): SendResult {
+      sent.push(message);
+      return 'open';
+    },
+    leave() {},
+    reconnect() {},
+    close() {},
+  };
+
+  expect(submitJoinAttempt({
+    rawName: '  ada-01! ',
+    joined: false,
+    link,
+    token: null,
+    activeIsInput: false,
+    blurActive: () => {},
+    resetScroll: () => {},
+    setName: (next) => names.push(next),
+    setNotice: (next) => notices.push(next),
+    setPending: () => {},
+    scheduleTimeout: () => {},
+    isJoined: () => false,
+  })).toBe('open');
+  expect(names).toEqual(['ADA-01!']);
+  expect(sent).toEqual([{ type: 'room:join', payload: { name: 'ADA-01!' } }]);
+
+  notices.length = 0;
+  sent.length = 0;
+  expect(submitJoinAttempt({
+    rawName: '!!!',
+    joined: false,
+    link,
+    token: null,
+    activeIsInput: false,
+    blurActive: () => {},
+    resetScroll: () => {},
+    setName: () => {},
+    setNotice: (next) => notices.push(next),
+    setPending: () => {},
+    scheduleTimeout: () => {},
+    isJoined: () => false,
+  })).toBe('invalid');
+  expect(sent).toEqual([]);
+  expect(notices).toEqual([INVALID_CHARACTERS_NOTICE]);
 });

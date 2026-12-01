@@ -744,22 +744,24 @@ test('room:join normalizes names to uppercase and rejects empty or duplicate nam
     first.send(JSON.stringify({ type: 'room:join', payload: { name: '   ' } }));
     expect(((await whitespaceRejected).payload as { reason?: string } | undefined)?.reason).toBe('EMPTY');
 
-    const invalidCharsRejected = waitForText(first, 'room:rejected');
-    first.send(JSON.stringify({ type: 'room:join', payload: { name: '!!!' } }));
-    expect(((await invalidCharsRejected).payload as { reason?: string } | undefined)?.reason).toBe('INVALID_CHARACTERS');
+    for (const badName of ['!!!', '---']) {
+      const invalidCharsRejected = waitForText(first, 'room:rejected');
+      first.send(JSON.stringify({ type: 'room:join', payload: { name: badName } }));
+      expect(((await invalidCharsRejected).payload as { reason?: string } | undefined)?.reason).toBe('INVALID_CHARACTERS');
+    }
 
-    // First player joins as ALICE
+    // First player joins as ADA-01!
     const firstJoined = waitForText(first, 'room:joined');
     const firstRoster = waitForText(screen, 'room:players');
-    first.send(JSON.stringify({ type: 'room:join', payload: { name: '  ALICE  ' } }));
+    first.send(JSON.stringify({ type: 'room:join', payload: { name: '  ada-01!  ' } }));
     const [joinFrame, rosterFrame] = await Promise.all([firstJoined, firstRoster]);
     expect(joinFrame.payload?.index).toBe(0);
     expect(rosterFrame.payload?.players).toEqual([
-      expect.objectContaining({ index: 0, name: 'ALICE', connected: true }),
+      expect.objectContaining({ index: 0, name: 'ADA-01!', connected: true }),
     ]);
 
     // Exact match and case-insensitive duplicates are rejected with DUPLICATE
-    for (const candidate of ['ALICE', 'alice', 'Alice']) {
+    for (const candidate of ['ADA-01!', 'ada-01!', 'Ada-01!']) {
       const dupRejected = waitForText(second, 'room:rejected');
       second.send(JSON.stringify({ type: 'room:join', payload: { name: candidate } }));
       expect(((await dupRejected).payload as { reason?: string } | undefined)?.reason).toBe('DUPLICATE');
@@ -768,15 +770,15 @@ test('room:join normalizes names to uppercase and rejects empty or duplicate nam
     // Socket stays open so the rejected player can pick a unique name and join
     const secondJoined = waitForText(second, 'room:joined');
     const secondRoster = waitForText(screen, 'room:players');
-    second.send(JSON.stringify({ type: 'room:join', payload: { name: 'bob' } }));
+    second.send(JSON.stringify({ type: 'room:join', payload: { name: 'mr.robot' } }));
     const [secondFrame, updatedRoster] = await Promise.all([secondJoined, secondRoster]);
     expect(secondFrame.payload?.index).toBe(1);
     expect(updatedRoster.payload?.players).toEqual([
-      expect.objectContaining({ index: 0, name: 'ALICE', connected: true }),
-      expect.objectContaining({ index: 1, name: 'BOB', connected: true }),
+      expect.objectContaining({ index: 0, name: 'ADA-01!', connected: true }),
+      expect.objectContaining({ index: 1, name: 'MR.ROBOT', connected: true }),
     ]);
 
-    // After first player leaves, ALICE is free to take again
+    // After first player leaves, ADA-01! is free to take again
     const afterLeave = waitForText(screen, 'room:players');
     first.send(JSON.stringify({ type: 'room:leave', payload: {} }));
     await afterLeave;
@@ -784,7 +786,7 @@ test('room:join normalizes names to uppercase and rejects empty or duplicate nam
     const third = await connect(relay.port, `room=${created.roomId}&role=controller`);
     sockets.push(third);
     const thirdJoined = waitForText(third, 'room:joined');
-    third.send(JSON.stringify({ type: 'room:join', payload: { name: 'alice' } }));
+    third.send(JSON.stringify({ type: 'room:join', payload: { name: 'ada-01!' } }));
     const thirdFrame = await thirdJoined;
     expect(thirdFrame.payload?.index).toBe(0);
   } finally {

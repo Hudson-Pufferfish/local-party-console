@@ -274,8 +274,8 @@ it('rosterForStart avoids bot name collisions with player shortTag fallbacks', (
   const symbolRoster = rosterForStart([named(0, '!!!')], SUMO, 1);
   expect(symbolRoster?.botNames).toEqual(['', 'P2', '', '', '', '', '', '']);
 
-  // Spaced/punctuated names whose shortTag resolves to P1/P2 -> bot skips both
-  const tagRoster = rosterForStart([named(0, 'p-1'), named(1, 'P 2')], SUMO, 1);
+  // Truncated/fallback names whose shortTag resolves to P1/P2 -> bot skips both
+  const tagRoster = rosterForStart([named(0, 'p1    x'), named(1, '---')], SUMO, 1);
   expect(tagRoster?.botNames).toEqual(['', '', 'P3', '', '', '', '', '']);
 });
 

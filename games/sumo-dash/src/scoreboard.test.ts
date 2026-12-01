@@ -24,7 +24,7 @@ test('scoreboard keeps slot order, shows clean scores without slash, and formats
   expect(scoreboardLine(state, ['Hudson', 'Dash'])).toBe('HUDSON 3  DASH 2');
   expect(scoreboardLine(state, ['', 'Dash'])).toBe('P1 3  DASH 2');
   expect(scoreboardLine(state, ['x', 'p2'])).toBe('X 3  P2 2');
-  expect(scoreboardLine(state, ['Alexander', 'A-B_C 1234'])).toBe('ALEXAN 3  ABC123 2');
+  expect(scoreboardLine(state, ['Alexander', 'A-B_C 1234'])).toBe('ALEXAN 3  A-B_C 2');
 
   // 4 active players -> threshold = (4 - 1) * 3 = 9
   state[28] = 120;
