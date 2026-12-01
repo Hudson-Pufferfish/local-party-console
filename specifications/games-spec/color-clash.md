@@ -84,7 +84,7 @@ export const COLOR_CLASH_MANIFEST: GameManifest = {
   * Update facing `angle` smoothly toward any non-zero steering vector; hold the last angle when idle.
 * **Puck-to-Puck Collisions:**
   * Resolve pairwise overlaps with `resolveCircleBufferPairs` from `@shared/physics-2d` using restitution $e = 0.75$ and equal mass.
-  * **Boost Shove:** When a boosting puck (`boostActiveTimer > 0`) hits a non-boosting puck, scale the non-boosting puck's knockback impulse by **$1.35\times$** and set `hitStopFrames = 2` (visual freeze only; simulation keeps stepping).
+  * **Boost Shove:** When a boosting puck (`boostActiveTimer > 0`) hits a non-boosting puck, scale the non-boosting puck's knockback impulse by **$1.35\times$** and set `hitStopFrames = 2` (renderer keeps drawing; it only triggers the soft shake).
   * **Mutual Boost Clash:** When two boosting pucks collide, scale both recoil impulses by **$1.25\times$** and set `hitStopFrames = 2`.
   * Collisions never eliminate a puck. They only contest lanes and paint space.
 
@@ -171,7 +171,7 @@ export const COLOR_CLASH_MANIFEST: GameManifest = {
   * Each puck renders with its `PLAYER_COLORS[i]` fill, `3px #111111` border, hard offset shadow (`+5px, +5px`), directional paint-roller nose bar, and a radial `BOOST` charge/cooldown arc around its rim.
   * **Boost Visuals:** While `boostActiveTimer > 0`, draw a solid dashed `--accent-boost` (`#F5C518`) outer brush-radius ring (`54` units) and emit pooled hard-edged square paint-drop particles (no blur, zero per-frame allocations).
   * **Overtime Golden Tile:** Render the target cell with a bold `--accent-golden` (`#FFE14D`) fill, pulsing `3px #111111` crosshair brackets, and a corner star mark.
-  * **Hit-Stop & Shake:** Boost collisions and Golden Tile capture set `hitStopFrames = 2` (visual freeze only; `step(dt)` keeps running) and a soft subpixel shake capped at `0.5px` (`0.5 -> 0.25 -> 0`).
+  * **Hit-Stop & Shake:** Boost collisions and Golden Tile capture set `hitStopFrames = 2`. The renderer keeps drawing those frames (no skipped frame); `step(dt)` keeps running. The only visual effect is a soft subpixel shake capped at `0.5px` (`0.5 -> 0.25 -> 0`).
 
 ### FR-8: In-Match Host Exit (`MatchExitControl` → `resetLobby`)
 * Color Clash is `viewConfig.mode: 'holistic'`, so it is a single-screen game under the shared `/screen` exit policy (`canShowMatchExit` / `isSingleScreenGame` in `screen/src/match-exit.tsx`).
@@ -254,7 +254,7 @@ Pre-allocated once on game mount (`MAX_PLAYERS = 8`). Uses the exact 88-float pr
   [3] arenaSize         (800.0 world units, square side length)
   [4] goldenCell        (-1 when inactive; 0..1599 linear cell index during OVERTIME)
   [5] activeMask        (8-bit bitmask of active pucks on the floor)
-  [6] hitStopFrames     (visual freeze counter 0..2)
+  [6] hitStopFrames     (hit-stop shake trigger 0..2)
   [7] winnerSlot        (-1 while undecided; 0..7 once match winner is locked)
   ```
 * **Per-Player State Stride (`10` floats per player $\times$ `8` slots = `80` floats, Indices `8..87`):**

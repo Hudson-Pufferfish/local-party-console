@@ -169,10 +169,6 @@ export function createColorClashRenderer(
       shake = SHAKE_MAX;
     }
     lastHit = hit;
-    if (hit > 0) {
-      if (shake > 0) shake = shake > SHAKE_DECAY ? shake - SHAKE_DECAY : 0;
-      return;
-    }
     pulsePhase = (pulsePhase + 1) % 60;
     paint(state, readAux ? readAux() : null);
     if (shake > 0) {
