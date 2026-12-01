@@ -19,6 +19,8 @@ import {
   type ScoreRules,
 } from '@shared';
 
+export type { RoundRankRow, RoundRankingView, RoundStage } from '@shared';
+
 const TICK = 0;
 const PHASE = 1;
 const TIMER = 2;
