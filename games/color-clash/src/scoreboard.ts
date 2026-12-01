@@ -12,6 +12,7 @@ import {
 import {
   disambiguateTags,
   ORDINALS,
+  scaledTargetScore,
   shortTag,
   type ScorePlayerStatus,
   type ScoreRow,
@@ -30,8 +31,7 @@ const SLOTS = 8;
 const FALLBACK_COLOR = '#111111';
 
 export function targetScoreForCount(playerCount: number): number {
-  const scaled = (playerCount - 1) * C.targetMultiplier;
-  return scaled > C.minTargetScore ? scaled : C.minTargetScore;
+  return scaledTargetScore(playerCount, C.targetMultiplier, C.minTargetScore);
 }
 
 export function activePlayerCount(state: Float32Array): number {

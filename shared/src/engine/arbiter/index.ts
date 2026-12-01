@@ -20,3 +20,4 @@ export type {
   RoundRankingView,
   RoundStage,
 } from './round-ranking.ts';
+export { scaledTargetScore } from './podium.ts';

@@ -3,6 +3,7 @@ import { SUMO_CONSTANTS } from './constants';
 import {
   disambiguateTags,
   ORDINALS,
+  scaledTargetScore,
   shortTag,
   type ScorePlayerStatus,
   type ScoreRow,
@@ -34,8 +35,7 @@ export function shouldIncludeSlot(state: Float32Array, index: number): boolean {
 }
 
 export function targetScoreForCount(playerCount: number): number {
-  const scaled = (playerCount - 1) * SUMO_CONSTANTS.targetMultiplier;
-  return scaled > SUMO_CONSTANTS.minTargetScore ? scaled : SUMO_CONSTANTS.minTargetScore;
+  return scaledTargetScore(playerCount, SUMO_CONSTANTS.targetMultiplier, SUMO_CONSTANTS.minTargetScore);
 }
 
 export function activePlayerCount(state: Float32Array): number {
