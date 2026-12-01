@@ -72,6 +72,7 @@ function listenPort(): number {
 }
 
 function addRoutes(app: FastifyInstance, store: RoomStore): void {
+  app.get('/favicon.ico', async (_request, reply) => reply.code(204).send());
   app.post('/api/rooms', async () => createRoom(store));
   app.get('/api/host', async (request) => {
     const lanIp = isRfc1918(request.hostname) ? request.hostname : firstNonInternalIpv4();

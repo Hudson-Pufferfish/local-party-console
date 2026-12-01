@@ -157,19 +157,19 @@ export const Lobby: VoidComponent<{
         <section class="panel">
           <h2>PLAYERS</h2>
           <ul class="players">
-            <For each={props.players}>
+            <For each={props.players} keyed={(player) => player.index}>
               {(player) => (
-                <li class="player" style={playerStyleVars(player.index, player.color)}>
+                <li class="player" style={playerStyleVars(player().index, player().color)}>
                   <span class="swatch" />
-                  <span class="mono player-name">{playerDisplayName(player.name)}</span>
-                  <span class="mono">{player.connected ? 'LIVE' : 'AWAY'}</span>
+                  <span class="mono player-name">{playerDisplayName(player().name)}</span>
+                  <span class="mono">{player().connected ? 'LIVE' : 'AWAY'}</span>
                   <Show when={props.canKick === true && props.onKick !== undefined}>
                     <button
                       type="button"
                       class="player-kick"
-                      aria-label={kickButtonLabel(player.name)}
+                      aria-label={kickButtonLabel(player().name)}
                       title="Remove player"
-                      onClick={() => props.onKick?.(player.index)}
+                      onClick={() => props.onKick?.(player().index)}
                     >
                       ×
                     </button>
