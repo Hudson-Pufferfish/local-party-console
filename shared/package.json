@@ -19,6 +19,8 @@
     "./physics-2d": "./src/physics-2d/index.ts",
     "./physics/2d": "./src/physics/2d/index.ts",
     "./physics/2d/raycast-2d": "./src/physics/2d/raycast-2d.ts",
+    "./physics/2d/steering": "./src/physics/2d/steering/index.ts",
+    "./physics/2d/steering/steer-seek-2d": "./src/physics/2d/steering/steer-seek-2d.ts",
     "./types": "./src/types/index.ts",
     "./registry": "./src/registry.ts",
     "./theme": "./src/theme.ts",

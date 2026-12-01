@@ -6,6 +6,7 @@ import {
   nerf,
   type LevelRng,
 } from '@shared';
+import { createSteerVec2, steerSeek2d } from '@shared/physics/2d/steering';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_ACTIVE,
@@ -26,6 +27,9 @@ const SECTORS = 8;
 const SECTOR_CELLS = 5;
 const WALL_MARGIN = 350;
 const LOOKAHEAD = 80;
+
+// Pre-allocated seek output so writeHeuristic never boxes a vector (INV-7).
+const seekOut = createSteerVec2();
 
 function clampAxis(value: number): number {
   const rounded = Math.round(value);
@@ -73,12 +77,10 @@ export function writeHeuristic(
     const gRow = (golden - gCol) / C.gridSize;
     const gx = -C.halfArena + (gCol + 0.5) * C.cellSize;
     const gy = -C.halfArena + (gRow + 0.5) * C.cellSize;
-    const dx = gx - x;
-    const dy = gy - y;
-    const dist = Math.hypot(dx, dy);
+    const dist = steerSeek2d(x, y, gx, gy, seekOut);
     if (dist > 0) {
-      const ux = dx / dist;
-      const uy = dy / dist;
+      const ux = seekOut.x;
+      const uy = seekOut.y;
       axisX[botIndex] = clampAxis(ux * 127 * pace);
       axisY[botIndex] = clampAxis(uy * 127 * pace);
       const headingDot = Math.cos(angle) * ux + Math.sin(angle) * uy;
