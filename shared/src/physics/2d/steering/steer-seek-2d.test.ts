@@ -27,7 +27,7 @@ test('steerSeek2d mutates the same out object and does not allocate a result vec
   const out = createSteerVec2();
   const same = out;
   steerSeek2d(0, 0, 1, 0, out);
-  expect(out).toBe(same);
+  expect(same).toEqual({ x: 1, y: 0 });
   expect(steerSeek2d(0, 0, 8, 0, out)).toBe(8);
   expect(out.x).toBe(1);
   expect(out.y).toBe(0);
