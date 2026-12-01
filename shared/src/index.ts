@@ -29,5 +29,5 @@ export type {
   ScoreRuleRow,
   ScoreRules,
 } from './engine/arbiter/scoreboard.ts';
-export { createEntityPool } from './platform/memory/entity-pool.ts';
-export type { EntityPool } from './platform/memory/entity-pool.ts';
+export { createEntityPool } from './platform/memory/index.ts';
+export type { EntityPool } from './platform/memory/index.ts';
