@@ -75,3 +75,9 @@ test('scoreboardHeader, scoreboardRows, and scoreRules format co-op wave HUD acc
   s[CYBER_HEADER.wave] = 4;
   expect(scoreboardHeader(s)).toBe('CORE LOST · WAVE 4/8');
 });
+
+test('scoreboardRows disambiguates colliding player names', () => {
+  const s = makeState();
+  const rows = scoreboardRows(s, ['Hudson6', 'Hudson7', '', '', '', '', '', '']);
+  expect(rows.map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+});

@@ -9,6 +9,7 @@ import {
   BOMB_ROUND_FLAG as RF,
 } from './constants.ts';
 import { bannerCopy, matchWinnerTag } from './banner.ts';
+import { createBombPassRoundRanking } from './round-ranking.ts';
 import {
   scoreboardHeader,
   scoreboardRows,
@@ -120,4 +121,16 @@ test('banner formats BREAK, countdown, BOMB fuse, BOOM!, SUDDEN DEATH, and <TAG>
   s[H.phase] = P.matchOver;
   expect(matchWinnerTag(s, names)).toBe('HUDSON');
   expect(bannerCopy(s, names)).toBe('HUDSON WINS');
+});
+
+test('scoreboard, round ranking, and banner disambiguate colliding player names', () => {
+  const s = makeState();
+  setPlayer(s, 0, 240, 0, 1);
+  setPlayer(s, 1, -240, 0, 3);
+  s[H.phase] = P.matchOver;
+  const names = ['Hudson6', 'Hudson7'];
+
+  expect(scoreboardRows(s, names).map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(createBombPassRoundRanking().read(s, names).rows.map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(bannerCopy(s, names)).toBe('HUDSO7 WINS');
 });

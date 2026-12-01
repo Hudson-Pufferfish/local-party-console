@@ -1,5 +1,6 @@
 import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
 import {
+  disambiguateTags,
   isSuddenDeath,
   shortTag,
   shouldIncludeSlot,
@@ -61,12 +62,13 @@ export function createSumoRoundRanking(): {
         status?: 'LIVE' | 'AWAY';
       }> = [];
 
+      const tags = disambiguateTags(names);
       for (let index = 0; index < SLOTS; index += 1) {
         if (!shouldIncludeSlot(state, index)) continue;
         const base = PLAYER + index * STRIDE;
         const flags = state[base + 8] ?? 0;
         const alive = (flags & FLAG_ALIVE) !== 0;
-        const tag = shortTag(names[index] ?? '', index);
+        const tag = tags[index] ?? shortTag(names[index] ?? '', index);
         const player = players?.find((entry) => entry.index === index);
         slots.push({
           slot: index,

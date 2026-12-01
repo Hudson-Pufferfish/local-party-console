@@ -14,7 +14,7 @@ export function bannerCopy(state: Float32Array, names: readonly string[]): strin
 
   if (phase === P.matchOver) {
     if (winnerSlot >= 0 && winnerSlot < 8) {
-      return `${shortTag(names[winnerSlot] ?? '', winnerSlot)} WINS`;
+      return `${shortTag(names[winnerSlot] ?? '', winnerSlot, names)} WINS`;
     }
     return 'MATCH OVER';
   }
@@ -22,7 +22,7 @@ export function bannerCopy(state: Float32Array, names: readonly string[]): strin
   if (phase === P.roundEnd) {
     if ((lampFlags & LAMP_FLAG.voidRound) !== 0) return 'NO LOCK';
     if (winnerSlot >= 0 && winnerSlot < 8) {
-      return `${shortTag(names[winnerSlot] ?? '', winnerSlot)} WINS`;
+      return `${shortTag(names[winnerSlot] ?? '', winnerSlot, names)} WINS`;
     }
     if (sudden) return 'SUDDEN DEATH';
     return 'POINT';

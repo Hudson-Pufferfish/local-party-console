@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { bannerCopy } from './banner';
 import { PHASE_COUNTDOWN, PHASE_MATCH_OVER, PHASE_OVERTIME, PHASE_PRACTICE, PHASE_ROUND_ACTIVE, PHASE_ROUND_END } from './constants';
+import { colorClashRoundRanking } from './round-ranking';
 import { scoreboardHeader, scoreboardRows, scoreRules, shortTag } from './scoreboard';
 
 const PLAYER = 8;
@@ -79,4 +80,21 @@ test('scoreboard formats 6-char tags, live percentages, coverage ratios, clock h
   state[7] = 1;
   state[PLAYER + 1 * STRIDE + 9] = 3; // Reached threshold (3)
   expect(bannerCopy(state, ['Hudson', 'Alpha'])).toBe('ALPHA WINS');
+});
+
+test('scoreboard, round ranking, and banner disambiguate colliding player names', () => {
+  const state = new Float32Array(88);
+  state[1] = PHASE_MATCH_OVER;
+  state[7] = 1;
+  state[PLAYER + 0 * STRIDE + 0] = 10;
+  state[PLAYER + 0 * STRIDE + 8] = 1;
+  state[PLAYER + 0 * STRIDE + 9] = 1;
+  state[PLAYER + 1 * STRIDE + 0] = -10;
+  state[PLAYER + 1 * STRIDE + 8] = 1;
+  state[PLAYER + 1 * STRIDE + 9] = 3;
+  const names = ['Hudson6', 'Hudson7', '', '', '', '', '', ''];
+
+  expect(scoreboardRows(state, names).map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(colorClashRoundRanking(state, names).rows.map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(bannerCopy(state, names)).toBe('HUDSO7 WINS');
 });

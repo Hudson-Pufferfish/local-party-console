@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vitest';
+import { bannerCopy } from './banner.ts';
 import {
   LAMP_FLAG,
   LIGHT_FLAG,
   LIGHT_HEADER as H,
+  LIGHT_PHASE as P,
   LIGHT_PLAYER_OFFSET as OFF,
 } from './constants.ts';
+import { createLastLightRoundRanking } from './round-ranking.ts';
 import {
   activePlayerCount,
   hasUniqueWinner,
@@ -78,5 +81,18 @@ describe('Last Light scoreboard and rules', () => {
       { slot: 0, color: '#FF4D00', name: 'ADA', score: 2, status: 'LIVE' },
       { slot: 1, color: '#00C853', name: 'BEAU', score: 3, status: 'AWAY' },
     ]);
+  });
+
+  test('disambiguates colliding player names across scoreboard, round ranking, and winner banners', () => {
+    const state = makeState([0, 1], [1, 3], LAMP_FLAG.blown, 1);
+    state[H.phase] = P.matchOver;
+    const names = ['Hudson6', 'Hudson7'];
+
+    expect(scoreboardRows(state, names).map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+    expect(createLastLightRoundRanking().read(state, names).rows.map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+    expect(bannerCopy(state, names)).toBe('HUDSO7 WINS');
+
+    state[H.phase] = P.roundEnd;
+    expect(bannerCopy(state, names)).toBe('HUDSO7 WINS');
   });
 });

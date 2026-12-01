@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { PLAYER_COLORS } from '../../../shared/src/registry';
+import { matchWinnerTag } from './banner';
+import { createSumoRoundRanking } from './round-ranking';
 import {
   hasUniqueWinner,
   isSuddenDeath,
@@ -124,4 +126,21 @@ test('scoreboard rows carry puck colors and scoreRules formats rank payouts for 
       { label: '8TH', value: '+0 PTS' },
     ],
   });
+});
+
+test('scoreboard, round ranking, and match winner banner disambiguate colliding player names', () => {
+  const state = new Float32Array(88);
+  state[1] = 3; // MATCH_OVER
+  state[8] = 240;
+  state[16] = 1;
+  state[17] = 1;
+  state[18] = -240;
+  state[26] = 1;
+  state[27] = 3;
+  const names = ['Hudson6', 'Hudson7'];
+
+  expect(scoreboardRows(state, names).map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(scoreboardLine(state, names)).toBe('HUDSO6 1  HUDSO7 3');
+  expect(createSumoRoundRanking().read(state, names).rows.map((row) => row.name)).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(matchWinnerTag(state, names, 3)).toBe('HUDSO7');
 });
