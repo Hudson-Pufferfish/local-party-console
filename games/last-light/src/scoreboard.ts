@@ -10,6 +10,7 @@ import { playerBase, readPlayerFlags, readPlayerScore } from './state.ts';
 import {
   disambiguateTags,
   ORDINALS,
+  scaledTargetScore,
   shortTag,
   type ScorePlayerStatus,
   type ScoreRow,
@@ -29,8 +30,7 @@ const LIGHT_GUIDE: readonly string[] = [
 ];
 
 export function targetScoreForCount(playerCount: number): number {
-  const scaled = (playerCount - 1) * C.targetMultiplier;
-  return scaled > C.minTargetScore ? scaled : C.minTargetScore;
+  return scaledTargetScore(playerCount, C.targetMultiplier, C.minTargetScore);
 }
 
 export function shouldIncludeSlot(state: Float32Array, index: number): boolean {
