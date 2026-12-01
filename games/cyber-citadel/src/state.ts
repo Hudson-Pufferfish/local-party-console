@@ -1,4 +1,4 @@
-import { createEntityPool, type EntityPool } from '../../../shared/src/platform/memory/entity-pool.ts';
+import { createEntityPool, type EntityPool } from '@shared/platform/memory';
 import {
   AUX_LAYOUT,
   CYBER_CITADEL_CONSTANTS as C,
