@@ -36,6 +36,9 @@ export {
   shortTag,
 } from './engine/arbiter/index.ts';
 export type {
+  RoundRankRow,
+  RoundRankingView,
+  RoundStage,
   ScorePlayerStatus,
   ScoreRow,
   ScoreRuleRow,

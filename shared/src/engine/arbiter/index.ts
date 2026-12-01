@@ -15,3 +15,8 @@ export {
   formatSuddenDeathBanner,
   formatWinsBanner,
 } from './banner-copy.ts';
+export type {
+  RoundRankRow,
+  RoundRankingView,
+  RoundStage,
+} from './round-ranking.ts';
