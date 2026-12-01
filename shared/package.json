@@ -7,6 +7,7 @@
     "./bot-difficulty": "./src/bot-difficulty.ts",
     "./name-service": "./src/name-service.ts",
     "./engine/arbiter/scoreboard": "./src/engine/arbiter/scoreboard.ts",
+    "./platform/memory/entity-pool": "./src/platform/memory/entity-pool.ts",
     "./engine/participants/bots/bot-difficulty": "./src/engine/participants/bots/bot-difficulty.ts",
     "./physics-2d": "./src/physics-2d/index.ts",
     "./types": "./src/types/index.ts",
