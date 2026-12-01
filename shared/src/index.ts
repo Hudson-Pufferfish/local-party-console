@@ -51,3 +51,4 @@ export {
 export type { FixedStepClock } from './platform/clock/index.ts';
 export { createEntityPool } from './platform/memory/index.ts';
 export type { EntityPool } from './platform/memory/index.ts';
+export { pointToSegmentDistSq } from './physics/2d/index.ts';
