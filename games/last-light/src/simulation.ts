@@ -1,3 +1,4 @@
+import { scaledTargetScore } from '@shared/engine/arbiter';
 import {
   LAMP_FLAG,
   LAST_LIGHT_CONSTANTS as C,
@@ -25,8 +26,7 @@ function createChannel(): Channel {
 }
 
 function targetScoreForJoined(count: number): number {
-  const scaled = (count - 1) * C.targetMultiplier;
-  return scaled > C.minTargetScore ? scaled : C.minTargetScore;
+  return scaledTargetScore(count, C.targetMultiplier, C.minTargetScore);
 }
 
 function stepMulberry32(seed: number): number {

@@ -33,6 +33,7 @@ export {
   formatSuddenDeathBanner,
   formatWinsBanner,
   ORDINALS,
+  scaledTargetScore,
   shortTag,
 } from './engine/arbiter/index.ts';
 export type {
