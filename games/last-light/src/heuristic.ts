@@ -1,8 +1,10 @@
 import {
-  DEFAULT_BOT_DIFFICULTY,
-  assignBotScores,
-  type BotDifficulty,
-} from '../../../shared/src/bot-difficulty.ts';
+  LEVEL_SCALE,
+  assignBotLevels,
+  clampLevel,
+  levelsForMask,
+  type LevelRng,
+} from '@shared';
 import {
   LAMP_FLAG,
   LAST_LIGHT_CONSTANTS as C,
@@ -12,58 +14,17 @@ import {
 } from './constants.ts';
 import { readPlayerFlags } from './state.ts';
 
-export const LEVEL_SCALE = 100;
+export { LEVEL_SCALE, assignBotLevels, levelsForMask };
+export type { LevelRng };
+
 const DEFAULT_LEVEL = 40;
 const SLOTS = C.maxPlayers;
 const NEVER_TAP = 9999;
-
-export type LevelRng = () => number;
 
 // Pre-allocated module-level typed arrays for zero-allocation hot path (INV-9).
 const plannedKey = new Int32Array(SLOTS);
 const plannedTargetSec = new Float32Array(SLOTS);
 plannedKey.fill(-1);
-
-export function assignBotLevels(
-  count: number,
-  difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
-  rng: LevelRng = Math.random,
-): readonly number[] {
-  let n = Math.trunc(count);
-  if (!Number.isFinite(count) || n < 0) n = 0;
-  if (n > 7) n = 7;
-  if (n === 0) return [];
-  return assignBotScores(n, difficulty, rng);
-}
-
-export function levelsForMask(
-  mask: Uint8Array,
-  difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
-  rng: LevelRng = Math.random,
-): Uint8Array {
-  let count = 0;
-  const limit = mask.length < SLOTS ? mask.length : SLOTS;
-  for (let index = 0; index < limit; index += 1) {
-    if (mask[index] === 1) count += 1;
-  }
-  const levels = assignBotLevels(count, difficulty, rng);
-  const out = new Uint8Array(SLOTS);
-  let placed = 0;
-  for (let index = 0; index < limit; index += 1) {
-    if (mask[index] !== 1 || placed >= levels.length) continue;
-    out[index] = levels[placed] ?? DEFAULT_LEVEL;
-    placed += 1;
-  }
-  return out;
-}
-
-function clampLevel(level: number): number {
-  if (!Number.isFinite(level)) return DEFAULT_LEVEL;
-  let value = Math.trunc(level);
-  if (value < 1) value = 1;
-  if (value > LEVEL_SCALE) value = LEVEL_SCALE;
-  return value;
-}
 
 function hashToUnit(seed: number): number {
   let z = (seed + 0x6d2b79f5) >>> 0;
