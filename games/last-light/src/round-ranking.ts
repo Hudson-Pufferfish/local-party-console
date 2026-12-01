@@ -7,6 +7,7 @@ import {
   LIGHT_PHASE as P,
 } from './constants.ts';
 import {
+  disambiguateTags,
   shortTag,
   shouldIncludeSlot,
   type RoundRankRow,
@@ -57,6 +58,7 @@ export function createLastLightRoundRanking(): {
         status?: 'LIVE' | 'AWAY';
       }> = [];
 
+      const tags = disambiguateTags(names);
       for (let index = 0; index < C.maxPlayers; index += 1) {
         if (!shouldIncludeSlot(state, index)) continue;
         const flags = readPlayerFlags(state, index);
@@ -64,7 +66,7 @@ export function createLastLightRoundRanking(): {
         slots.push({
           slot: index,
           flags,
-          name: shortTag(names[index] ?? '', index),
+          name: tags[index] ?? shortTag(names[index] ?? '', index),
           color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
           status: player === undefined ? undefined : (player.connected ? 'LIVE' : 'AWAY'),
         });

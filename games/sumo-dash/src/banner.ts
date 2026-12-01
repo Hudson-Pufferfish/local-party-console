@@ -26,7 +26,7 @@ export function matchWinnerTag(
     }
   }
   if (bestSlot < 0 || bestCount !== 1) return undefined;
-  return shortTag(names[bestSlot] ?? '', bestSlot);
+  return shortTag(names[bestSlot] ?? '', bestSlot, names);
 }
 
 export function bannerCopy(

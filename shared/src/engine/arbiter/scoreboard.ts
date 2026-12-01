@@ -1,20 +1,152 @@
-export function shortTag(name: string, slot: number): string {
+const MAX_TAG_LENGTH = 6;
+const FALLBACK_SEPARATORS = ['-', '#', '_', '.'] as const;
+
+interface ParsedTag {
+  readonly base: string;
+  readonly full: string;
+}
+
+function parseTag(name: string, slot: number): ParsedTag {
   const raw = name.trim().toUpperCase();
   let hasAlnum = false;
-  let tag = '';
+  let full = '';
   for (let index = 0; index < raw.length; index += 1) {
     const code = raw.charCodeAt(index);
     if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90)) {
       hasAlnum = true;
     }
-    if (code >= 32 && code <= 126 && tag.length < 6) {
-      tag += raw.charAt(index);
+    if (code >= 32 && code <= 126) {
+      full += raw.charAt(index);
     }
-    if (hasAlnum && tag.length === 6) break;
   }
-  if (!hasAlnum) return `P${slot + 1}`;
-  const trimmed = tag.trim();
-  return trimmed.length > 0 ? trimmed : `P${slot + 1}`;
+  if (!hasAlnum) {
+    const fallback = `P${slot + 1}`;
+    return { base: fallback, full: fallback };
+  }
+  const base = full.slice(0, MAX_TAG_LENGTH).trim();
+  if (base.length === 0) {
+    const fallback = `P${slot + 1}`;
+    return { base: fallback, full: fallback };
+  }
+  return { base, full };
+}
+
+function baseShortTag(name: string, slot: number): string {
+  return parseTag(name, slot).base;
+}
+
+function pickFallbackTag(base: string, slot: number, taken: ReadonlySet<string>): string {
+  const num = String(slot + 1);
+  for (const sep of FALLBACK_SEPARATORS) {
+    const suffix = `${sep}${num}`;
+    if (suffix.length <= MAX_TAG_LENGTH) {
+      const prefix = base.slice(0, Math.min(base.length, MAX_TAG_LENGTH - suffix.length)).trimEnd();
+      const candidate = `${prefix}${suffix}`;
+      if (!taken.has(candidate)) return candidate;
+    }
+  }
+  const slotTag = `P${num}`.slice(0, MAX_TAG_LENGTH);
+  if (!taken.has(slotTag)) return slotTag;
+  for (let counter = 1; ; counter += 1) {
+    const suffix = `#${counter.toString(36).toUpperCase()}`;
+    const prefix = base.slice(0, Math.max(0, MAX_TAG_LENGTH - suffix.length)).trimEnd();
+    const candidate = `${prefix}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+export function disambiguateTags(names: readonly string[]): string[] {
+  const count = names.length;
+  if (count === 0) return [];
+
+  const parsed: ParsedTag[] = new Array(count);
+  const groups = new Map<string, number[]>();
+  for (let slot = 0; slot < count; slot += 1) {
+    const entry = parseTag(names[slot] ?? '', slot);
+    parsed[slot] = entry;
+    const list = groups.get(entry.base);
+    if (list === undefined) {
+      groups.set(entry.base, [slot]);
+    } else {
+      list.push(slot);
+    }
+  }
+
+  const result: string[] = new Array(count);
+  const taken = new Set<string>();
+  const collisions: Array<{ base: string; slots: number[] }> = [];
+
+  for (const [base, slots] of groups) {
+    if (slots.length === 1) {
+      const slot = slots[0]!;
+      result[slot] = base;
+      taken.add(base);
+    } else {
+      collisions.push({ base, slots });
+    }
+  }
+
+  for (const { base, slots } of collisions) {
+    let unresolved = slots;
+    let maxLen = 0;
+    for (const slot of unresolved) {
+      const len = parsed[slot]!.full.length;
+      if (len > maxLen) maxLen = len;
+    }
+
+    const prefix = base.slice(0, MAX_TAG_LENGTH - 1);
+
+    for (let k = MAX_TAG_LENGTH - 1; k < maxLen && unresolved.length > 1; k += 1) {
+      const candidates = new Map<number, string>();
+      const candidateCounts = new Map<string, number>();
+      let firstCandidate: string | undefined;
+      let anyDiff = false;
+
+      for (const slot of unresolved) {
+        const full = parsed[slot]!.full;
+        const ch = k < full.length ? full.charAt(k) : '';
+        const candidate = ch !== '' && ch !== ' '
+          ? `${prefix}${ch}`.trimEnd()
+          : base;
+        candidates.set(slot, candidate);
+        candidateCounts.set(candidate, (candidateCounts.get(candidate) ?? 0) + 1);
+        if (firstCandidate === undefined) {
+          firstCandidate = candidate;
+        } else if (candidate !== firstCandidate) {
+          anyDiff = true;
+        }
+      }
+
+      if (!anyDiff) continue;
+
+      const nextUnresolved: number[] = [];
+      for (const slot of unresolved) {
+        const candidate = candidates.get(slot)!;
+        if (candidateCounts.get(candidate) === 1 && !taken.has(candidate)) {
+          result[slot] = candidate;
+          taken.add(candidate);
+        } else {
+          nextUnresolved.push(slot);
+        }
+      }
+      unresolved = nextUnresolved;
+    }
+
+    for (const slot of unresolved) {
+      const fallback = pickFallbackTag(base, slot, taken);
+      result[slot] = fallback;
+      taken.add(fallback);
+    }
+  }
+
+  return result;
+}
+
+export function shortTag(name: string, slot: number, allNames?: readonly string[]): string {
+  if (allNames !== undefined && allNames.length > 0) {
+    return disambiguateTags(allNames)[slot] ?? baseShortTag(name, slot);
+  }
+  return baseShortTag(name, slot);
 }
 
 export interface ScoreRow {

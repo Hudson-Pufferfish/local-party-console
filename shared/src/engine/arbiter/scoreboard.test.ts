@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ORDINALS, shortTag, type ScoreRow } from './scoreboard.ts';
+import { disambiguateTags, ORDINALS, shortTag, type ScoreRow } from './scoreboard.ts';
 
 test('shortTag preserves printable ASCII up to 6 chars, uppercased, trimming trailing space', () => {
   expect(shortTag('ADA-01!', 0)).toBe('ADA-01');
@@ -17,6 +17,41 @@ test('shortTag falls back to P{slot+1} when no letters or digits exist', () => {
   expect(shortTag('  ', 2)).toBe('P3');
   expect(shortTag('', 0)).toBe('P1');
   expect(shortTag('--', 7)).toBe('P8');
+});
+
+test('disambiguateTags resolves colliding 6-char prefixes, strict prefixes, and multi-way splits', () => {
+  expect(disambiguateTags([])).toEqual([]);
+  expect(disambiguateTags(['Hudson', 'Ada', 'Beau'])).toEqual(['HUDSON', 'ADA', 'BEAU']);
+  expect(disambiguateTags(['Hudson6', 'Hudson7'])).toEqual(['HUDSO6', 'HUDSO7']);
+  expect(disambiguateTags(['Alexander', 'Alexandra'])).toEqual(['ALEXAE', 'ALEXAR']);
+  expect(disambiguateTags(['Alexander', 'Alexandra', 'Alexandria'])).toEqual(['ALEXAE', 'ALEXAA', 'ALEXAI']);
+  expect(disambiguateTags(['Hudson', 'Hudson2'])).toEqual(['HUDSON', 'HUDSO2']);
+  expect(disambiguateTags(['ALICE B', 'ALICE C'])).toEqual(['ALICEB', 'ALICEC']);
+  expect(disambiguateTags(['Hudson', 'Hudson A'])).toEqual(['HUDSON', 'HUDSOA']);
+});
+
+test('disambiguateTags handles secondary, identical, short-tag, and adversarial collisions uniquely', () => {
+  expect(disambiguateTags(['HUDSON6', 'HUDSON7', 'HUDSO6'])).toEqual(['HUDS-1', 'HUDSO7', 'HUDSO6']);
+  expect(disambiguateTags(['Hudson', 'Hudson'])).toEqual(['HUDS-1', 'HUDS-2']);
+  expect(disambiguateTags(['P2', ''])).toEqual(['P2-1', 'P2-2']);
+  expect(disambiguateTags(['P2', '!!!!!!!'])).toEqual(['P2-1', 'P2-2']);
+
+  const adversarial = disambiguateTags(['Hudson', 'Hudson', 'HUDS-1', 'HUDS-2']);
+  expect(adversarial[2]).toBe('HUDS-1');
+  expect(adversarial[3]).toBe('HUDS-2');
+  expect(new Set(adversarial).size).toBe(4);
+  for (const tag of adversarial) {
+    expect(tag.length).toBeGreaterThan(0);
+    expect(tag.length).toBeLessThanOrEqual(6);
+  }
+});
+
+test('shortTag accepts optional allNames for roster-aware disambiguation without breaking standalone calls', () => {
+  expect(shortTag('Hudson', 0)).toBe('HUDSON');
+  expect(shortTag('Hudson', 0, [])).toBe('HUDSON');
+  expect(shortTag('Hudson7', 1, ['Hudson6', 'Hudson7'])).toBe('HUDSO7');
+  expect(shortTag('Hudson6', 0, ['Hudson6', 'Hudson7'])).toBe('HUDSO6');
+  expect(shortTag('Ada', 4, ['Hudson6', 'Hudson7'])).toBe('ADA');
 });
 
 test('ORDINALS lists 1ST through 8TH', () => {

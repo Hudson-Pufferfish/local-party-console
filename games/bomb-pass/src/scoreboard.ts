@@ -10,6 +10,7 @@ import {
   BOMB_ROUND_FLAG as RF,
 } from './constants.ts';
 import {
+  disambiguateTags,
   ORDINALS,
   shortTag,
   type ScorePlayerStatus,
@@ -143,7 +144,7 @@ export function scoreRules(state: Float32Array): ScoreRules | null {
   return { guide: BOMB_GUIDE, rows };
 }
 
-export { shortTag };
+export { disambiguateTags, shortTag };
 export type { ScorePlayerStatus, ScoreRow, ScoreRuleRow, ScoreRules };
 
 export function scoreboardRows(
@@ -151,12 +152,13 @@ export function scoreboardRows(
   names: readonly string[],
   players?: readonly ScorePlayerStatus[],
 ): ScoreRow[] {
+  const tags = disambiguateTags(names);
   const rows: ScoreRow[] = [];
   for (let index = 0; index < SLOTS; index += 1) {
     if (!shouldIncludeSlot(state, index)) continue;
     const base = PLAYER + index * STRIDE;
     const score = state[base + 9] ?? 0;
-    const tag = shortTag(names[index] ?? '', index);
+    const tag = tags[index] ?? shortTag(names[index] ?? '', index);
     const player = players?.find((entry) => entry.index === index);
     if (player === undefined) {
       rows.push({

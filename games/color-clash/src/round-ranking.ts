@@ -10,6 +10,7 @@ import {
   PHASE_ROUND_END,
 } from './constants.ts';
 import {
+  disambiguateTags,
   isSuddenDeath,
   shortTag,
   shouldIncludeSlot,
@@ -72,12 +73,13 @@ export function colorClashRoundRanking(
     status?: 'LIVE' | 'AWAY';
   }> = [];
 
+  const tags = disambiguateTags(names);
   for (let index = 0; index < SLOTS; index += 1) {
     if (!shouldIncludeSlot(state, index)) continue;
     const base = PLAYER + index * STRIDE;
     const pct = state[base + 7] ?? 0;
     const flags = state[base + 8] ?? 0;
-    const tag = shortTag(names[index] ?? '', index);
+    const tag = tags[index] ?? shortTag(names[index] ?? '', index);
     const player = players?.find((item) => item.index === index);
     slotData.push({
       slot: index,

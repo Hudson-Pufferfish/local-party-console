@@ -8,6 +8,7 @@ import {
 } from './constants.ts';
 import { playerBase } from './state.ts';
 import {
+  disambiguateTags,
   shortTag,
   type ScorePlayerStatus,
   type ScoreRow,
@@ -17,7 +18,7 @@ import {
 
 const FALLBACK_COLOR = '#111111';
 
-export { shortTag };
+export { disambiguateTags, shortTag };
 export type { ScorePlayerStatus, ScoreRow, ScoreRuleRow, ScoreRules };
 
 export function scoreboardHeader(state: Float32Array): string {
@@ -56,6 +57,7 @@ export function scoreboardRows(
   names: readonly string[],
   players?: readonly ScorePlayerStatus[],
 ): ScoreRow[] {
+  const tags = disambiguateTags(names);
   const rows: ScoreRow[] = [];
   for (let slot = 0; slot < C.maxPlayers; slot += 1) {
     const base = playerBase(slot);
@@ -67,7 +69,7 @@ export function scoreboardRows(
     const isRespawning = (flags & CYBER_FLAG.RESPAWNING) !== 0;
     const ratio = isDowned || isRespawning ? 0 : Math.max(0, Math.min(1, hp / C.playerMaxHp));
     const score: number | string = isDowned ? 'DOWN' : isRespawning ? 'RESP' : Math.ceil(hp);
-    const tag = shortTag(names[slot] ?? '', slot);
+    const tag = tags[slot] ?? shortTag(names[slot] ?? '', slot);
     const player = players?.find((item) => item.index === slot);
 
     if (player === undefined) {
