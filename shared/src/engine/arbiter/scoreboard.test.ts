@@ -33,7 +33,7 @@ test('disambiguateTags resolves colliding 6-char prefixes, strict prefixes, and 
 test('disambiguateTags handles secondary, identical, short-tag, and adversarial collisions uniquely', () => {
   expect(disambiguateTags(['HUDSON6', 'HUDSON7', 'HUDSO6'])).toEqual(['HUDS-1', 'HUDSO7', 'HUDSO6']);
   expect(disambiguateTags(['Hudson', 'Hudson'])).toEqual(['HUDS-1', 'HUDS-2']);
-  expect(disambiguateTags(['P2', ''])).toEqual(['P2-1', 'P2-2']);
+  expect(disambiguateTags(['P2', ''])).toEqual(['P2', 'P2-2']);
   expect(disambiguateTags(['P2', '!!!!!!!'])).toEqual(['P2-1', 'P2-2']);
 
   const adversarial = disambiguateTags(['Hudson', 'Hudson', 'HUDS-1', 'HUDS-2']);
@@ -44,6 +44,42 @@ test('disambiguateTags handles secondary, identical, short-tag, and adversarial 
     expect(tag.length).toBeGreaterThan(0);
     expect(tag.length).toBeLessThanOrEqual(6);
   }
+});
+
+test('disambiguateTags keeps occupied tags intact across 8-slot padded rosters with vacant seats', () => {
+  const assertPaddedRoster = (
+    names: readonly string[],
+    expectedOccupied: ReadonlyArray<readonly [number, string]>,
+  ): void => {
+    const tags = disambiguateTags(names);
+    expect(tags).toHaveLength(8);
+    for (const [slot, expected] of expectedOccupied) {
+      expect(tags[slot]).toBe(expected);
+    }
+    expect(new Set(tags).size).toBe(8);
+    for (const tag of tags) {
+      expect(tag.length).toBeGreaterThan(0);
+      expect(tag.length).toBeLessThanOrEqual(6);
+    }
+  };
+
+  assertPaddedRoster(['P3', 'ADA', '', '', '', '', '', ''], [
+    [0, 'P3'],
+    [1, 'ADA'],
+  ]);
+  assertPaddedRoster(['P4', 'P5', 'P6', '', '', '', '', ''], [
+    [0, 'P4'],
+    [1, 'P5'],
+    [2, 'P6'],
+  ]);
+  assertPaddedRoster(['ADA', '', 'P2', '', '', '', '', ''], [
+    [0, 'ADA'],
+    [2, 'P2'],
+  ]);
+  assertPaddedRoster(['Hudson6', 'Hudson7', '', '', '', '', '', ''], [
+    [0, 'HUDSO6'],
+    [1, 'HUDSO7'],
+  ]);
 });
 
 test('shortTag accepts optional allNames for roster-aware disambiguation without breaking standalone calls', () => {
