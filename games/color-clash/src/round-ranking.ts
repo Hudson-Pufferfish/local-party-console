@@ -15,6 +15,8 @@ import {
   shortTag,
   shouldIncludeSlot,
   targetScoreForCount,
+  type RoundRankRow,
+  type RoundRankingView,
   type ScorePlayerStatus,
 } from './scoreboard.ts';
 
@@ -24,27 +26,6 @@ const PLAYER = 8;
 const STRIDE = 10;
 const SLOTS = 8;
 const FALLBACK_COLOR = '#111111';
-
-export interface RoundStage {
-  readonly stage: 'idle' | 'live' | 'final';
-}
-
-export interface RoundRankRow {
-  readonly slot: number;
-  readonly color: string;
-  readonly name: string;
-  readonly value: string;
-  readonly place: number | null;
-  readonly finalized: boolean;
-  readonly preview: number | null;
-  readonly status?: 'LIVE' | 'AWAY';
-  readonly marker?: string;
-}
-
-export interface RoundRankingView {
-  readonly stage: 'idle' | 'live' | 'final';
-  readonly rows: readonly RoundRankRow[];
-}
 
 export function colorClashRoundRanking(
   state: Float32Array,
