@@ -81,6 +81,14 @@ Do not commit `.cursor/mcp.json` or secrets.
 - In `server/src/`, use `@shared` and `@shared/*` for `import type` only. Use relative `.ts` paths (`../../shared/src/...`) for runtime value imports. `server` runs directly under `node --experimental-strip-types`, which does not resolve `tsconfig.json` `paths` or `@shared` specifiers.
 - Inside `shared/src/`, keep internal imports relative with explicit `.ts` or `.tsx` extensions so `server` can load `shared/src/*` directly under Node.js.
 
+## Shared subfolder barrels (`index.ts`)
+
+- Every feature subfolder under `shared/src/` (for example `shared/src/engine/arbiter/`, `shared/src/platform/memory/`, `shared/src/physics/2d/`, and `shared/src/physics/2d/steering/`) must provide an `index.ts` barrel that re-exports its public API. Use `index.tsx` only when the barrel must re-export JSX.
+- Expose that barrel in `shared/package.json` (`exports`) and, when needed, in `shared/src/index.ts`, so file moves or refactors inside the subfolder do not break external callers.
+- Keep `index.ts` barrels strictly re-export-only. Do not put runtime logic, side effects, or circular re-exports in a barrel, so bundlers can tree-shake cleanly.
+- Respect `verbatimModuleSyntax`. Use `export type { ... }` for type-only re-exports and `export { ... }` for values.
+- Callers outside a subfolder should import from that subfolder's `index.ts` barrel once it exists. Files inside the same subfolder must import sibling files directly to avoid circular imports.
+
 ## Screen bundle and shared CSS rules
 
 - Keep only `GameManifest` eager in `screen/src/register-games.ts`. Load each game runtime and its game-specific CSS with Vite dynamic `import()` on game selection and `START`. This keeps new games out of the initial lobby bundle.
