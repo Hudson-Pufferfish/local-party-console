@@ -1,8 +1,11 @@
 import {
-  DEFAULT_BOT_DIFFICULTY,
-  assignBotScores,
-  type BotDifficulty,
-} from '../../../shared/src/bot-difficulty.ts';
+  LEVEL_SCALE,
+  assignBotLevels,
+  clampLevel,
+  levelsForMask,
+  nerf,
+  type LevelRng,
+} from '@shared';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,
@@ -11,57 +14,12 @@ import {
   BOMB_PLAYER_STRIDE as STRIDE,
 } from './constants.ts';
 
-export const LEVEL_SCALE = 100;
+export { LEVEL_SCALE, assignBotLevels, levelsForMask, nerf };
+export type { LevelRng };
+
 const DEFAULT_LEVEL = 40;
 const SLOTS = C.maxPlayers;
 const TRAVEL = C.dashSpeed * C.dashActive;
-
-export type LevelRng = () => number;
-
-export function nerf(base: number, mult: number, share: number): number {
-  return base + share * mult;
-}
-
-export function assignBotLevels(
-  count: number,
-  difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
-  rng: LevelRng = Math.random,
-): readonly number[] {
-  let n = Math.trunc(count);
-  if (!Number.isFinite(count) || n < 0) n = 0;
-  if (n > 7) n = 7;
-  if (n === 0) return [];
-  return assignBotScores(n, difficulty, rng);
-}
-
-export function levelsForMask(
-  mask: Uint8Array,
-  difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
-  rng: LevelRng = Math.random,
-): Uint8Array {
-  let count = 0;
-  const limit = mask.length < SLOTS ? mask.length : SLOTS;
-  for (let index = 0; index < limit; index += 1) {
-    if (mask[index] === 1) count += 1;
-  }
-  const levels = assignBotLevels(count, difficulty, rng);
-  const out = new Uint8Array(SLOTS);
-  let placed = 0;
-  for (let index = 0; index < limit; index += 1) {
-    if (mask[index] !== 1 || placed >= levels.length) continue;
-    out[index] = levels[placed] ?? DEFAULT_LEVEL;
-    placed += 1;
-  }
-  return out;
-}
-
-function clampLevel(level: number): number {
-  if (!Number.isFinite(level)) return DEFAULT_LEVEL;
-  let value = Math.trunc(level);
-  if (value < 1) value = 1;
-  if (value > LEVEL_SCALE) value = LEVEL_SCALE;
-  return value;
-}
 
 function clampAxis(raw: number): number {
   let v = Math.round(raw);

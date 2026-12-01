@@ -1,10 +1,18 @@
 export {
   BOT_DIFFICULTY_RANGES,
+  BOT_SLOT_COUNT,
   DEFAULT_BOT_DIFFICULTY,
+  DEFAULT_BOT_LEVEL,
+  LEVEL_SCALE,
+  assignBotLevels,
   assignBotScores,
+  clampLevel,
+  levelsForMask,
+  nerf,
   type BotDifficulty,
   type BotDifficultyRange,
   type BotScoreRng,
+  type LevelRng,
 } from './bot-difficulty.ts';
 export {
   MAX_PLAYER_NAME_LENGTH,

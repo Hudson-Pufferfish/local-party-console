@@ -1,8 +1,10 @@
 import {
-  DEFAULT_BOT_DIFFICULTY,
-  assignBotScores,
-  type BotDifficulty,
-} from '../../../shared/src/bot-difficulty.ts';
+  LEVEL_SCALE,
+  assignBotLevels,
+  clampLevel,
+  levelsForMask,
+  type LevelRng,
+} from '@shared';
 import {
   AUX_LAYOUT,
   BUTTON_BIT,
@@ -16,7 +18,9 @@ import {
 } from './constants.ts';
 import { decodeCoordU16, playerBase } from './state.ts';
 
-export const LEVEL_SCALE = 100;
+export { LEVEL_SCALE, assignBotLevels, levelsForMask };
+export type { LevelRng };
+
 const DEFAULT_LEVEL = C.standbyBotLevel;
 const SLOTS = C.maxPlayers;
 
@@ -37,52 +41,9 @@ const lastEvalTick = new Float64Array(SLOTS).fill(-1000);
 const lastButtonPulse = new Uint8Array(SLOTS);
 let lastGlobalBotWallTick = -1000;
 
-export type LevelRng = () => number;
-
-export function assignBotLevels(
-  count: number,
-  difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
-  rng: LevelRng = Math.random,
-): readonly number[] {
-  let n = Math.trunc(count);
-  if (!Number.isFinite(count) || n < 0) n = 0;
-  if (n > 7) n = 7;
-  if (n === 0) return [];
-  return assignBotScores(n, difficulty, rng);
-}
-
-export function levelsForMask(
-  mask: Uint8Array,
-  difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
-  rng: LevelRng = Math.random,
-): Uint8Array {
-  let count = 0;
-  const limit = mask.length < SLOTS ? mask.length : SLOTS;
-  for (let index = 0; index < limit; index += 1) {
-    if (mask[index] === 1) count += 1;
-  }
-  const levels = assignBotLevels(count, difficulty, rng);
-  const out = new Uint8Array(SLOTS);
-  let placed = 0;
-  for (let index = 0; index < limit; index += 1) {
-    if (mask[index] !== 1 || placed >= levels.length) continue;
-    out[index] = levels[placed] ?? DEFAULT_LEVEL;
-    placed += 1;
-  }
-  return out;
-}
-
 export function standbyBotLevel(_state: Float32Array, _slot: number): number {
   // Real AWAY: disconnected humans are never taken over by heuristic bots
   return 0;
-}
-
-function clampLevel(level: number): number {
-  if (!Number.isFinite(level)) return DEFAULT_LEVEL;
-  let value = Math.trunc(level);
-  if (value < 1) value = 1;
-  if (value > LEVEL_SCALE) value = LEVEL_SCALE;
-  return value;
 }
 
 function clampAxis(value: number): number {
