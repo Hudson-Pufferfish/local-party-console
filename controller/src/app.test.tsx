@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { attemptAutoResume, submitJoinAttempt } from './app.tsx';
+import { attemptAutoResume, sanitizeNameInput, submitJoinAttempt } from './app.tsx';
 import { LINK_DOWN_NOTICE, type PhoneLink, type SendResult } from './peer.ts';
 
 afterEach(() => {
@@ -183,4 +183,11 @@ test('attemptAutoResume dispatches room:join with stored token and name on load,
   expect(sent).toEqual([
     { type: 'room:join', payload: { name: '', sessionToken: 'tok-ada' } },
   ]);
+});
+
+test('sanitizeNameInput strips non-alphanumeric characters except spaces, uppercases, and caps length', () => {
+  expect(sanitizeNameInput('ada 01')).toBe('ADA 01');
+  expect(sanitizeNameInput('!!!')).toBe('');
+  expect(sanitizeNameInput('ada-01! 🔥')).toBe('ADA01 ');
+  expect(sanitizeNameInput('abcdefghijklmnopqr!')).toBe('ABCDEFGHIJKLMNOP');
 });

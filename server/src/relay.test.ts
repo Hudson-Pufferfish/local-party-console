@@ -744,6 +744,10 @@ test('room:join normalizes names to uppercase and rejects empty or duplicate nam
     first.send(JSON.stringify({ type: 'room:join', payload: { name: '   ' } }));
     expect(((await whitespaceRejected).payload as { reason?: string } | undefined)?.reason).toBe('EMPTY');
 
+    const invalidCharsRejected = waitForText(first, 'room:rejected');
+    first.send(JSON.stringify({ type: 'room:join', payload: { name: '!!!' } }));
+    expect(((await invalidCharsRejected).payload as { reason?: string } | undefined)?.reason).toBe('INVALID_CHARACTERS');
+
     // First player joins as ALICE
     const firstJoined = waitForText(first, 'room:joined');
     const firstRoster = waitForText(screen, 'room:players');

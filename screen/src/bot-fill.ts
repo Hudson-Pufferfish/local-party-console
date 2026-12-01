@@ -1,6 +1,11 @@
-import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '../../shared/src/bot-difficulty.ts';
-import { generateBotName, normalizeName } from '../../shared/src/name-service.ts';
-import type { PlayerSlot } from '../../shared/src/types/game.ts';
+import {
+  DEFAULT_BOT_DIFFICULTY,
+  generateBotName,
+  normalizeName,
+  shortTag,
+  type BotDifficulty,
+} from '@shared';
+import type { PlayerSlot } from '@shared/types';
 
 export const NOTICE_OVER_CAP = 'exceed max — modify bot count';
 export const NOTICE_NO_HUMAN = 'need minimum one real player';
@@ -140,6 +145,8 @@ export function rosterForStart(
     for (const player of players) {
       const normalized = normalizeName(player.name);
       if (normalized !== '') usedNames.push(normalized);
+      const tag = normalizeName(shortTag(player.name, player.index));
+      if (tag !== '') usedNames.push(tag);
     }
     let placed = 0;
     const limit = manifest.maxPlayers < MASK_LEN ? manifest.maxPlayers : MASK_LEN;

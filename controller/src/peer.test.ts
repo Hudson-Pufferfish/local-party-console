@@ -3,6 +3,7 @@ import {
   connectPhone,
   DUPLICATE_NAME_NOTICE,
   EMPTY_NAME_NOTICE,
+  INVALID_CHARACTERS_NOTICE,
   joinNotice,
   MATCH_IN_PROGRESS_NOTICE,
   prepareJoinName,
@@ -230,12 +231,16 @@ test('room:kicked clears stored reconnect state, closes the kicked socket withou
 test('prepareJoinName blocks empty names and room:rejected notifies duplicate or empty without closing the socket', () => {
   expect(prepareJoinName('')).toEqual({ ok: false, notice: EMPTY_NAME_NOTICE });
   expect(prepareJoinName('   ')).toEqual({ ok: false, notice: EMPTY_NAME_NOTICE });
+  expect(prepareJoinName('!!!')).toEqual({ ok: false, notice: INVALID_CHARACTERS_NOTICE });
+  expect(prepareJoinName('ada-01!')).toEqual({ ok: false, notice: INVALID_CHARACTERS_NOTICE });
   expect(prepareJoinName('  bob  ')).toEqual({ ok: true, name: 'BOB' });
   expect(prepareJoinName('Alice')).toEqual({ ok: true, name: 'ALICE' });
   expect(rejectNotice('EMPTY')).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(rejectNotice('DUPLICATE')).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
+  expect(rejectNotice('INVALID_CHARACTERS')).toBe('LETTERS AND NUMBERS ONLY');
   expect(EMPTY_NAME_NOTICE).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(DUPLICATE_NAME_NOTICE).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
+  expect(INVALID_CHARACTERS_NOTICE).toBe('LETTERS AND NUMBERS ONLY');
 
   const memory = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -293,6 +298,9 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
     socket.dispatchEvent(new MessageEvent('message', {
       data: JSON.stringify({ type: 'room:rejected', payload: { reason: 'EMPTY' } }),
     }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'room:rejected', payload: { reason: 'INVALID_CHARACTERS' } }),
+    }));
     expect(socket.readyState).toBe(OpenSocket.OPEN);
 
     // Retrying with a valid unique name sends uppercase BOB and succeeds
@@ -321,6 +329,7 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
     'ENTER AT LEAST 1 CHARACTER',
     'NAME ALREADY TAKEN — CHOOSE ANOTHER',
     'ENTER AT LEAST 1 CHARACTER',
+    'LETTERS AND NUMBERS ONLY',
   ]);
   expect(joinedNames).toEqual(['BOB']);
 });

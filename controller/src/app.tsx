@@ -1,16 +1,16 @@
 import { createEffect, createSignal, Show, type VoidComponent } from 'solid-js';
-import type { OrientationPreference } from '../../shared/src/controller/orientation.ts';
-import { classifyPower, rfc3550Jitter } from '../../shared/src/controller/preflight.ts';
-import { MAX_PLAYER_NAME_LENGTH, normalizeName } from '../../shared/src/name-service.ts';
-import { CONTROLLER_REV } from '../../shared/src/sdp/qr-target.ts';
-import { tierFor } from '../../shared/src/sync/tier.ts';
-import { playerStyleVars } from '../../shared/src/theme.ts';
-import type { RoomPhase } from '../../shared/src/types/envelope.ts';
+import { MAX_PLAYER_NAME_LENGTH, normalizeName } from '@shared';
+import type { OrientationPreference } from '@shared/controller/orientation';
+import { classifyPower, rfc3550Jitter } from '@shared/controller/preflight';
+import { CONTROLLER_REV } from '@shared/sdp/qr-target';
+import { tierFor } from '@shared/sync/tier';
+import { playerStyleVars } from '@shared/theme';
 import {
   PAD_STATE_TYPE,
   parsePadStatePayload,
   type PadStatePayload,
-} from '../../shared/src/types/game-control.ts';
+  type RoomPhase,
+} from '@shared/types';
 import {
   ArcadeButton,
   GameCard,
@@ -18,7 +18,7 @@ import {
   PlayerBadge,
   SwipeZone,
   VirtualJoystick,
-} from '../../shared/src/ui/index.tsx';
+} from '@shared/ui';
 import { ControllerStage } from './controller-stage.tsx';
 import {
   OrientationToggle,
@@ -51,6 +51,10 @@ import {
 import { lastSentSeq, readSendClock, sendAxes, sendButton, setSendClock } from './send-input.ts';
 
 const room = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('room') ?? '');
+
+export function sanitizeNameInput(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, MAX_PLAYER_NAME_LENGTH);
+}
 
 export interface JoinAttemptOptions {
   readonly rawName: string;
@@ -506,8 +510,11 @@ export const App: VoidComponent = () => {
                   autocomplete="off"
                   value={name()}
                   onInput={(event) => {
-                    const upper = event.currentTarget.value.toUpperCase().slice(0, MAX_PLAYER_NAME_LENGTH);
-                    setName(upper);
+                    const sanitized = sanitizeNameInput(event.currentTarget.value);
+                    if (event.currentTarget.value !== sanitized) {
+                      event.currentTarget.value = sanitized;
+                    }
+                    setName(sanitized);
                   }}
                   onBlur={resetViewportScroll}
                 />

@@ -22,6 +22,16 @@ test('validatePlayerName rejects empty and case-insensitive duplicate names and 
   expect(validatePlayerName('x', players)).toEqual({ valid: true });
 });
 
+test('validatePlayerName allows alphanumeric names with spaces and rejects symbols with INVALID_CHARACTERS', () => {
+  expect(validatePlayerName('Player 1', [])).toEqual({ valid: true });
+  expect(validatePlayerName('  a 09  ', [])).toEqual({ valid: true });
+  expect(validatePlayerName('!!!', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
+  expect(validatePlayerName('ada-01!', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
+  expect(validatePlayerName('🔥', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
+  expect(validatePlayerName('a\tb', [])).toEqual({ valid: false, reason: 'INVALID_CHARACTERS' });
+  expect(validatePlayerName('   ', [])).toEqual({ valid: false, reason: 'EMPTY' });
+});
+
 test('generateBotName returns the smallest unused positive P{X} name', () => {
   expect(generateBotName([])).toBe('P1');
   expect(generateBotName(['ALICE', 'BOB'])).toBe('P1');

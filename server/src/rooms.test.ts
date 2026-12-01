@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createRoom, createRoomStore, ROOM_ALPHABET } from './rooms.ts';
+import { createRoom, createRoomStore, joinRoom, ROOM_ALPHABET } from './rooms.ts';
 
 const ROOM_ID_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/;
 
@@ -20,4 +20,15 @@ test('createRoom generates unique 4-character room IDs from ROOM_ALPHABET', () =
 
   expect(seen.size).toBe(100);
   expect(store.rooms.size).toBe(100);
+});
+
+test('joinRoom rejects non-alphanumeric player names with INVALID_CHARACTERS', () => {
+  const store = createRoomStore();
+  const { roomId } = createRoom(store);
+  const room = store.rooms.get(roomId);
+  if (room === undefined) throw new Error('missing room');
+
+  expect(joinRoom(room, '!!!')).toEqual({ kind: 'rejected', reason: 'INVALID_CHARACTERS' });
+  expect(joinRoom(room, 'ada-01!')).toEqual({ kind: 'rejected', reason: 'INVALID_CHARACTERS' });
+  expect(joinRoom(room, 'Player 1').kind).toBe('joined');
 });
