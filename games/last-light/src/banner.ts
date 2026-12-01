@@ -1,4 +1,12 @@
 import {
+  BANNER_MATCH_OVER,
+  BANNER_POINT,
+  formatBreakBanner,
+  formatCountdownBanner,
+  formatSuddenDeathBanner,
+  formatWinsBanner,
+} from '@shared/engine/arbiter';
+import {
   LAMP_FLAG,
   LIGHT_HEADER as H,
   LIGHT_PHASE as P,
@@ -14,26 +22,26 @@ export function bannerCopy(state: Float32Array, names: readonly string[]): strin
 
   if (phase === P.matchOver) {
     if (winnerSlot >= 0 && winnerSlot < 8) {
-      return `${shortTag(names[winnerSlot] ?? '', winnerSlot, names)} WINS`;
+      return formatWinsBanner(shortTag(names[winnerSlot] ?? '', winnerSlot, names));
     }
-    return 'MATCH OVER';
+    return BANNER_MATCH_OVER;
   }
 
   if (phase === P.roundEnd) {
     if ((lampFlags & LAMP_FLAG.voidRound) !== 0) return 'NO LOCK';
     if (winnerSlot >= 0 && winnerSlot < 8) {
-      return `${shortTag(names[winnerSlot] ?? '', winnerSlot, names)} WINS`;
+      return formatWinsBanner(shortTag(names[winnerSlot] ?? '', winnerSlot, names));
     }
-    if (sudden) return 'SUDDEN DEATH';
-    return 'POINT';
+    if (sudden) return formatSuddenDeathBanner();
+    return BANNER_POINT;
   }
 
   if (phase === P.practice && timer > 0) {
-    return `BREAK ${Math.ceil(timer)}`;
+    return formatBreakBanner(timer);
   }
 
   if (phase === P.countdown && timer > 0) {
-    return sudden ? `SUDDEN DEATH ${Math.ceil(timer)}` : String(Math.ceil(timer));
+    return sudden ? formatSuddenDeathBanner(timer) : formatCountdownBanner(timer);
   }
 
   // FR-1: Strictly no clock or banner text during ROUND_ACTIVE.

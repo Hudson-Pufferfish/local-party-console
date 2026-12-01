@@ -22,13 +22,25 @@ export {
   type NameRejectReason,
   type NameValidationResult,
 } from './name-service.ts';
-export { disambiguateTags, ORDINALS, shortTag } from './engine/arbiter/scoreboard.ts';
+export {
+  BANNER_MATCH_OVER,
+  BANNER_POINT,
+  BANNER_SUDDEN_DEATH,
+  disambiguateTags,
+  formatBreakBanner,
+  formatCountdownBanner,
+  formatMatchOverBanner,
+  formatSuddenDeathBanner,
+  formatWinsBanner,
+  ORDINALS,
+  shortTag,
+} from './engine/arbiter/index.ts';
 export type {
   ScorePlayerStatus,
   ScoreRow,
   ScoreRuleRow,
   ScoreRules,
-} from './engine/arbiter/scoreboard.ts';
+} from './engine/arbiter/index.ts';
 export {
   MAX_FRAME_MS,
   MAX_SUBSTEPS,
