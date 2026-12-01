@@ -59,10 +59,16 @@ export function disambiguateTags(names: readonly string[]): string[] {
   const count = names.length;
   if (count === 0) return [];
 
-  const parsed: ParsedTag[] = new Array(count);
+  const parsed: Array<ParsedTag | undefined> = new Array(count);
   const groups = new Map<string, number[]>();
+  const vacantSlots: number[] = [];
   for (let slot = 0; slot < count; slot += 1) {
-    const entry = parseTag(names[slot] ?? '', slot);
+    const rawName = names[slot] ?? '';
+    if (rawName.trim() === '') {
+      vacantSlots.push(slot);
+      continue;
+    }
+    const entry = parseTag(rawName, slot);
     parsed[slot] = entry;
     const list = groups.get(entry.base);
     if (list === undefined) {
@@ -137,6 +143,15 @@ export function disambiguateTags(names: readonly string[]): string[] {
       result[slot] = fallback;
       taken.add(fallback);
     }
+  }
+
+  for (const slot of vacantSlots) {
+    const fallbackBase = `P${slot + 1}`;
+    const tag = fallbackBase.length <= MAX_TAG_LENGTH && !taken.has(fallbackBase)
+      ? fallbackBase
+      : pickFallbackTag(fallbackBase, slot, taken);
+    result[slot] = tag;
+    taken.add(tag);
   }
 
   return result;
