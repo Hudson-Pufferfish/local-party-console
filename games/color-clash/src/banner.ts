@@ -1,4 +1,12 @@
 import {
+  BANNER_POINT,
+  formatBreakBanner,
+  formatCountdownBanner,
+  formatMatchOverBanner,
+  formatSuddenDeathBanner,
+  formatWinsBanner,
+} from '@shared/engine/arbiter';
+import {
   PHASE_COUNTDOWN,
   PHASE_MATCH_OVER,
   PHASE_OVERTIME,
@@ -44,24 +52,24 @@ export function bannerCopy(state: Float32Array, names: readonly string[]): strin
   const winner = matchWinnerTag(state, names);
 
   if (phase === PHASE_MATCH_OVER) {
-    return winner !== undefined && winner !== '' ? `${winner.toUpperCase()} WINS` : 'MATCH OVER';
+    return formatMatchOverBanner(winner);
   }
   if (phase === PHASE_ROUND_END) {
-    if (winner !== undefined && winner !== '') return `${winner.toUpperCase()} WINS`;
-    if (sudden) return 'SUDDEN DEATH';
-    return 'POINT';
+    if (winner !== undefined && winner !== '') return formatWinsBanner(winner);
+    if (sudden) return formatSuddenDeathBanner();
+    return BANNER_POINT;
   }
   if (phase === PHASE_PRACTICE && timer > 0) {
-    return sudden ? `SUDDEN DEATH ${Math.ceil(timer)}` : `BREAK ${Math.ceil(timer)}`;
+    return sudden ? formatSuddenDeathBanner(timer) : formatBreakBanner(timer);
   }
   if (phase === PHASE_COUNTDOWN && timer > 0) {
-    return sudden ? `SUDDEN DEATH ${Math.ceil(timer)}` : String(Math.ceil(timer));
+    return sudden ? formatSuddenDeathBanner(timer) : formatCountdownBanner(timer);
   }
   if (phase === PHASE_OVERTIME) {
     return 'OVERTIME — CLAIM GOLDEN TILE';
   }
   if (phase === PHASE_ROUND_ACTIVE && timer > 0) {
-    return String(Math.ceil(timer));
+    return formatCountdownBanner(timer);
   }
   return '';
 }
