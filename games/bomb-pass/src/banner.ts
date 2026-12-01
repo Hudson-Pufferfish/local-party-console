@@ -1,4 +1,12 @@
 import {
+  BANNER_POINT,
+  formatBreakBanner,
+  formatCountdownBanner,
+  formatMatchOverBanner,
+  formatSuddenDeathBanner,
+  formatWinsBanner,
+} from '@shared/engine/arbiter';
+import {
   BOMB_CONSTANTS as C,
   BOMB_HEADER as H,
   BOMB_PHASE as P,
@@ -44,19 +52,19 @@ export function bannerCopy(state: Float32Array, names: readonly string[]): strin
   const winner = matchWinnerTag(state, names);
 
   if (phase === P.matchOver) {
-    return winner !== undefined && winner !== '' ? `${winner.toUpperCase()} WINS` : 'MATCH OVER';
+    return formatMatchOverBanner(winner);
   }
   if (phase === P.roundEnd) {
-    if (isRoundSuddenDeath(state)) return 'SUDDEN DEATH';
-    if (winner !== undefined && winner !== '') return `${winner.toUpperCase()} WINS`;
-    if (sudden) return 'SUDDEN DEATH';
-    return 'POINT';
+    if (isRoundSuddenDeath(state)) return formatSuddenDeathBanner();
+    if (winner !== undefined && winner !== '') return formatWinsBanner(winner);
+    if (sudden) return formatSuddenDeathBanner();
+    return BANNER_POINT;
   }
   if (phase === P.practice && timer > 0) {
-    return sudden ? `SUDDEN DEATH ${Math.ceil(timer)}` : `BREAK ${Math.ceil(timer)}`;
+    return sudden ? formatSuddenDeathBanner(timer) : formatBreakBanner(timer);
   }
   if (phase === P.countdown && timer > 0) {
-    return sudden ? `SUDDEN DEATH ${Math.ceil(timer)}` : String(Math.ceil(timer));
+    return sudden ? formatSuddenDeathBanner(timer) : formatCountdownBanner(timer);
   }
   if (phase === P.active) {
     const holder = Math.round(state[H.bombHolder] ?? -1);

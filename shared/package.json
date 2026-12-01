@@ -6,6 +6,8 @@
     ".": "./src/index.ts",
     "./bot-difficulty": "./src/bot-difficulty.ts",
     "./name-service": "./src/name-service.ts",
+    "./engine/arbiter": "./src/engine/arbiter/index.ts",
+    "./engine/arbiter/banner-copy": "./src/engine/arbiter/banner-copy.ts",
     "./engine/arbiter/scoreboard": "./src/engine/arbiter/scoreboard.ts",
     "./platform/clock": "./src/platform/clock/index.ts",
     "./platform/clock/fixed-step-clock": "./src/platform/clock/fixed-step-clock.ts",

@@ -1,3 +1,11 @@
+import {
+  BANNER_POINT,
+  formatBreakBanner,
+  formatCountdownBanner,
+  formatMatchOverBanner,
+  formatSuddenDeathBanner,
+  formatWinsBanner,
+} from '@shared/engine/arbiter';
 import { shortTag, targetScoreForState } from './scoreboard';
 
 const PLAYER = 8;
@@ -36,18 +44,18 @@ export function bannerCopy(
   suddenDeath = false,
 ): string {
   if (phase === 3) {
-    return winner !== undefined && winner !== '' ? `${winner.toUpperCase()} WINS` : 'MATCH OVER';
+    return formatMatchOverBanner(winner);
   }
   if (phase === 2) {
-    if (winner !== undefined && winner !== '') return `${winner.toUpperCase()} WINS`;
-    if (suddenDeath) return 'SUDDEN DEATH';
-    return 'POINT';
+    if (winner !== undefined && winner !== '') return formatWinsBanner(winner);
+    if (suddenDeath) return formatSuddenDeathBanner();
+    return BANNER_POINT;
   }
   if (phase === 4 && timer > 0) {
-    return suddenDeath ? `SUDDEN DEATH ${Math.ceil(timer)}` : `BREAK ${Math.ceil(timer)}`;
+    return suddenDeath ? formatSuddenDeathBanner(timer) : formatBreakBanner(timer);
   }
   if (phase === 0 && timer > 0) {
-    return suddenDeath ? `SUDDEN DEATH ${Math.ceil(timer)}` : String(Math.ceil(timer));
+    return suddenDeath ? formatSuddenDeathBanner(timer) : formatCountdownBanner(timer);
   }
   return '';
 }
