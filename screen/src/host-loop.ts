@@ -1,11 +1,9 @@
+import { STEP_SECONDS, createFixedStepClock } from '@shared/platform/clock';
 import type { Envelope } from '../../shared/src/types/envelope.ts';
 
 const SLOT_COUNT = 8;
 const SNAPSHOT_FLOATS = 88;
 export const SNAPSHOT_BYTES = SNAPSHOT_FLOATS * 4;
-const STEP_MS = 1000 / 120;
-const MAX_FRAME_MS = 100;
-const MAX_SUBSTEPS = 4;
 const SILENCE_MS = 100;
 const HEADER_PHASE = 1;
 const PHASE_MATCH_OVER = 3;
@@ -66,7 +64,7 @@ export function createHostLoop(
   const auxSnapshot = auxBytes !== null ? new Uint8Array(auxBytes) : null;
   let epoch = 0;
   let inMatch = false;
-  let accumulator = 0;
+  const clock = createFixedStepClock();
   lastSeq.fill(-1);
 
   function copySnapshot(): void {
@@ -106,7 +104,7 @@ export function createHostLoop(
     }
     epoch += 1;
     inMatch = true;
-    accumulator = 0;
+    clock.reset();
     const state = sim.state;
     for (let index = 0; index < SNAPSHOT_FLOATS; index += 1) {
       prev[index] = state[index] ?? 0;
@@ -116,7 +114,7 @@ export function createHostLoop(
 
   function release(): void {
     inMatch = false;
-    accumulator = 0;
+    clock.reset();
     epoch += 1;
   }
 
@@ -186,12 +184,8 @@ export function createHostLoop(
 
   function tick(frameMs: number, now: number): number {
     if (!inMatch) return 0;
-    let frame = frameMs;
-    if (frame > MAX_FRAME_MS) frame = MAX_FRAME_MS;
-    if (frame < 0) frame = 0;
-    accumulator += frame;
-    let substeps = 0;
-    while (accumulator >= STEP_MS && substeps < MAX_SUBSTEPS) {
+    const substeps = clock.advance(frameMs);
+    for (let step = 0; step < substeps; step += 1) {
       for (let slot = 0; slot < SLOT_COUNT; slot += 1) {
         if (joined[slot] === 0) continue;
         if (fillBot !== undefined && fillBot(slot, sim)) continue;
@@ -217,11 +211,8 @@ export function createHostLoop(
           sim.applyInput(slot, buttons, lastAxisX[slot] ?? 0, lastAxisY[slot] ?? 0);
         }
       }
-      sim.step(1 / 120);
-      accumulator -= STEP_MS;
-      substeps += 1;
+      sim.step(STEP_SECONDS);
     }
-    if (substeps === MAX_SUBSTEPS) accumulator = 0;
     if (substeps > 0) {
       copySnapshot();
       if (eventsFromHeaderDiff !== undefined) {
