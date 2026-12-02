@@ -2,10 +2,10 @@ import {
   normalizeName,
   validatePlayerName,
 } from '@shared';
-import { ntpOffset } from '@shared/sync/clock';
-import { HEARTBEAT_MS } from '@shared/sync/heartbeat';
-import { WINDOW_MS, nextDelayMs } from '@shared/sync/tdma';
-import { routeFastInput, type FastInputRoute } from '@shared/transport/policy';
+import { ntpOffset } from '@shared/engine/net/sync';
+import { HEARTBEAT_MS } from '@shared/engine/net/sync';
+import { WINDOW_MS, nextDelayMs } from '@shared/engine/net/sync';
+import { routeFastInput, type FastInputRoute } from '@shared/engine/net/transport';
 import {
   isGameControlMessageType,
   type RoomPhase,
