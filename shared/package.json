@@ -47,7 +47,6 @@
     "./codec/input-packet": "./src/engine/net/codec/input-packet.ts",
     "./controller/orientation": "./src/controller/orientation.ts",
     "./controller/preflight": "./src/controller/preflight.ts",
-    "./view/policy": "./src/view/policy.ts",
     "./transport/policy": "./src/transport/policy.ts",
     "./sdp/munge-lan": "./src/engine/net/sdp/munge-lan.ts",
     "./sdp/qr-target": "./src/engine/net/sdp/qr-target.ts",
