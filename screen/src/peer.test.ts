@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { encodeHeartbeat } from '../../shared/src/sync/heartbeat.ts';
+import { encodeHeartbeat } from '../../shared/src/engine/net/sync/index.ts';
 import { createPeerMap } from './peer.ts';
 
 function wsHeartbeatFrame(prefixSlot: number, innerSlot: number, phoneTs: number): ArrayBuffer {

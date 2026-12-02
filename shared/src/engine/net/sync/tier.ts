@@ -1,4 +1,4 @@
-import { WINDOW_MS } from './tdma';
+import { WINDOW_MS } from './tdma.ts';
 
 export const CAP_MS = 1000 / 30;
 
