@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { createPhaserArenaGame } from '@shared/engine/scene';
 import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
 import { readYellowTheme, resolveThemeHex } from '../../../shared/src/theme.ts';
 import {
@@ -57,32 +58,10 @@ export function createBombPassRenderer(
     }
   }
 
-  const size = canvas.width > 0 ? canvas.width : 800;
-  const game = new Phaser.Game({
-    type: Phaser.CANVAS,
+  const game = createPhaserArenaGame(Phaser, {
     canvas,
-    width: size,
-    height: canvas.height > 0 ? canvas.height : 800,
-    parent: null,
-    backgroundColor: '#EAE6DF',
-    banner: false,
-    autoFocus: false,
-    input: false,
-    audio: { noAudio: true },
-    scale: {
-      mode: Phaser.Scale.NONE,
-      parent: null,
-      expandParent: false,
-      width: size,
-      height: canvas.height > 0 ? canvas.height : 800,
-    },
     scene: BombArenaScene,
-    callbacks: {
-      postBoot: () => {
-        canvas.style.width = '';
-        canvas.style.height = '';
-      },
-    },
+    backgroundColor: '#EAE6DF',
   });
 
   function draw(): void {
