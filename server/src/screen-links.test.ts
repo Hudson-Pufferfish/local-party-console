@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { CONTROLLER_REV } from '../../shared/src/sdp/qr-target.ts';
+import { CONTROLLER_REV } from '../../shared/src/engine/net/sdp/index.ts';
 import { loadLocalEnv, resolvePublicHost, startRelay } from './index.ts';
 import { screenLinkLines } from './screen-links.ts';
 
