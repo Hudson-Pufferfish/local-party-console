@@ -1,6 +1,7 @@
 import {
   LEVEL_SCALE,
   assignBotLevels,
+  clampAxis,
   clampLevel,
   levelsForMask,
   type LevelRng,
@@ -44,13 +45,6 @@ let lastGlobalBotWallTick = -1000;
 export function standbyBotLevel(_state: Float32Array, _slot: number): number {
   // Real AWAY: disconnected humans are never taken over by heuristic bots
   return 0;
-}
-
-function clampAxis(value: number): number {
-  const rounded = Math.round(value);
-  if (rounded > 127) return 127;
-  if (rounded < -127) return -127;
-  return rounded;
 }
 
 function readU16LE(bytes: Uint8Array, offset: number): number {
