@@ -1,4 +1,4 @@
-import { qrTarget } from '../../shared/src/sdp/qr-target.ts';
+import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
 
 const TEAM_VIEWS = [
   { label: 'Team 1:', view: 'team-1' },
