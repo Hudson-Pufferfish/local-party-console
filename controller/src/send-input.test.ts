@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import type { FastInputRoute } from '../../shared/src/transport/policy.ts';
+import type { FastInputRoute } from '../../shared/src/engine/net/transport/index.ts';
 import {
   bindTransport,
   markJoined,
