@@ -46,7 +46,13 @@ export type {
   ScoreRuleRow,
   ScoreRules,
 } from './engine/arbiter/index.ts';
-export { seqAccepted } from './engine/input/index.ts';
+export {
+  SILENCE_MS,
+  SLOT_COUNT,
+  createInputBuffer,
+  seqAccepted,
+} from './engine/input/index.ts';
+export type { ApplySlotInput, InputBuffer } from './engine/input/index.ts';
 export {
   MAX_FRAME_MS,
   MAX_SUBSTEPS,
