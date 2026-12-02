@@ -1,6 +1,7 @@
 import {
   LEVEL_SCALE,
   assignBotLevels,
+  clampAxis,
   clampLevel,
   levelsForMask,
   nerf,
@@ -30,13 +31,6 @@ const LOOKAHEAD = 80;
 
 // Pre-allocated seek output so writeHeuristic never boxes a vector (INV-7).
 const seekOut = createSteerVec2();
-
-function clampAxis(value: number): number {
-  const rounded = Math.round(value);
-  if (rounded > 127) return 127;
-  if (rounded < -127) return -127;
-  return rounded;
-}
 
 export function writeHeuristic(
   state: Float32Array,

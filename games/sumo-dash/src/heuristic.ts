@@ -1,6 +1,7 @@
 import {
   LEVEL_SCALE,
   assignBotLevels,
+  clampAxis,
   clampLevel,
   levelsForMask,
   nerf,
@@ -148,14 +149,8 @@ export function writeHeuristic(
   } else {
     unitX = steerX / steerLen;
     unitY = steerY / steerLen;
-    let axisOutX = Math.round(unitX * 127 * pace);
-    let axisOutY = Math.round(unitY * 127 * pace);
-    if (axisOutX > 127) axisOutX = 127;
-    if (axisOutX < -127) axisOutX = -127;
-    if (axisOutY > 127) axisOutY = 127;
-    if (axisOutY < -127) axisOutY = -127;
-    axisX[botIndex] = axisOutX;
-    axisY[botIndex] = axisOutY;
+    axisX[botIndex] = clampAxis(unitX * 127 * pace);
+    axisY[botIndex] = clampAxis(unitY * 127 * pace);
   }
 
   let dash = 0;
@@ -180,14 +175,8 @@ export function writeHeuristic(
       const land = Math.hypot(x + faceX * TRAVEL, y + faceY * TRAVEL);
       if (faceAlign > alignNeed && land <= DASH_LIMIT * arena) {
         dash = 1;
-        let faceAxisX = Math.round(faceX * 127 * pace);
-        let faceAxisY = Math.round(faceY * 127 * pace);
-        if (faceAxisX > 127) faceAxisX = 127;
-        if (faceAxisX < -127) faceAxisX = -127;
-        if (faceAxisY > 127) faceAxisY = 127;
-        if (faceAxisY < -127) faceAxisY = -127;
-        axisX[botIndex] = faceAxisX;
-        axisY[botIndex] = faceAxisY;
+        axisX[botIndex] = clampAxis(faceX * 127 * pace);
+        axisY[botIndex] = clampAxis(faceY * 127 * pace);
       }
     }
   }
