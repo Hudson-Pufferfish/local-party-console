@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { createPhaserArenaGame } from '@shared/engine/scene';
 import { resolveThemeHex } from '../../../shared/src/theme.ts';
 import {
   LAMP_FLAG,
@@ -59,33 +60,10 @@ export function createLastLightRenderer(
     }
   }
 
-  const widthInit = canvas.width > 0 ? canvas.width : 800;
-  const heightInit = canvas.height > 0 ? canvas.height : 800;
-  const game = new Phaser.Game({
-    type: Phaser.CANVAS,
+  const game = createPhaserArenaGame(Phaser, {
     canvas,
-    width: widthInit,
-    height: heightInit,
-    parent: null,
-    backgroundColor: PAPER_FALLBACK,
-    banner: false,
-    autoFocus: false,
-    input: false,
-    audio: { noAudio: true },
-    scale: {
-      mode: Phaser.Scale.NONE,
-      parent: null,
-      expandParent: false,
-      width: widthInit,
-      height: heightInit,
-    },
     scene: LastLightScene,
-    callbacks: {
-      postBoot: () => {
-        canvas.style.width = '';
-        canvas.style.height = '';
-      },
-    },
+    backgroundColor: PAPER_FALLBACK,
   });
 
   function draw(): void {
