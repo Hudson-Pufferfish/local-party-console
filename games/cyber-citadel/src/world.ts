@@ -1,5 +1,5 @@
 import { UniformGridHash } from '../../../shared/src/physics-2d/grid-hash.ts';
-import type { PhysicsBody2D } from '../../../shared/src/physics-2d/motion.ts';
+import type { PhysicsBody2D } from '../../../shared/src/physics/2d/index.ts';
 import {
   AUX_LAYOUT,
   CYBER_CITADEL_CONSTANTS as C,

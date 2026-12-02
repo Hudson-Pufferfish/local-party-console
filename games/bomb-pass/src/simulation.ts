@@ -6,7 +6,7 @@ import {
   type CircleBufferPairHooks,
   type CirclePairModifier,
   type PhysicsBody2D,
-} from '../../../shared/src/physics-2d/index.ts';
+} from '../../../shared/src/physics/2d/index.ts';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,

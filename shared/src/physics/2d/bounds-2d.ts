@@ -1,4 +1,4 @@
-import type { PhysicsBody2D } from './motion';
+import type { PhysicsBody2D } from './integrator-2d.ts';
 
 /** Clamp a body inside a circular arena centered at (0, 0). */
 export function clampRadialBoundary(
