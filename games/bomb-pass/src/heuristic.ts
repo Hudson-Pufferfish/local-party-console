@@ -1,6 +1,7 @@
 import {
   LEVEL_SCALE,
   assignBotLevels,
+  clampAxis,
   clampLevel,
   levelsForMask,
   nerf,
@@ -20,13 +21,6 @@ export type { LevelRng };
 const DEFAULT_LEVEL = 40;
 const SLOTS = C.maxPlayers;
 const TRAVEL = C.dashSpeed * C.dashActive;
-
-function clampAxis(raw: number): number {
-  let v = Math.round(raw);
-  if (v > 127) v = 127;
-  if (v < -127) v = -127;
-  return v;
-}
 
 export function writeHeuristic(
   state: Float32Array,
