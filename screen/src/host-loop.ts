@@ -1,4 +1,5 @@
 import { STEP_SECONDS, createFixedStepClock } from '@shared/platform/clock';
+import { seqAccepted } from '@shared/engine/input';
 import type { Envelope } from '../../shared/src/types/envelope.ts';
 
 const SLOT_COUNT = 8;
@@ -31,12 +32,6 @@ export interface HostLoop {
   clearSeq(slot: number): void;
   setConnectedMask(mask: number): void;
   tick(frameMs: number, now: number): number;
-}
-
-export function seqAccepted(last: number | null, seq: number): boolean {
-  if (last === null) return true;
-  const delta = (seq - last) & 0xffff;
-  return delta >= 1 && delta <= 32767;
 }
 
 export function createHostLoop(
