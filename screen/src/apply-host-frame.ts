@@ -1,4 +1,4 @@
-import { decode } from '../../shared/src/codec/input-packet.ts';
+import { decode } from '../../shared/src/engine/net/codec/index.ts';
 import type { SumoSimulation } from '../../games/sumo-dash/src/simulation.ts';
 
 const FRAME_BYTES = 9;

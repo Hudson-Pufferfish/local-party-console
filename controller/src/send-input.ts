@@ -1,4 +1,4 @@
-import { encodeInto, type InputPacket } from '../../shared/src/codec/input-packet.ts';
+import { encodeInto, type InputPacket } from '../../shared/src/engine/net/codec/index.ts';
 import { quantizeAxis } from '../../shared/src/controller/quantize.ts';
 import { HEARTBEAT_MS, encodeHeartbeat } from '../../shared/src/sync/heartbeat.ts';
 import { nextDelayMs } from '../../shared/src/sync/tdma.ts';
