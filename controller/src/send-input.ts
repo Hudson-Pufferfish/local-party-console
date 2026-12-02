@@ -1,8 +1,11 @@
 import { encodeInto, type InputPacket } from '../../shared/src/engine/net/codec/index.ts';
 import { quantizeAxis } from '../../shared/src/controller/quantize.ts';
-import { HEARTBEAT_MS, encodeHeartbeat } from '../../shared/src/engine/net/sync/index.ts';
-import { nextDelayMs } from '../../shared/src/engine/net/sync/index.ts';
-import { sendIntervalMs } from '../../shared/src/engine/net/sync/index.ts';
+import {
+  HEARTBEAT_MS,
+  encodeHeartbeat,
+  nextDelayMs,
+  sendIntervalMs,
+} from '../../shared/src/engine/net/sync/index.ts';
 import { inputDeliveries, routeFastInput, type FastInputRoute } from '../../shared/src/engine/net/transport/index.ts';
 
 const scratch = new ArrayBuffer(8);
