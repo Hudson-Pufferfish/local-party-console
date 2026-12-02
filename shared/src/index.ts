@@ -77,3 +77,21 @@ export type {
   PhaserBootApi,
   PhaserScaleMode,
 } from './engine/scene/index.ts';
+export {
+  createLazyGameLoader,
+  createStartGuard,
+} from './engine/contracts/index.ts';
+export type {
+  ArenaRenderer,
+  BotLevels,
+  CreateLazyGameLoaderOptions,
+  GameModuleEntry,
+  GameSim,
+  LazyGameLoader,
+  RoundRankingAdapter,
+  ScreenGameRuntime,
+  StandbyBotLevel,
+  StartGuard,
+  StartGuardOptions,
+  WriteBotInput,
+} from './engine/contracts/index.ts';
