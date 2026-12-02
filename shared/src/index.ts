@@ -52,10 +52,11 @@ export {
   STICK_AXIS_SCALE,
   STICK_DEADZONE,
   createInputBuffer,
+  createStickVec2,
   decodeStick,
   seqAccepted,
 } from './engine/input/index.ts';
-export type { ApplySlotInput, InputBuffer } from './engine/input/index.ts';
+export type { ApplySlotInput, InputBuffer, StickVec2 } from './engine/input/index.ts';
 export {
   MAX_FRAME_MS,
   MAX_SUBSTEPS,

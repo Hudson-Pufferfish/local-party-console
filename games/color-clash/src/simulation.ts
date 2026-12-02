@@ -6,7 +6,7 @@ import {
   type CirclePairModifier,
   type PhysicsBody2D,
 } from '@shared/physics/2d';
-import { decodeStick } from '@shared/engine/input';
+import { createStickVec2, decodeStick } from '@shared/engine/input';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_ACTIVE,
@@ -76,6 +76,7 @@ export function createColorClashSimulation(): ColorClashSimulation {
     createChannel(),
   ];
   const scratchBody: PhysicsBody2D = { x: 0, y: 0, vx: 0, vy: 0 };
+  const scratchStick = createStickVec2();
 
   const pairHooks: CircleBufferPairHooks = {
     isActive: (slot: number): boolean => (state[PLAYER + slot * STRIDE + 8] & FLAG_ACTIVE) !== 0,
@@ -254,7 +255,7 @@ export function createColorClashSimulation(): ColorClashSimulation {
     const base = PLAYER + playerIndex * STRIDE;
     if ((state[base + 8] & FLAG_ACTIVE) === 0) return;
 
-    const { x, y } = decodeStick(axisX, axisY, C.deadzone, true);
+    decodeStick(axisX, axisY, scratchStick, C.deadzone, true);
 
     const channel = inputs[playerIndex];
     // Countdown records the held bits without an edge, so a BOOST held through
@@ -265,8 +266,8 @@ export function createColorClashSimulation(): ColorClashSimulation {
       channel.edge = 1;
     }
     channel.buttons = buttons;
-    channel.axisX = x;
-    channel.axisY = y;
+    channel.axisX = scratchStick.x;
+    channel.axisY = scratchStick.y;
   }
 
   function simulateMotion(dt: number): void {
