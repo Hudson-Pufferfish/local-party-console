@@ -6,6 +6,7 @@ import {
   type CirclePairModifier,
   type PhysicsBody2D,
 } from '@shared/physics/2d';
+import { createStickVec2, decodeStick } from '@shared/engine/input';
 import { SUMO_CONSTANTS as C } from './constants';
 import { hasUniqueWinner, isSuddenDeath, maxScoreForState, targetScoreForCount } from './scoreboard';
 
@@ -72,6 +73,7 @@ export function createSumoSimulation(): SumoSimulation {
     createChannel(),
   ];
   const scratchBody: PhysicsBody2D = { x: 0, y: 0, vx: 0, vy: 0 };
+  const scratchStick = createStickVec2();
   const pairHooks: CircleBufferPairHooks = {
     isActive: (slot: number): boolean => (state[PLAYER + slot * STRIDE + 8] & ALIVE) !== 0,
     onImpact: (i: number, j: number, modifier: CirclePairModifier): void => {
@@ -291,12 +293,9 @@ export function createSumoSimulation(): SumoSimulation {
     if (phase === ROUND_END || phase === MATCH_OVER) {
       return;
     }
-    let x = axisX / 127;
-    let y = axisY / 127;
-    if (Math.hypot(x, y) < C.deadzone) {
-      x = 0;
-      y = 0;
-    }
+    decodeStick(axisX, axisY, scratchStick, C.deadzone);
+    const x = scratchStick.x;
+    const y = scratchStick.y;
     const channel = inputs[playerIndex];
     if (phase === COUNTDOWN) {
       if ((state[PLAYER + playerIndex * STRIDE + 8] & ALIVE) === 0) {
