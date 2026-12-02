@@ -6,6 +6,7 @@ import {
   type CirclePairModifier,
   type PhysicsBody2D,
 } from '@shared/physics/2d';
+import { decodeStick } from '@shared/engine/input';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_ACTIVE,
@@ -253,16 +254,7 @@ export function createColorClashSimulation(): ColorClashSimulation {
     const base = PLAYER + playerIndex * STRIDE;
     if ((state[base + 8] & FLAG_ACTIVE) === 0) return;
 
-    let x = axisX / 127;
-    let y = axisY / 127;
-    if (x > 1) x = 1;
-    else if (x < -1) x = -1;
-    if (y > 1) y = 1;
-    else if (y < -1) y = -1;
-    if (Math.hypot(x, y) < C.deadzone) {
-      x = 0;
-      y = 0;
-    }
+    const { x, y } = decodeStick(axisX, axisY, C.deadzone, true);
 
     const channel = inputs[playerIndex];
     // Countdown records the held bits without an edge, so a BOOST held through

@@ -7,6 +7,7 @@ import {
   type CirclePairModifier,
   type PhysicsBody2D,
 } from '@shared/physics/2d';
+import { decodeStick } from '@shared/engine/input';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,
@@ -750,12 +751,7 @@ export function createBombPassSimulation(): BombPassSimulation {
     const base = PLAYER + playerIndex * STRIDE;
     if ((state[base + 8] & BOMB_FLAG_ALIVE) === 0) return;
 
-    let x = axisX / 127;
-    let y = axisY / 127;
-    if (Math.hypot(x, y) < C.deadzone) {
-      x = 0;
-      y = 0;
-    }
+    const { x, y } = decodeStick(axisX, axisY, C.deadzone);
     const channel = inputs[playerIndex];
 
     if (phase === P.countdown) {

@@ -49,7 +49,10 @@ export type {
 export {
   SILENCE_MS,
   SLOT_COUNT,
+  STICK_AXIS_SCALE,
+  STICK_DEADZONE,
   createInputBuffer,
+  decodeStick,
   seqAccepted,
 } from './engine/input/index.ts';
 export type { ApplySlotInput, InputBuffer } from './engine/input/index.ts';
