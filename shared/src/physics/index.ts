@@ -1,10 +1,13 @@
 export {
   UniformGridHash,
+  circleOverlapsCenteredAabb,
   clampBoxBoundary,
   clampRadialBoundary,
   createSteerVec2,
   integrateMotion,
   pointToSegmentDistSq,
+  rayAabbMinDist,
+  rayCenteredBoxMaxDist,
   resolveCircleBufferPairs,
   resolveCirclePair,
   steerSeek2d,
