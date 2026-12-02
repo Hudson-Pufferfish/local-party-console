@@ -11,6 +11,8 @@
     "./engine/arbiter/podium": "./src/engine/arbiter/podium.ts",
     "./engine/arbiter/round-ranking": "./src/engine/arbiter/round-ranking.ts",
     "./engine/arbiter/scoreboard": "./src/engine/arbiter/scoreboard.ts",
+    "./engine/input": "./src/engine/input/index.ts",
+    "./engine/input/input-buffer": "./src/engine/input/input-buffer.ts",
     "./platform/clock": "./src/platform/clock/index.ts",
     "./platform/clock/fixed-step-clock": "./src/platform/clock/fixed-step-clock.ts",
     "./platform/memory": "./src/platform/memory/index.ts",

@@ -45,6 +45,7 @@ export type {
   ScoreRuleRow,
   ScoreRules,
 } from './engine/arbiter/index.ts';
+export { seqAccepted } from './engine/input/index.ts';
 export {
   MAX_FRAME_MS,
   MAX_SUBSTEPS,
