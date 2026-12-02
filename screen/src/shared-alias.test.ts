@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { DEFAULT_BOT_DIFFICULTY, normalizeName } from '@shared';
 import { validatePlayerName } from '@shared/name-service';
-import { clampRadialBoundary } from '@shared/physics-2d';
+import { clampRadialBoundary } from '@shared/physics/2d';
 import type { PlayerSlot } from '@shared/types';
 import { ArcadeButton } from '@shared/ui';
 

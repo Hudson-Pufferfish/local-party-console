@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { normalizeName } from '@shared';
-import { clampRadialBoundary } from '@shared/physics-2d';
+import { clampRadialBoundary } from '@shared/physics/2d';
 import type { PlayerSlot } from '@shared/types';
 
 describe('@shared path alias resolution', () => {

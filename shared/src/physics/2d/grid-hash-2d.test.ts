@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { UniformGridHash } from './grid-hash';
+import { UniformGridHash } from './grid-hash-2d.ts';
 
 test('UniformGridHash inserts, deduplicates multi-cell radius/rect queries, enforces bounds, and clears cleanly', () => {
   expect(
