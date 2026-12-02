@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { clampBoxBoundary, clampRadialBoundary } from './boundary';
-import type { PhysicsBody2D } from './motion';
+import { clampBoxBoundary, clampRadialBoundary } from './bounds-2d.ts';
+import type { PhysicsBody2D } from './integrator-2d.ts';
 
 test('clampRadialBoundary contains positions within arenaRadius - bodyRadius and reflects outward velocity', () => {
   // Body safely inside is untouched.

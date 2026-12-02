@@ -1,4 +1,4 @@
-import { clampBoxBoundary } from '../../../shared/src/physics-2d/boundary.ts';
+import { clampBoxBoundary } from '@shared/physics/2d';
 import {
   cancelReviveChannelForReviver,
   destroyBarricade,

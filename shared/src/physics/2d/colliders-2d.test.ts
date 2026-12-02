@@ -3,7 +3,7 @@ import {
   resolveCircleBufferPairs,
   resolveCirclePair,
   type CircleBody2D,
-} from './circle-collision';
+} from './colliders-2d.ts';
 
 test('resolveCirclePair separates penetration, conserves momentum, and applies restitution', () => {
   // Separated bodies do not collide.

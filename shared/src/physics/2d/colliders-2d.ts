@@ -1,4 +1,4 @@
-import type { PhysicsBody2D } from './motion';
+import type { PhysicsBody2D } from './integrator-2d.ts';
 
 export interface CircleBody2D extends PhysicsBody2D {
   radius: number;
