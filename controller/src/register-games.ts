@@ -5,7 +5,12 @@ import { COLOR_CLASH_MANIFEST } from '../../games/color-clash/src/manifest.ts';
 import { CYBER_CITADEL_MANIFEST } from '../../games/cyber-citadel/src/manifest.ts';
 import { LAST_LIGHT_MANIFEST } from '../../games/last-light/src/manifest.ts';
 import { SUMO_DASH_MANIFEST } from '../../games/sumo-dash/src/manifest.ts';
-import type { ControllerOrientation, GameManifest } from '../../shared/src/types/game.ts';
+import {
+  createLazyGameLoader,
+  type GameModuleEntry,
+  type LazyGameLoader,
+} from '@shared/engine/contracts';
+import type { ControllerOrientation } from '../../shared/src/types/game.ts';
 import type { PadStatePayload } from '../../shared/src/types/game-control.ts';
 
 export interface ControllerControl {
@@ -23,71 +28,18 @@ export interface ControllerViewProps {
   onButton: (down: boolean, timeStamp: number, buttonIndex?: number) => void;
 }
 
-export interface ControllerGameEntry {
-  readonly manifest: GameManifest;
-  readonly load: () => Promise<VoidComponent<ControllerViewProps>>;
-}
-
-export interface ControllerGameLoader {
-  readonly entries: Map<string, ControllerGameEntry>;
-  register(entry: ControllerGameEntry): void;
-  get(id: string): ControllerGameEntry | undefined;
-  getLoaded(id: string): VoidComponent<ControllerViewProps> | undefined;
-  load(id: string): Promise<VoidComponent<ControllerViewProps>>;
-}
+export type ControllerGameEntry = GameModuleEntry<VoidComponent<ControllerViewProps>>;
+export type ControllerGameLoader = Pick<
+  LazyGameLoader<VoidComponent<ControllerViewProps>>,
+  'entries' | 'register' | 'get' | 'getLoaded' | 'load'
+>;
 
 export function createControllerGameLoader(
   initial: readonly ControllerGameEntry[] = [],
 ): ControllerGameLoader {
-  const entries = new Map<string, ControllerGameEntry>();
-  const loaded = new Map<string, VoidComponent<ControllerViewProps>>();
-  const inflight = new Map<string, Promise<VoidComponent<ControllerViewProps>>>();
-
-  for (const entry of initial) {
-    entries.set(entry.manifest.id, entry);
-  }
-
-  function load(id: string): Promise<VoidComponent<ControllerViewProps>> {
-    const cached = loaded.get(id);
-    if (cached !== undefined) return Promise.resolve(cached);
-
-    const pending = inflight.get(id);
-    if (pending !== undefined) return pending;
-
-    const entry = entries.get(id);
-    if (entry === undefined) {
-      return Promise.reject(new Error(`Unknown controller game: ${id}`));
-    }
-
-    const promise = entry.load().then(
-      (View) => {
-        loaded.set(id, View);
-        inflight.delete(id);
-        return View;
-      },
-      (error: unknown) => {
-        inflight.delete(id);
-        throw error;
-      },
-    );
-
-    inflight.set(id, promise);
-    return promise;
-  }
-
-  return {
-    entries,
-    register(entry: ControllerGameEntry): void {
-      entries.set(entry.manifest.id, entry);
-    },
-    get(id: string): ControllerGameEntry | undefined {
-      return entries.get(id);
-    },
-    getLoaded(id: string): VoidComponent<ControllerViewProps> | undefined {
-      return loaded.get(id);
-    },
-    load,
-  };
+  return createLazyGameLoader(initial, {
+    unknownMessage: (id) => `Unknown controller game: ${id}`,
+  });
 }
 
 export const controllerGameLoader = createControllerGameLoader([
