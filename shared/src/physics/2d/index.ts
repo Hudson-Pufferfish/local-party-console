@@ -1,5 +1,6 @@
 export { clampBoxBoundary, clampRadialBoundary } from './bounds-2d.ts';
 export {
+  circleOverlapsCenteredAabb,
   resolveCircleBufferPairs,
   resolveCirclePair,
   type CircleBody2D,
@@ -12,6 +13,6 @@ export {
   type GridQueryBuffer,
   type UniformGridConfig,
 } from './grid-hash-2d.ts';
-export { pointToSegmentDistSq } from './raycast-2d.ts';
+export { pointToSegmentDistSq, rayAabbMinDist, rayCenteredBoxMaxDist } from './raycast-2d.ts';
 export { createSteerVec2, steerSeek2d } from './steering/index.ts';
 export type { SteerVec2 } from './steering/index.ts';

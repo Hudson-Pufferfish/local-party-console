@@ -1,3 +1,4 @@
+import { circleOverlapsCenteredAabb, rayAabbMinDist } from '@shared/physics/2d';
 import {
   AUX_LAYOUT,
   BARRICADE_FLAG,
@@ -34,55 +35,24 @@ export function raycastBarricades(
 
   const halfCell = C.cellSize * 0.5;
   const maxB = AUX_LAYOUT.MAX_BARRICADES;
-  const hasDx = Math.abs(dx) > 1e-8;
-  const hasDy = Math.abs(dy) > 1e-8;
-  const invDx = hasDx ? 1 / dx : 0;
-  const invDy = hasDy ? 1 / dy : 0;
 
   for (let bi = 0; bi < maxB; bi += 1) {
     if (w.bActive[bi] === 0) continue;
     const bx = cellCenter(w.bCellX[bi]!);
     const by = cellCenter(w.bCellY[bi]!);
-    const minX = bx - halfCell;
-    const maxX = bx + halfCell;
-    const minY = by - halfCell;
-    const maxY = by + halfCell;
-
-    let tMin = 0;
-    let tMax = bestDist;
-
-    if (!hasDx) {
-      if (ox < minX || ox > maxX) continue;
-    } else {
-      let tx1 = (minX - ox) * invDx;
-      let tx2 = (maxX - ox) * invDx;
-      if (tx1 > tx2) {
-        const tmp = tx1;
-        tx1 = tx2;
-        tx2 = tmp;
-      }
-      if (tx1 > tMin) tMin = tx1;
-      if (tx2 < tMax) tMax = tx2;
-      if (tMin > tMax) continue;
-    }
-
-    if (!hasDy) {
-      if (oy < minY || oy > maxY) continue;
-    } else {
-      let ty1 = (minY - oy) * invDy;
-      let ty2 = (maxY - oy) * invDy;
-      if (ty1 > ty2) {
-        const tmp = ty1;
-        ty1 = ty2;
-        ty2 = tmp;
-      }
-      if (ty1 > tMin) tMin = ty1;
-      if (ty2 < tMax) tMax = ty2;
-      if (tMin > tMax) continue;
-    }
-
-    if (tMin < bestDist) {
-      bestDist = tMin;
+    const dist = rayAabbMinDist(
+      ox,
+      oy,
+      dx,
+      dy,
+      bx - halfCell,
+      bx + halfCell,
+      by - halfCell,
+      by + halfCell,
+      bestDist,
+    );
+    if (dist < bestDist) {
+      bestDist = dist;
       bestIdx = bi;
     }
   }
@@ -98,14 +68,7 @@ export function circleOverlapsCellAabb(
   bx: number,
   by: number,
 ): boolean {
-  const halfCell = C.cellSize * 0.5;
-  const dx = x - bx;
-  const dy = y - by;
-  const clampedDx = dx < -halfCell ? -halfCell : dx > halfCell ? halfCell : dx;
-  const clampedDy = dy < -halfCell ? -halfCell : dy > halfCell ? halfCell : dy;
-  const rx = dx - clampedDx;
-  const ry = dy - clampedDy;
-  return rx * rx + ry * ry < radius * radius;
+  return circleOverlapsCenteredAabb(x, y, radius, bx, by, C.cellSize * 0.5);
 }
 
 export function circleOverlapsAnyBarricade(

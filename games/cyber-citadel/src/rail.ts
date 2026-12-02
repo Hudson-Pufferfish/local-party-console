@@ -1,4 +1,4 @@
-import { pointToSegmentDistSq } from '@shared/physics/2d';
+import { pointToSegmentDistSq, rayCenteredBoxMaxDist } from '@shared/physics/2d';
 import { findBossSlotByEnemyIdx, isBossVulnerable } from './boss.ts';
 import {
   AUX_LAYOUT,
@@ -84,23 +84,7 @@ export function computeRayArenaMaxDist(
   dy: number,
   maxDist = 1200,
 ): number {
-  const half = C.halfArena;
-  let tMax = maxDist;
-  if (dx > 1e-6) {
-    const t = (half - px) / dx;
-    if (t < tMax) tMax = t;
-  } else if (dx < -1e-6) {
-    const t = (-half - px) / dx;
-    if (t < tMax) tMax = t;
-  }
-  if (dy > 1e-6) {
-    const t = (half - py) / dy;
-    if (t < tMax) tMax = t;
-  } else if (dy < -1e-6) {
-    const t = (-half - py) / dy;
-    if (t < tMax) tMax = t;
-  }
-  return tMax < 0 ? 0 : tMax;
+  return rayCenteredBoxMaxDist(px, py, dx, dy, C.halfArena, maxDist);
 }
 
 export function computeRayToArenaEdge(
