@@ -113,6 +113,10 @@ export function createHostLoop(
     sim.setConnectedMask?.(mask & 0xff);
   }
 
+  function applySlotInput(slot: number, buttons: number, axisX: number, axisY: number): void {
+    sim.applyInput(slot, buttons, axisX, axisY);
+  }
+
   function tick(frameMs: number, now: number): number {
     if (!inMatch) return 0;
     const substeps = clock.advance(frameMs);
@@ -120,9 +124,7 @@ export function createHostLoop(
       for (let slot = 0; slot < SLOT_COUNT; slot += 1) {
         if (joined[slot] === 0) continue;
         if (fillBot !== undefined && fillBot(slot, sim)) continue;
-        input.applySlot(slot, now, (buttons, axisX, axisY) => {
-          sim.applyInput(slot, buttons, axisX, axisY);
-        });
+        input.applySlot(slot, now, applySlotInput);
       }
       sim.step(STEP_SECONDS);
     }
