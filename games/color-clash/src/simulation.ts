@@ -5,7 +5,7 @@ import {
   type CircleBufferPairHooks,
   type CirclePairModifier,
   type PhysicsBody2D,
-} from '../../../shared/src/physics-2d';
+} from '@shared/physics/2d';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_ACTIVE,

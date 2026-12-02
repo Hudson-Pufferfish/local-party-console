@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { integrateMotion, type PhysicsBody2D } from './motion';
+import { integrateMotion, type PhysicsBody2D } from './integrator-2d.ts';
 
 test('integrateMotion advances position without drag and applies exponential damping with drag', () => {
   // Zero drag: constant velocity integration.
