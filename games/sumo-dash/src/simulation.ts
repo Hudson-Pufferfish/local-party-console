@@ -6,6 +6,7 @@ import {
   type CirclePairModifier,
   type PhysicsBody2D,
 } from '@shared/physics/2d';
+import { decodeStick } from '@shared/engine/input';
 import { SUMO_CONSTANTS as C } from './constants';
 import { hasUniqueWinner, isSuddenDeath, maxScoreForState, targetScoreForCount } from './scoreboard';
 
@@ -291,12 +292,7 @@ export function createSumoSimulation(): SumoSimulation {
     if (phase === ROUND_END || phase === MATCH_OVER) {
       return;
     }
-    let x = axisX / 127;
-    let y = axisY / 127;
-    if (Math.hypot(x, y) < C.deadzone) {
-      x = 0;
-      y = 0;
-    }
+    const { x, y } = decodeStick(axisX, axisY, C.deadzone);
     const channel = inputs[playerIndex];
     if (phase === COUNTDOWN) {
       if ((state[PLAYER + playerIndex * STRIDE + 8] & ALIVE) === 0) {

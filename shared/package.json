@@ -21,6 +21,7 @@
     "./engine/net/sdp/munge-lan": "./src/engine/net/sdp/munge-lan.ts",
     "./engine/net/sdp/qr-target": "./src/engine/net/sdp/qr-target.ts",
     "./engine/input": "./src/engine/input/index.ts",
+    "./engine/input/action-map": "./src/engine/input/action-map.ts",
     "./engine/input/input-buffer": "./src/engine/input/input-buffer.ts",
     "./platform/clock": "./src/platform/clock/index.ts",
     "./platform/clock/fixed-step-clock": "./src/platform/clock/fixed-step-clock.ts",
