@@ -7,7 +7,7 @@ export function seqAccepted(last: number | null, seq: number): boolean {
   return delta >= 1 && delta <= 32767;
 }
 
-export type ApplySlotInput = (buttons: number, axisX: number, axisY: number) => void;
+export type ApplySlotInput = (slot: number, buttons: number, axisX: number, axisY: number) => void;
 
 export interface InputBuffer {
   reset(): void;
@@ -105,11 +105,11 @@ export function createInputBuffer(): InputBuffer {
     const silent = at === 0 || now - at >= SILENCE_MS;
     const latchedBits = latch[slot] ?? 0;
     if (silent && latchedBits !== 0) {
-      applyInput((lastButtons[slot] ?? 0) | latchedBits, lastAxisX[slot] ?? 0, lastAxisY[slot] ?? 0);
+      applyInput(slot, (lastButtons[slot] ?? 0) | latchedBits, lastAxisX[slot] ?? 0, lastAxisY[slot] ?? 0);
       latch[slot] = 0;
       maskHold[slot] = 0;
     } else if (silent) {
-      applyInput(0, 0, 0);
+      applyInput(slot, 0, 0, 0);
       maskHold[slot] |= lastButtons[slot] ?? 0;
     } else {
       let buttons = lastButtons[slot] ?? 0;
@@ -120,7 +120,7 @@ export function createInputBuffer(): InputBuffer {
         latch[slot] = 0;
         maskHold[slot] &= ~latchedBits;
       }
-      applyInput(buttons, lastAxisX[slot] ?? 0, lastAxisY[slot] ?? 0);
+      applyInput(slot, buttons, lastAxisX[slot] ?? 0, lastAxisY[slot] ?? 0);
     }
   }
 
