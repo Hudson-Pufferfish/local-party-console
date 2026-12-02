@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  circleOverlapsCenteredAabb,
   resolveCircleBufferPairs,
   resolveCirclePair,
   type CircleBody2D,
@@ -111,4 +112,28 @@ test('resolveCircleBufferPairs resolves strided Float32Array pairs with optional
   // Inactive entity 2 stays untouched.
   expect(buf[header + 2 * stride + 0]).toBe(-10);
   expect(buf[header + 2 * stride + 2]).toBe(0);
+});
+
+test('circleOverlapsCenteredAabb uses a strict distance check against the clamped square AABB', () => {
+  // Completely inside / center overlap.
+  expect(circleOverlapsCenteredAabb(0, 0, 5, 0, 0, 10)).toBe(true);
+  // Circle just left of the left face: closest point is (-10, 0), gap 4 < radius 5.
+  expect(circleOverlapsCenteredAabb(-14, 0, 5, 0, 0, 10)).toBe(true);
+  // Gap exactly equal to radius is not an overlap (strict <).
+  expect(circleOverlapsCenteredAabb(-15, 0, 5, 0, 0, 10)).toBe(false);
+  // Corner: closest point (-10, -10). Distance 5 is not an overlap (strict <); just inside is.
+  expect(circleOverlapsCenteredAabb(-13, -14, 5, 0, 0, 10)).toBe(false);
+  expect(circleOverlapsCenteredAabb(-13, -13, 5, 0, 0, 10)).toBe(true);
+  expect(circleOverlapsCenteredAabb(-14, -14, 5, 0, 0, 10)).toBe(false);
+});
+
+test('circleOverlapsCenteredAabb parameterizes halfExtent and matches the Cyber-Citadel cell size', () => {
+  const halfCell = 20 * 0.5;
+  // Same 5-number body as the old shield helper, with halfCell passed in.
+  expect(circleOverlapsCenteredAabb(0, 0, 16, 0, 0, halfCell)).toBe(true);
+  expect(circleOverlapsCenteredAabb(30, 0, 16, 0, 0, halfCell)).toBe(false);
+  expect(circleOverlapsCenteredAabb(25, 0, 16, 0, 0, halfCell)).toBe(true);
+  // halfExtent 0 collapses the AABB to the center point.
+  expect(circleOverlapsCenteredAabb(3, 4, 5, 0, 0, 0)).toBe(false);
+  expect(circleOverlapsCenteredAabb(3, 4, 5.1, 0, 0, 0)).toBe(true);
 });

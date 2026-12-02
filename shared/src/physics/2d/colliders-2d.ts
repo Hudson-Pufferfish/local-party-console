@@ -136,3 +136,21 @@ export function resolveCircleBufferPairs(
     }
   }
 }
+
+/** True when a circle overlaps a square AABB centered at `(cx, cy)` with half-extent `halfExtent`. */
+export function circleOverlapsCenteredAabb(
+  x: number,
+  y: number,
+  radius: number,
+  cx: number,
+  cy: number,
+  halfExtent: number,
+): boolean {
+  const dx = x - cx;
+  const dy = y - cy;
+  const clampedDx = dx < -halfExtent ? -halfExtent : dx > halfExtent ? halfExtent : dx;
+  const clampedDy = dy < -halfExtent ? -halfExtent : dy > halfExtent ? halfExtent : dy;
+  const rx = dx - clampedDx;
+  const ry = dy - clampedDy;
+  return rx * rx + ry * ry < radius * radius;
+}
