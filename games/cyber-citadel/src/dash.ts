@@ -1,4 +1,4 @@
-import { clampBoxBoundary } from '../../../shared/src/physics/2d/index.ts';
+import { clampBoxBoundary } from '@shared/physics/2d';
 import { onBossDashHit } from './boss.ts';
 import { applyBruteDashSpin } from './brute.ts';
 import {

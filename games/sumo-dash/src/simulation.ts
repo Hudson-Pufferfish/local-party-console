@@ -5,7 +5,7 @@ import {
   type CircleBufferPairHooks,
   type CirclePairModifier,
   type PhysicsBody2D,
-} from '../../../shared/src/physics/2d/index.ts';
+} from '@shared/physics/2d';
 import { SUMO_CONSTANTS as C } from './constants';
 import { hasUniqueWinner, isSuddenDeath, maxScoreForState, targetScoreForCount } from './scoreboard';
 
