@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createPhaserArenaGame } from '@shared/engine/scene';
+import { createCameraShakeRig, createPhaserArenaGame } from '@shared/engine/scene';
 import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
 import { readYellowTheme } from '../../../shared/src/theme.ts';
 
@@ -31,7 +31,7 @@ export function createSumoRenderer(
   for (let index = 0; index < 12; index += 1) sparks.push({ x: 0, y: 0, life: 0 });
   let board: Phaser.GameObjects.Graphics | null = null;
   let lastHit = 0;
-  let shake = 0;
+  const shake = createCameraShakeRig({ max: SHAKE_MAX, decay: SHAKE_DECAY });
   let gone = false;
 
   class ArenaScene extends Phaser.Scene {
@@ -55,14 +55,12 @@ export function createSumoRenderer(
     const state = readState();
     const hit = state[6] ?? 0;
     if (hit > lastHit) {
-      shake = SHAKE_MAX;
+      shake.set(SHAKE_MAX);
       armSparks(state, sparks);
     }
     lastHit = hit;
     paint();
-    if (shake > 0) {
-      shake = shake > SHAKE_DECAY ? shake - SHAKE_DECAY : 0;
-    }
+    shake.tick();
   }
 
   function paint(): void {
@@ -74,9 +72,7 @@ export function createSumoRenderer(
     const centerX = width * 0.5;
     const centerY = height * 0.5;
     const scale = (Math.min(centerX, centerY) - 24) / R0;
-    const mag = shake > SHAKE_MAX ? SHAKE_MAX : shake;
-    const ox = mag;
-    const oy = mag * 0.5;
+    const { ox, oy } = shake.offset();
     const arena = (state[3] ?? R0) * scale;
     const target = (state[4] ?? R0) * scale;
 
