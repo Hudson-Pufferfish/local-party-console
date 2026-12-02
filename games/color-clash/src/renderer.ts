@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createPhaserArenaGame } from '@shared/engine/scene';
+import { createCameraShakeRig, createPhaserArenaGame } from '@shared/engine/scene';
 import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
 import { readYellowTheme } from '../../../shared/src/theme.ts';
 import {
@@ -80,7 +80,7 @@ export function createColorClashRenderer(
   let gridSprite: Phaser.GameObjects.Image | null = null;
   let overlay: Phaser.GameObjects.Graphics | null = null;
   let lastHit = 0;
-  let shake = 0;
+  const shake = createCameraShakeRig({ max: SHAKE_MAX, decay: SHAKE_DECAY });
   let pulsePhase = 0;
   let splatterCursor = 0;
   let gone = false;
@@ -144,14 +144,12 @@ export function createColorClashRenderer(
     const state = readState();
     const hit = state[6] ?? 0;
     if (hit > lastHit) {
-      shake = SHAKE_MAX;
+      shake.set(SHAKE_MAX);
     }
     lastHit = hit;
     pulsePhase = (pulsePhase + 1) % 60;
     paint(state, readAux ? readAux() : null);
-    if (shake > 0) {
-      shake = shake > SHAKE_DECAY ? shake - SHAKE_DECAY : 0;
-    }
+    shake.tick();
   }
 
   function paint(state: Float32Array, aux: Uint8Array | null): void {
@@ -163,9 +161,7 @@ export function createColorClashRenderer(
     const pad = 24;
     const arenaPx = Math.max(80, Math.min(width, height) - pad * 2);
     const scale = arenaPx / C.arenaSize;
-    const mag = shake > SHAKE_MAX ? SHAKE_MAX : shake;
-    const ox = mag;
-    const oy = mag * 0.5;
+    const { ox, oy } = shake.offset();
     const originX = (width - arenaPx) * 0.5 + ox;
     const originY = (height - arenaPx) * 0.5 + oy;
     const centerX = originX + arenaPx * 0.5;

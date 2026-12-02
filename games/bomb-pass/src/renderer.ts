@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createPhaserArenaGame } from '@shared/engine/scene';
+import { createCameraShakeRig, createPhaserArenaGame } from '@shared/engine/scene';
 import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
 import { readYellowTheme, resolveThemeHex } from '../../../shared/src/theme.ts';
 import {
@@ -44,7 +44,7 @@ export function createBombPassRenderer(
   let board: Phaser.GameObjects.Graphics | null = null;
   let lastHolder = -1;
   let lastAliveMask = 0;
-  let shake = 0;
+  const shake = createCameraShakeRig({ max: SHAKE_EXPLOSION, decay: SHAKE_DECAY });
   let gone = false;
 
   class BombArenaScene extends Phaser.Scene {
@@ -75,7 +75,7 @@ export function createBombPassRenderer(
 
     // Detect transfer for sparks + nudge
     if (holder >= 0 && lastHolder >= 0 && holder !== lastHolder) {
-      if (shake < SHAKE_TRANSFER) shake = SHAKE_TRANSFER;
+      shake.raise(SHAKE_TRANSFER);
       const base = PLAYER + holder * STRIDE;
       armSparks(state[base] ?? 0, state[base + 1] ?? 0, sparks, 8, 4);
     }
@@ -87,7 +87,7 @@ export function createBombPassRenderer(
         if ((droppedMask & (1 << index)) === 0) continue;
         const base = PLAYER + index * STRIDE;
         if (((state[base + 8] ?? 0) & BOMB_FLAG_EXPLODED) === 0) continue;
-        shake = SHAKE_EXPLOSION;
+        shake.set(SHAKE_EXPLOSION);
         armSparks(state[base] ?? 0, state[base + 1] ?? 0, sparks, 12, 7);
         break;
       }
@@ -97,9 +97,7 @@ export function createBombPassRenderer(
     lastAliveMask = aliveMask;
 
     paint();
-    if (shake > 0) {
-      shake = shake > SHAKE_DECAY ? shake - SHAKE_DECAY : 0;
-    }
+    shake.tick();
   }
 
   function paint(): void {
@@ -112,8 +110,7 @@ export function createBombPassRenderer(
     const centerY = height * 0.5;
     const arenaRaw = state[H.arenaRadius] > 0 ? state[H.arenaRadius] : C.arenaRadius;
     const scale = (Math.min(centerX, centerY) - 24) / C.arenaRadius;
-    const ox = shake;
-    const oy = shake * 0.5;
+    const { ox, oy } = shake.offset();
     const arena = arenaRaw * scale;
 
     gfx.clear();
