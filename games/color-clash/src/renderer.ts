@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { createPhaserArenaGame } from '@shared/engine/scene';
 import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
 import { readYellowTheme } from '../../../shared/src/theme.ts';
 import {
@@ -101,35 +102,12 @@ export function createColorClashRenderer(
     }
   }
 
-  const widthInit = canvas.width > 0 ? canvas.width : 800;
-  const heightInit = canvas.height > 0 ? canvas.height : 800;
-  const game = new Phaser.Game({
-    type: Phaser.CANVAS,
+  const game = createPhaserArenaGame(Phaser, {
     canvas,
-    width: widthInit,
-    height: heightInit,
-    parent: null,
+    scene: ColorArenaScene,
     backgroundColor: '#F4F1EA',
     pixelArt: true,
     antialias: false,
-    banner: false,
-    autoFocus: false,
-    input: false,
-    audio: { noAudio: true },
-    scale: {
-      mode: Phaser.Scale.NONE,
-      parent: null,
-      expandParent: false,
-      width: widthInit,
-      height: heightInit,
-    },
-    scene: ColorArenaScene,
-    callbacks: {
-      postBoot: () => {
-        canvas.style.width = '';
-        canvas.style.height = '';
-      },
-    },
   });
 
   function spawnSplatter(x: number, y: number, angle: number, color: number): void {

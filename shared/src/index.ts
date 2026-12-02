@@ -66,3 +66,14 @@ export type { EntityPool } from './platform/memory/index.ts';
 export { pointToSegmentDistSq } from './physics/2d/index.ts';
 export { createSteerVec2, steerSeek2d } from './physics/2d/steering/index.ts';
 export type { SteerVec2 } from './physics/2d/steering/index.ts';
+export {
+  createPhaserArenaConfig,
+  createPhaserArenaGame,
+} from './engine/scene/index.ts';
+export type {
+  PhaserArenaGame,
+  PhaserArenaGameConfig,
+  PhaserArenaShellOptions,
+  PhaserBootApi,
+  PhaserScaleMode,
+} from './engine/scene/index.ts';
