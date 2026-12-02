@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { GameViewConfig } from '../types/game';
-import { standbyCopy } from './policy';
+import type { GameViewConfig } from '../../../shared/src/types/game.ts';
+import { standbyCopy } from './policy.ts';
 
 const holistic: GameViewConfig = {
   mode: 'holistic',

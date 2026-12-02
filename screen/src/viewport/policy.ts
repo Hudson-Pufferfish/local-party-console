@@ -1,4 +1,4 @@
-import type { GameViewConfig, ScreenViewTarget } from '../types/game';
+import type { GameViewConfig, ScreenViewTarget } from '../../../shared/src/types/game.ts';
 
 const HOLISTIC_STANDBY = 'STANDBY — THIS GAME USES HOLISTIC VIEW';
 
