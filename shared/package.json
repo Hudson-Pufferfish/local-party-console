@@ -31,6 +31,7 @@
     "./engine/participants/bots/bot-difficulty": "./src/engine/participants/bots/bot-difficulty.ts",
     "./engine/participants/bots/virtual-pad-emitter": "./src/engine/participants/bots/virtual-pad-emitter.ts",
     "./engine/scene": "./src/engine/scene/index.ts",
+    "./engine/scene/camera-rig": "./src/engine/scene/camera-rig.ts",
     "./engine/scene/phaser-shell": "./src/engine/scene/phaser-shell.ts",
     "./physics": "./src/physics/index.ts",
     "./physics/2d": "./src/physics/2d/index.ts",

@@ -71,10 +71,14 @@ export { pointToSegmentDistSq } from './physics/2d/index.ts';
 export { createSteerVec2, steerSeek2d } from './physics/2d/steering/index.ts';
 export type { SteerVec2 } from './physics/2d/steering/index.ts';
 export {
+  createCameraShakeRig,
   createPhaserArenaConfig,
   createPhaserArenaGame,
 } from './engine/scene/index.ts';
 export type {
+  CameraShakeOffset,
+  CameraShakeOptions,
+  CameraShakeRig,
   PhaserArenaGame,
   PhaserArenaGameConfig,
   PhaserArenaShellOptions,
