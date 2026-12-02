@@ -14,6 +14,7 @@ export {
   type BotScoreRng,
   type LevelRng,
 } from './bot-difficulty.ts';
+export { clampAxis } from './engine/participants/bots/index.ts';
 export {
   MAX_PLAYER_NAME_LENGTH,
   generateBotName,
