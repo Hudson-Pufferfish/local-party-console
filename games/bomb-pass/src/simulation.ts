@@ -7,6 +7,7 @@ import {
   type CirclePairModifier,
   type PhysicsBody2D,
 } from '@shared/physics/2d';
+import { createStickVec2, decodeStick } from '@shared/engine/input';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,
@@ -69,6 +70,7 @@ export function createBombPassSimulation(): BombPassSimulation {
     createChannel(),
   ];
   const scratchBody: PhysicsBody2D = { x: 0, y: 0, vx: 0, vy: 0 };
+  const scratchStick = createStickVec2();
 
   let joinedCount = 0;
   let matchTarget: number = C.minTargetScore;
@@ -750,12 +752,9 @@ export function createBombPassSimulation(): BombPassSimulation {
     const base = PLAYER + playerIndex * STRIDE;
     if ((state[base + 8] & BOMB_FLAG_ALIVE) === 0) return;
 
-    let x = axisX / 127;
-    let y = axisY / 127;
-    if (Math.hypot(x, y) < C.deadzone) {
-      x = 0;
-      y = 0;
-    }
+    decodeStick(axisX, axisY, scratchStick, C.deadzone);
+    const x = scratchStick.x;
+    const y = scratchStick.y;
     const channel = inputs[playerIndex];
 
     if (phase === P.countdown) {
