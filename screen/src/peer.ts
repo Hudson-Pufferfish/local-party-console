@@ -1,6 +1,6 @@
 import { decode } from '../../shared/src/engine/net/codec/index.ts';
 import { mungeLanSdp } from '../../shared/src/engine/net/sdp/index.ts';
-import { heartbeatSlot } from '../../shared/src/sync/heartbeat.ts';
+import { heartbeatSlot } from '../../shared/src/engine/net/sync/index.ts';
 import { replyClock } from './telemetry/clock-reply.ts';
 
 const SLOT_COUNT = 8;
