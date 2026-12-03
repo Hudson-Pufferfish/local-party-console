@@ -47,6 +47,7 @@ export const LINK_DOWN_NOTICE = 'DISCONNECTED FROM HOST — CHECK WI-FI OR RELOA
 export const EMPTY_NAME_NOTICE = 'ENTER AT LEAST 1 CHARACTER';
 export const DUPLICATE_NAME_NOTICE = 'NAME ALREADY TAKEN — CHOOSE ANOTHER';
 export const INVALID_CHARACTERS_NOTICE = 'NEED AT LEAST 1 LETTER OR DIGIT';
+export const UNSUPPORTED_CHARACTERS_NOTICE = 'NAME CONTAINS UNSUPPORTED CHARACTER';
 export const MATCH_IN_PROGRESS_NOTICE = 'MATCH IN PROGRESS — CANNOT JOIN MID-GAME';
 
 export function joinNotice(result: SendResult | 'missing'): string {
@@ -63,6 +64,8 @@ export function rejectNotice(reason: RoomRejectReason): string {
       return DUPLICATE_NAME_NOTICE;
     case 'INVALID_CHARACTERS':
       return INVALID_CHARACTERS_NOTICE;
+    case 'UNSUPPORTED_CHARACTERS':
+      return UNSUPPORTED_CHARACTERS_NOTICE;
     case 'MATCH_IN_PROGRESS':
       return MATCH_IN_PROGRESS_NOTICE;
     default: {
@@ -625,6 +628,7 @@ function readRejectReason(payload: unknown): RoomRejectReason | null {
   return reason === 'EMPTY'
     || reason === 'DUPLICATE'
     || reason === 'INVALID_CHARACTERS'
+    || reason === 'UNSUPPORTED_CHARACTERS'
     || reason === 'MATCH_IN_PROGRESS'
     ? reason
     : null;
