@@ -1,3 +1,5 @@
+import { SNAPSHOT_FLOATS } from '@shared/platform/memory';
+
 export const PHASE_COUNTDOWN = 0;
 export const PHASE_ROUND_ACTIVE = 1;
 export const PHASE_ROUND_END = 2;
@@ -12,7 +14,7 @@ export const FLAG_CONTENDER = 8;
 
 export const COLOR_CLASH_CONSTANTS = {
   maxPlayers: 8,
-  stateFloats: 88,
+  stateFloats: SNAPSHOT_FLOATS,
   headerFloats: 8,
   playerStride: 10,
   arenaSize: 800,
