@@ -3,8 +3,7 @@ import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { expect, test } from 'vitest';
 import { formatSumoReadout, SumoController } from '../../games/sumo-dash/src/controller-view.tsx';
-import { HudModal } from '../../shared/src/ui/hud-modal.tsx';
-import { PlayerBadge } from '../../shared/src/ui/player-badge.tsx';
+import { HudModal, PlayerBadge } from '@shared/ui/widgets';
 import { PreflightStrip } from './preflight-strip.tsx';
 
 test('joined controller binds player CSS vars on gameplay controls while keeping preflight warnings on --warn', () => {
@@ -68,7 +67,7 @@ test('joined controller binds player CSS vars on gameplay controls while keeping
   expect(okStripHtml).toContain('<span>ORIENTATION</span><span>OK</span>');
 
   const primitivesCss = fs.readFileSync(
-    path.resolve(import.meta.dirname, '../../shared/src/ui/primitives.css'),
+    path.resolve(import.meta.dirname, '../../shared/src/ui/widgets/primitives.css'),
     'utf8',
   );
   const joystickCapBlock = primitivesCss.match(/\.joystick-cap\s*\{[^}]*\}/)?.[0] ?? '';

@@ -9,17 +9,17 @@ import {
   Show,
   type VoidComponent,
 } from 'solid-js';
-import type { ButtonBit, ButtonSpec, ControllerLayout } from '../engine/contracts/manifest.ts';
-import { normalizeName } from '../name-service.ts';
-import { playerStyleVars } from './theme-provider.ts';
+import type { ButtonBit, ButtonSpec, ControllerLayout } from '../../engine/contracts/manifest.ts';
+import { normalizeName } from '../../name-service.ts';
+import { playerStyleVars } from '../theme-provider.ts';
 import {
   readPadStateMessage,
   type GameControlMessage,
   type PadStatePayload,
-} from '../engine/net/index.ts';
+} from '../../engine/net/index.ts';
 import { ArcadeButton } from './arcade-button.tsx';
 import './controller-shell.css';
-import { pulseHaptic, type TapticSwitch } from './haptics/index.ts';
+import { pulseHaptic, type TapticSwitch } from '../haptics/index.ts';
 import { PlayerBadge } from './player-badge.tsx';
 import { VirtualJoystick } from './virtual-joystick.tsx';
 

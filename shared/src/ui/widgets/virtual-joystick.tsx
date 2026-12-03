@@ -2,8 +2,8 @@ import { onCleanup, type VoidComponent } from 'solid-js';
 import {
   transformAxesInto,
   type StageRotationDeg,
-} from '../platform/touch/index.ts';
-import { pickPointerSample, type PointerSample } from '../engine/net/sync/index.ts';
+} from '../../platform/touch/index.ts';
+import { pickPointerSample, type PointerSample } from '../../engine/net/sync/index.ts';
 import { useControllerOrientation } from './orientation-context.tsx';
 
 const EMPTY_SAMPLES: PointerSample[] = [];

@@ -75,7 +75,10 @@
     "./sync/tdma": "./src/engine/net/sync/tdma.ts",
     "./sync/tier": "./src/engine/net/sync/tier.ts",
     "./ui": {
-      "browser": "./src/ui/index.tsx"
+      "browser": "./src/ui/index.ts"
+    },
+    "./ui/widgets": {
+      "browser": "./src/ui/widgets/index.ts"
     },
     "./ui/theme.css": "./src/ui/theme.css",
     "./ui/layout.css": "./src/ui/layout.css",

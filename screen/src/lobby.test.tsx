@@ -208,7 +208,7 @@ test('lobby renders BotDifficultySelector under BOTS when supportsBots is true, 
   expect(customAllowedSetHtml).toContain('data-disabled="true"');
 
   const primitivesCss = fs.readFileSync(
-    path.resolve(import.meta.dirname, '../../shared/src/ui/primitives.css'),
+    path.resolve(import.meta.dirname, '../../shared/src/ui/widgets/primitives.css'),
     'utf8',
   );
   const activeBlock = primitivesCss.match(/\.bot-difficulty-btn\[data-active='true'\]\s*\{[^}]*\}/)?.[0] ?? '';

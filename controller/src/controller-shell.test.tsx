@@ -3,8 +3,8 @@ import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ControllerLayout } from '@shared/engine/contracts';
-import { ControllerShell } from '../../shared/src/ui/index.tsx';
-import { pressControllerButton } from '../../shared/src/ui/controller-shell.tsx';
+import { ControllerShell } from '@shared/ui/widgets';
+import { pressControllerButton } from '../../shared/src/ui/widgets/controller-shell.tsx';
 
 describe('ControllerShell', () => {
   const singleLayout: ControllerLayout = {
@@ -145,7 +145,7 @@ describe('ControllerShell', () => {
 
   test('phased cooldown meter draws an ink top border so the ready bar stays distinct on P2 green', () => {
     const shellCss = fs.readFileSync(
-      path.resolve(import.meta.dirname, '../../shared/src/ui/controller-shell.css'),
+      path.resolve(import.meta.dirname, '../../shared/src/ui/widgets/controller-shell.css'),
       'utf8',
     );
     const phasedBlock =
@@ -309,7 +309,7 @@ describe('ControllerShell', () => {
     expect(labelBody).toMatch(/\sswitch(?:\s|>|\/)/);
 
     const shellCss = fs.readFileSync(
-      path.resolve(import.meta.dirname, '../../shared/src/ui/controller-shell.css'),
+      path.resolve(import.meta.dirname, '../../shared/src/ui/widgets/controller-shell.css'),
       'utf8',
     );
     const tapticBlock = shellCss.match(/\.controller-taptic-switch\s*\{[^}]*\}/)?.[0] ?? '';

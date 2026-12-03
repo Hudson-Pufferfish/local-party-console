@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource/space-grotesk/700.css";
 @import "@fontsource/jetbrains-mono/500.css";
-@import "../../shared/src/ui/primitives.css";
+@import "../../shared/src/ui/widgets/primitives.css";
 
 :root {
   color: var(--ink, #111111);

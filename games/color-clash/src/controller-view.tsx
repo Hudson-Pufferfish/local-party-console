@@ -1,5 +1,5 @@
 import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
-import { ControllerShell, type ButtonMeter } from '../../../shared/src/ui/index.tsx';
+import { ControllerShell, type ButtonMeter } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
 import { COLOR_CLASH_MANIFEST } from './manifest.ts';
 import './controller-view.css';
