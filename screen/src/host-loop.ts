@@ -7,6 +7,8 @@ import type { Envelope } from '@shared/engine/net';
 const HEADER_PHASE = 1;
 const PHASE_MATCH_OVER = 3;
 
+let lastEpoch = 0;
+
 export interface HostLoop {
   readonly epoch: number;
   readonly inMatch: boolean;
@@ -65,7 +67,8 @@ export function createHostLoop(
     } else {
       sim.startMatch(list);
     }
-    epoch += 1;
+    lastEpoch += 1;
+    epoch = lastEpoch;
     inMatch = true;
     clock.reset();
     copySnapshotFloats(prev, sim.state);
@@ -75,7 +78,8 @@ export function createHostLoop(
   function release(): void {
     inMatch = false;
     clock.reset();
-    epoch += 1;
+    lastEpoch += 1;
+    epoch = lastEpoch;
   }
 
   function accept(
