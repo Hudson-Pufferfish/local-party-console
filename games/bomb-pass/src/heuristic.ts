@@ -106,7 +106,7 @@ export function writeHeuristic(
       return;
     }
 
-    const turn = nerf(0.20, -0.18, share) * side;
+    const turn = Math.max(0, nerf(0.22, -0.314, share)) * side;
     const tc = Math.cos(turn);
     const ts = Math.sin(turn);
     const rx = rawDx * tc - rawDy * ts;
@@ -120,7 +120,7 @@ export function writeHeuristic(
     axisY[botIndex] = clampAxis(uy * 127 * pace);
 
     let dash = 0;
-    if (state[H.transferCooldown] <= 0 && bestDist < nerf(90, 170, share)) {
+    if (state[H.transferCooldown] <= 0 && bestDist < nerf(90, 220, share)) {
       const align = ux * (rawDx / rawDist) + uy * (rawDy / rawDist);
       if (align > nerf(0.94, -0.10, share)) {
         dash = 1;
@@ -183,7 +183,7 @@ export function writeHeuristic(
     axisX[botIndex] = clampAxis(ux * 127 * pace);
     axisY[botIndex] = clampAxis(uy * 127 * pace);
 
-    const panicDist = nerf(85, 95, share);
+    const panicDist = nerf(85, 135, share);
     const urgent = state[H.bombTimer] <= 3.0 && fDist < 190;
     let dash = 0;
     if (fDist < panicDist || urgent) {
