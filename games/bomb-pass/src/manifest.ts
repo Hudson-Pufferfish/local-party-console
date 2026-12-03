@@ -1,5 +1,5 @@
 import { APP_THEME } from '@shared/ui/theme-provider';
-import type { GameManifest } from '../../../shared/src/engine/contracts/manifest.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 
 export const BOMB_PASS_MANIFEST: GameManifest = {
   id: 'bomb-pass',

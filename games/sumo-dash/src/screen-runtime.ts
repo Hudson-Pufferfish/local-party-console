@@ -1,5 +1,5 @@
 import './screen.css';
-import type { PlayerSlot } from '../../../shared/src/engine/contracts/manifest.ts';
+import type { PlayerSlot } from '@shared/engine/contracts';
 import { bannerCopy, matchWinnerTag } from './banner.ts';
 import { eventsFromHeaderDiff } from './events.ts';
 import { levelsForMask, writeHeuristic } from './heuristic.ts';

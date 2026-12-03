@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { VoidComponent } from 'solid-js';
 import { expect, test } from 'vitest';
-import type { GameManifest } from '../../shared/src/engine/contracts/manifest.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 import {
   controllerGames,
   controllerSupportedOrientations,
