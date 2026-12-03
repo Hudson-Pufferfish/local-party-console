@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PLAYER_COLORS } from '../../../shared/src/registry';
+import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import { matchWinnerTag } from './banner';
 import { createSumoRoundRanking } from './round-ranking';
 import {

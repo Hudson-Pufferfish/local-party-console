@@ -1,4 +1,4 @@
-import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
+import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,
