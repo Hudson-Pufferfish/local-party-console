@@ -154,12 +154,13 @@ function handleText(
   client: Client,
   raw: string,
 ): void {
-  let message: { type?: unknown; payload?: unknown };
+  let message: { type?: unknown; payload?: unknown } | null;
   try {
-    message = JSON.parse(raw) as { type?: unknown; payload?: unknown };
+    message = JSON.parse(raw) as { type?: unknown; payload?: unknown } | null;
   } catch {
     return;
   }
+  if (typeof message !== 'object' || message === null) return;
   if (typeof message.type !== 'string') return;
   const type = message.type;
 
@@ -246,6 +247,8 @@ function handleJoin(
   payload: unknown,
 ): void {
   const request = readJoin(payload);
+  const held = client.slotIndex;
+  if (held !== null && (request.sessionToken === undefined || room.tokens.get(request.sessionToken) !== held)) return;
   const result = joinRoom(room, request.name, request.sessionToken);
   if (result.kind === 'full') {
     client.ws.send(JSON.stringify({ type: 'room:full', payload: {} }));
