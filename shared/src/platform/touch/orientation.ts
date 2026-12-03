@@ -1,6 +1,6 @@
-import type { ControllerOrientation } from '../types/game.ts';
+import type { ControllerOrientation } from '../../types/game.ts';
 
-export type { ControllerOrientation } from '../types/game.ts';
+export type { ControllerOrientation } from '../../types/game.ts';
 
 export type OrientationPreference = 'portrait' | 'landscape-left' | 'landscape-right';
 

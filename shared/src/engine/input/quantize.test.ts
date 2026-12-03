@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { quantizeAxis } from './quantize';
+import { quantizeAxis } from './quantize.ts';
 
 test('quantizeAxis maps a unit axis onto an int8 and clamps', () => {
   expect(quantizeAxis(1)).toBe(127);
