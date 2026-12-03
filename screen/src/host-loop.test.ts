@@ -2,12 +2,13 @@ import { expect, test } from 'vitest';
 import { levelsForMask, writeHeuristic } from '../../games/sumo-dash/src/heuristic.ts';
 import { createSumoSimulation } from '../../games/sumo-dash/src/simulation.ts';
 import { createBotFill } from '@shared/engine/participants';
-import { createHostLoop, type ScreenSim } from './host-loop.ts';
+import type { SimInstance } from '@shared/engine/contracts';
+import { createHostLoop } from './host-loop.ts';
 
 test('a human slot still receives applyInput when a bot fills another slot', () => {
   const sim = createSumoSimulation();
   const applied: number[] = [];
-  const wrapped: ScreenSim = {
+  const wrapped: SimInstance = {
     get state() {
       return sim.state;
     },
@@ -89,9 +90,9 @@ test('bot fill passes difficulty through levelsForMask into the host loop', () =
   }
 });
 
-test('HostLoop forwards setConnectedMask to ScreenSim when implemented and is a safe no-op otherwise', () => {
+test('HostLoop forwards setConnectedMask to SimInstance when implemented and is a safe no-op otherwise', () => {
   const masks: number[] = [];
-  const simWithMask: ScreenSim = {
+  const simWithMask: SimInstance = {
     state: new Float32Array(88),
     applyInput() {},
     step() {},
@@ -116,7 +117,7 @@ test('createHostLoop copies optional auxState into auxSnapshot each tick and ret
   const auxState = new Uint8Array(16);
   const state = new Float32Array(88);
   let steps = 0;
-  const auxSim: ScreenSim = {
+  const auxSim: SimInstance = {
     state,
     auxState,
     applyInput() {},

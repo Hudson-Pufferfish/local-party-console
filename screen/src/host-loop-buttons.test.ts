@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
-import { createHostLoop, type ScreenSim } from './host-loop.ts';
+import type { SimInstance } from '@shared/engine/contracts';
+import { createHostLoop } from './host-loop.ts';
 
 test('HostLoop detects 4-button taps via toggle bit flips even when packets drop and holds continuous inputs', () => {
   const inputsApplied: Array<{ player: number; buttons: number }> = [];
-  const sim: ScreenSim = {
+  const sim: SimInstance = {
     state: new Float32Array(88),
     applyInput(playerIndex, buttons) {
       inputsApplied.push({ player: playerIndex, buttons });
@@ -37,7 +38,7 @@ test('HostLoop detects 4-button taps via toggle bit flips even when packets drop
 
 test('First-packet baseline rule prevents phantom presses on match restart and phone rejoin', () => {
   const inputsApplied: Array<{ player: number; buttons: number }> = [];
-  const sim: ScreenSim = {
+  const sim: SimInstance = {
     state: new Float32Array(88),
     applyInput(playerIndex, buttons) {
       inputsApplied.push({ player: playerIndex, buttons });
@@ -83,7 +84,7 @@ test('First-packet baseline rule prevents phantom presses on match restart and p
 
 test('HostLoop latches all 4 buttons independently on simultaneous toggle flips', () => {
   const inputsApplied: Array<{ player: number; buttons: number }> = [];
-  const sim: ScreenSim = {
+  const sim: SimInstance = {
     state: new Float32Array(88),
     applyInput(playerIndex, buttons) {
       inputsApplied.push({ player: playerIndex, buttons });

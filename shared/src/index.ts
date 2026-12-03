@@ -124,10 +124,10 @@ export type {
   ArenaRenderer,
   CreateLazyGameLoaderOptions,
   GameModuleEntry,
-  GameSim,
   LazyGameLoader,
   RoundRankingAdapter,
   ScreenGameRuntime,
+  SimInstance,
   StartGuard,
   StartGuardOptions,
 } from './engine/contracts/index.ts';

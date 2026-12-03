@@ -1,13 +1,13 @@
 export type {
   ArenaRenderer,
   BotLevels,
-  GameSim,
   RoundRankRow,
   RoundRankingAdapter,
   RoundRankingView,
   RoundStage,
   ScoreRow,
   ScreenGameRuntime,
+  SimInstance,
   StandbyBotLevel,
   WriteBotInput,
 } from './game-contract.ts';

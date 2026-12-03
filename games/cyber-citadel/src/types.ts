@@ -1,4 +1,4 @@
-import type { ScreenSim } from '../../../screen/src/host-loop.ts';
+import type { SimInstance } from '@shared/engine/contracts';
 
 export interface CyberSimOptions {
   readonly debugFlowField?: boolean;
@@ -9,7 +9,7 @@ export interface CyberRosterMeta {
   readonly botLevels?: Uint8Array;
 }
 
-export interface CyberCitadelSimulation extends ScreenSim {
+export interface CyberCitadelSimulation extends SimInstance {
   readonly state: Float32Array;
   readonly auxState: Uint8Array;
   startMatch(
