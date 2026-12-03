@@ -72,8 +72,10 @@ test('lobby renders player color CSS vars, kick buttons on LIVE/AWAY cards, and 
   expect(primaryHtml.indexOf('SCAN QR TO JOIN THE GAME')).toBeLessThan(primaryHtml.indexOf('class="qr"'));
   expect(primaryHtml).toContain('class="hint"');
   expect(primaryHtml).toContain('REMINDER:');
-  expect(primaryHtml).toContain('Pick Vertical or Horizontal control layout on phone before pressing JOIN');
-  expect(primaryHtml).toContain('To change layout later, press QUIT on phone before the host starts the match');
+  expect(primaryHtml).toContain('Type your name and press JOIN on your phone');
+  expect(primaryHtml).toContain('After joining, tap the top-left layout button on your phone to switch orientation anytime, even mid-match');
+  expect(primaryHtml).toContain('To change your name, press QUIT on your phone in the lobby, then join again');
+  expect(primaryHtml).not.toContain('Pick Vertical or Horizontal');
   expect(primaryHtml).toContain('class="lobby-col lobby-room"');
   expect(primaryHtml).toContain('class="lobby-col lobby-setup"');
   expect(primaryHtml).toContain('class="lobby-col lobby-players"');
