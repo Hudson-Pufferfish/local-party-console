@@ -47,3 +47,11 @@ test('soleWinnerTag names the one player at or above the target and returns unde
   expect(soleWinnerTag(snapshot([[1, 5], [1, 5], [1, 4]]), LAYOUT, names, 3)).toBeUndefined();
   expect(soleWinnerTag(snapshot([[1, 2], [1, 1], [1, 0]]), LAYOUT, names, 3)).toBeUndefined();
 });
+
+test('soleWinnerTag ignores excluded slots and returns undefined when target is non-positive', () => {
+  const names = ['Ada', 'Bo', 'Cy'];
+  expect(soleWinnerTag(snapshot([[1, 4], [0, 9], [1, 2]]), LAYOUT, names, 3)).toBe('ADA');
+  expect(soleWinnerTag(snapshot([[0, 9], [1, 2]]), LAYOUT, names, 3)).toBeUndefined();
+  expect(soleWinnerTag(snapshot([[1, 4], [1, 2]]), LAYOUT, names, 0)).toBeUndefined();
+  expect(soleWinnerTag(snapshot([[1, 4], [1, 2]]), LAYOUT, names, -1)).toBeUndefined();
+});

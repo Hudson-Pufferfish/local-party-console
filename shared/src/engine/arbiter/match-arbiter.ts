@@ -56,10 +56,12 @@ export function soleWinnerTag(
   names: readonly string[],
   target: number,
 ): string | undefined {
+  if (target <= 0) return undefined;
   let bestSlot = -1;
   let bestScore = -1;
   let bestCount = 0;
   for (let index = 0; index < layout.slots; index += 1) {
+    if (!layout.includeSlot(state, index)) continue;
     const score = layout.scoreAt(state, index);
     if (score < target) continue;
     if (score > bestScore) {
