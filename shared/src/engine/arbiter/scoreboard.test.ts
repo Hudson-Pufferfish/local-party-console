@@ -1,5 +1,15 @@
 import { expect, test } from 'vitest';
-import { disambiguateTags, ORDINALS, shortTag, type ScoreRow } from './scoreboard.ts';
+import { PLAYER_COLORS } from '../../ui/player-colors.ts';
+import type { ArbiterSlotLayout } from './match-arbiter.ts';
+import {
+  buildScoreboardRows,
+  disambiguateTags,
+  ORDINALS,
+  placementScoreRules,
+  shortTag,
+  thresholdHeader,
+  type ScoreRow,
+} from './scoreboard.ts';
 
 test('shortTag preserves printable ASCII up to 6 chars, uppercased, trimming trailing space', () => {
   expect(shortTag('ADA-01!', 0)).toBe('ADA-01');
@@ -113,4 +123,37 @@ test('ScoreRow accepts a numeric score and a string score with an optional ratio
   expect(numeric.score).toBe(4);
   expect(labeled.score).toBe('DOWN');
   expect(labeled.ratio).toBe(0.5);
+});
+
+test('threshold header and placement rules hide below 2 players and collapse to +1 PTS in sudden death', () => {
+  const guide = ['LAST ONE IN WINS THE ROUND'];
+  expect(thresholdHeader(1, 3, false)).toBe('');
+  expect(thresholdHeader(3, 4, false)).toBe('THRESHOLD: 4');
+  expect(thresholdHeader(3, 4, true)).toBe('SUDDEN DEATH');
+  expect(placementScoreRules(1, guide, false)).toBeNull();
+  expect(placementScoreRules(3, guide, false)).toEqual({
+    guide,
+    rows: [
+      { label: '1ST', value: '+2 PTS' },
+      { label: '2ND', value: '+1 PTS' },
+      { label: '3RD', value: '+0 PTS' },
+    ],
+  });
+  expect(placementScoreRules(3, guide, true)).toEqual({ guide, rows: [{ label: '1ST', value: '+1 PTS' }] });
+});
+
+test('buildScoreboardRows skips empty seats, keeps slot colors, and marks AWAY only when statuses are given', () => {
+  const layout: ArbiterSlotLayout = {
+    slots: 3,
+    includeSlot: (state, slot) => (state[slot * 2] ?? 0) !== 0,
+    scoreAt: (state, slot) => state[slot * 2 + 1] ?? 0,
+  };
+  const state = new Float32Array([1, 4, 0, 0, 1, 2]);
+  const names = ['Hudson', '', 'Ada'];
+  expect(buildScoreboardRows(state, layout, names)).toStrictEqual([
+    { slot: 0, color: PLAYER_COLORS[0], name: 'HUDSON', score: 4 },
+    { slot: 2, color: PLAYER_COLORS[2], name: 'ADA', score: 2 },
+  ]);
+  const players = [{ index: 0, connected: true }, { index: 2, connected: false }];
+  expect(buildScoreboardRows(state, layout, names, players).map((row) => row.status)).toEqual(['LIVE', 'AWAY']);
 });

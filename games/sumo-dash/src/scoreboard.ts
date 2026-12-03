@@ -1,15 +1,16 @@
-import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import { SUMO_CONSTANTS } from './constants';
 import {
   activeSlotCount,
+  buildScoreboardRows,
   hasSoleLeader,
   isLeaderTie,
   maxSlotScore,
+  placementScoreRules,
+  thresholdHeader,
   type ArbiterSlotLayout,
 } from '@shared/engine/arbiter';
 import {
   disambiguateTags,
-  ORDINALS,
   scaledTargetScore,
   shortTag,
   type ScorePlayerStatus,
@@ -21,7 +22,6 @@ import {
 const PLAYER = 8;
 const STRIDE = 10;
 const SLOTS = 8;
-const FALLBACK_COLOR = '#111111';
 
 const SCORE_LAYOUT: ArbiterSlotLayout = {
   slots: SLOTS,
@@ -73,27 +73,14 @@ export function hasUniqueWinner(state: Float32Array, win?: number): boolean {
 
 export function scoreboardHeader(state: Float32Array): string {
   const count = activePlayerCount(state);
-  if (count < 2) return '';
   const target = targetScoreForCount(count);
-  if (isSuddenDeath(state, target)) return 'SUDDEN DEATH';
-  return `THRESHOLD: ${target}`;
+  return thresholdHeader(count, target, isSuddenDeath(state, target));
 }
 
 export function scoreRules(state: Float32Array): ScoreRules | null {
   const count = activePlayerCount(state);
-  if (count < 2) return null;
   const target = targetScoreForCount(count);
-  if (isSuddenDeath(state, target)) {
-    return { guide: SUMO_GUIDE, rows: [{ label: ORDINALS[0], value: '+1 PTS' }] };
-  }
-  const rows: ScoreRuleRow[] = [];
-  for (let rank = 1; rank <= count; rank += 1) {
-    rows.push({
-      label: ORDINALS[rank - 1] ?? `${rank}TH`,
-      value: `+${count - rank} PTS`,
-    });
-  }
-  return { guide: SUMO_GUIDE, rows };
+  return placementScoreRules(count, SUMO_GUIDE, isSuddenDeath(state, target));
 }
 
 export { disambiguateTags, shortTag };
@@ -104,32 +91,7 @@ export function scoreboardRows(
   names: readonly string[],
   players?: readonly ScorePlayerStatus[],
 ): ScoreRow[] {
-  const tags = disambiguateTags(names);
-  const rows: ScoreRow[] = [];
-  for (let index = 0; index < SLOTS; index += 1) {
-    if (!shouldIncludeSlot(state, index)) continue;
-    const base = PLAYER + index * STRIDE;
-    const score = state[base + 9] ?? 0;
-    const tag = tags[index] ?? shortTag(names[index] ?? '', index);
-    const player = players?.find((entry) => entry.index === index);
-    if (player === undefined) {
-      rows.push({
-        slot: index,
-        color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-        name: tag,
-        score,
-      });
-    } else {
-      rows.push({
-        slot: index,
-        color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-        name: tag,
-        score,
-        status: player.connected ? 'LIVE' : 'AWAY',
-      });
-    }
-  }
-  return rows;
+  return buildScoreboardRows(state, SCORE_LAYOUT, names, players);
 }
 
 export function scoreboardLine(

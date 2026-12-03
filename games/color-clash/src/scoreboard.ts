@@ -1,4 +1,3 @@
-import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_ACTIVE,
@@ -11,14 +10,16 @@ import {
 } from './constants.ts';
 import {
   activeSlotCount,
+  buildScoreboardRows,
   hasSoleLeader,
   isLeaderTie,
   maxSlotScore,
+  placementScoreRules,
+  thresholdHeader,
   type ArbiterSlotLayout,
 } from '@shared/engine/arbiter';
 import {
   disambiguateTags,
-  ORDINALS,
   scaledTargetScore,
   shortTag,
   type ScorePlayerStatus,
@@ -35,7 +36,13 @@ const TIMER = 2;
 const PLAYER = 8;
 const STRIDE = 10;
 const SLOTS = 8;
-const FALLBACK_COLOR = '#111111';
+
+const COLOR_CLASH_GUIDE: readonly string[] = [
+  'STEER TO PAINT THE FLOOR',
+  'BOOST: WIDE PAINT FOR 3S, 8S RECHARGE',
+  'MOST FLOOR AT THE BELL WINS THE ROUND',
+  'TIE AT THE BELL: GOLDEN TILE OVERTIME',
+];
 
 const SCORE_LAYOUT: ArbiterSlotLayout = {
   slots: SLOTS,
@@ -85,33 +92,14 @@ export function scoreboardHeader(state: Float32Array): string {
     return `OVERTIME ${formatClock(state[TIMER] ?? 0)}`;
   }
   const count = activePlayerCount(state);
-  if (count < 2) return '';
   const target = targetScoreForCount(count);
-  if (isSuddenDeath(state, target)) return 'SUDDEN DEATH';
-  return `THRESHOLD: ${target}`;
+  return thresholdHeader(count, target, isSuddenDeath(state, target));
 }
 
 export function scoreRules(state: Float32Array): ScoreRules | null {
   const count = activePlayerCount(state);
-  if (count < 2) return null;
   const target = targetScoreForCount(count);
-  const guide = [
-    'STEER TO PAINT THE FLOOR',
-    'BOOST: WIDE PAINT FOR 3S, 8S RECHARGE',
-    'MOST FLOOR AT THE BELL WINS THE ROUND',
-    'TIE AT THE BELL: GOLDEN TILE OVERTIME',
-  ];
-  if (isSuddenDeath(state, target)) {
-    return { guide, rows: [{ label: ORDINALS[0], value: '+1 PTS' }] };
-  }
-  const rows: ScoreRuleRow[] = [];
-  for (let rank = 1; rank <= count; rank += 1) {
-    rows.push({
-      label: ORDINALS[rank - 1] ?? `${rank}TH`,
-      value: `+${count - rank} PTS`,
-    });
-  }
-  return { guide, rows };
+  return placementScoreRules(count, COLOR_CLASH_GUIDE, isSuddenDeath(state, target));
 }
 
 export function shouldIncludeSlot(state: Float32Array, index: number): boolean {
@@ -129,30 +117,5 @@ export function scoreboardRows(
   names: readonly string[],
   players?: readonly ScorePlayerStatus[],
 ): ScoreRow[] {
-  const tags = disambiguateTags(names);
-  const rows: ScoreRow[] = [];
-  for (let index = 0; index < SLOTS; index += 1) {
-    if (!shouldIncludeSlot(state, index)) continue;
-    const base = PLAYER + index * STRIDE;
-    const score = state[base + 9] ?? 0;
-    const tag = tags[index] ?? shortTag(names[index] ?? '', index);
-    const player = players?.find((item) => item.index === index);
-    if (player === undefined) {
-      rows.push({
-        slot: index,
-        color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-        name: tag,
-        score,
-      });
-    } else {
-      rows.push({
-        slot: index,
-        color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-        name: tag,
-        score,
-        status: player.connected ? 'LIVE' : 'AWAY',
-      });
-    }
-  }
-  return rows;
+  return buildScoreboardRows(state, SCORE_LAYOUT, names, players);
 }

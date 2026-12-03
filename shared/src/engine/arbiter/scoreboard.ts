@@ -1,3 +1,6 @@
+import { PLAYER_COLORS } from '../../ui/player-colors.ts';
+import type { ArbiterSlotLayout } from './match-arbiter.ts';
+
 const MAX_TAG_LENGTH = 6;
 const FALLBACK_SEPARATORS = ['-', '#', '_', '.'] as const;
 
@@ -189,3 +192,63 @@ export interface ScoreRules {
 }
 
 export const ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'] as const;
+
+const FALLBACK_COLOR = '#111111';
+
+export function thresholdHeader(count: number, target: number, suddenDeath: boolean): string {
+  if (count < 2) return '';
+  if (suddenDeath) return 'SUDDEN DEATH';
+  return `THRESHOLD: ${target}`;
+}
+
+export function placementScoreRules(
+  count: number,
+  guide: readonly string[],
+  suddenDeath: boolean,
+): ScoreRules | null {
+  if (count < 2) return null;
+  if (suddenDeath) {
+    return { guide, rows: [{ label: ORDINALS[0], value: '+1 PTS' }] };
+  }
+  const rows: ScoreRuleRow[] = [];
+  for (let rank = 1; rank <= count; rank += 1) {
+    rows.push({
+      label: ORDINALS[rank - 1] ?? `${rank}TH`,
+      value: `+${count - rank} PTS`,
+    });
+  }
+  return { guide, rows };
+}
+
+export function buildScoreboardRows(
+  state: Float32Array,
+  layout: ArbiterSlotLayout,
+  names: readonly string[],
+  players?: readonly ScorePlayerStatus[],
+): ScoreRow[] {
+  const tags = disambiguateTags(names);
+  const rows: ScoreRow[] = [];
+  for (let index = 0; index < layout.slots; index += 1) {
+    if (!layout.includeSlot(state, index)) continue;
+    const score = layout.scoreAt(state, index);
+    const tag = tags[index] ?? shortTag(names[index] ?? '', index);
+    const player = players?.find((entry) => entry.index === index);
+    if (player === undefined) {
+      rows.push({
+        slot: index,
+        color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
+        name: tag,
+        score,
+      });
+    } else {
+      rows.push({
+        slot: index,
+        color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
+        name: tag,
+        score,
+        status: player.connected ? 'LIVE' : 'AWAY',
+      });
+    }
+  }
+  return rows;
+}
