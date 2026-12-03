@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, type VoidComponent } from 'solid-js';
 import type { PadStatePayload } from '../../../shared/src/types/game-control.ts';
 import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { clickTaptic, vibrate } from '@shared/ui/haptics';
 import { LIGHT_PHASE as P } from './constants.ts';
 import './controller-view.css';
 import { LAST_LIGHT_MANIFEST } from './manifest.ts';
@@ -178,19 +179,9 @@ export const LastLightController: VoidComponent<{
       setFlashing(false);
     }, FLASH_DURATION_MS);
 
-    if (vibrateMs !== null && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      try {
-        navigator.vibrate(vibrateMs);
-      } catch {
-        // ignore
-      }
-    }
+    if (vibrateMs !== null) vibrate(vibrateMs);
     // iOS 18 Safari Taptic Engine fallback via hidden switch checkbox toggle.
-    try {
-      iosHapticLabel?.click();
-    } catch {
-      // ignore
-    }
+    clickTaptic(iosHapticLabel);
   }
 
   createEffect(

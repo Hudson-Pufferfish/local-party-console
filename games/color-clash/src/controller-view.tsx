@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
 import { ControllerShell, type ButtonMeter } from '../../../shared/src/ui/index.tsx';
+import { vibrate } from '@shared/ui/haptics';
 import { COLOR_CLASH_MANIFEST } from './manifest.ts';
 import './controller-view.css';
 
@@ -248,12 +249,11 @@ export const ColorClashController: VoidComponent<{
 };
 
 function buzz(payload: unknown): void {
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
   const intensity = readIntensity(payload);
   if (intensity === 'golden') {
-    navigator.vibrate([25, 40, 40]);
+    vibrate([25, 40, 40]);
   } else if (intensity === 'heavy') {
-    navigator.vibrate(25);
+    vibrate(25);
   }
 }
 

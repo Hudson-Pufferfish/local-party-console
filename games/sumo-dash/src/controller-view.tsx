@@ -1,5 +1,6 @@
 import { createEffect, createSignal, type VoidComponent } from 'solid-js';
 import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { vibrate } from '@shared/ui/haptics';
 import { SUMO_DASH_MANIFEST } from './manifest.ts';
 import './controller-view.css';
 
@@ -62,8 +63,7 @@ export const SumoController: VoidComponent<{
 function buzz(payload: unknown): void {
   const intensity = readIntensity(payload);
   if (intensity !== 'heavy' && intensity !== 'out') return;
-  if (typeof navigator.vibrate !== 'function') return;
-  navigator.vibrate(25);
+  vibrate(25);
 }
 
 function readIntensity(payload: unknown): string {

@@ -1,5 +1,6 @@
 import { createEffect, createSignal, Show, type VoidComponent } from 'solid-js';
 import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { vibrate } from '@shared/ui/haptics';
 import { BOMB_PASS_MANIFEST } from './manifest.ts';
 import './controller-view.css';
 
@@ -157,9 +158,7 @@ export const BombPassController: VoidComponent<{
       if (message === null) return;
       setHud((current) => reduceBombControl(current, message, props.slot));
       const pattern = hapticForBombControl(message, props.slot);
-      if (pattern !== null && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(pattern);
-      }
+      if (pattern !== null) vibrate(pattern);
     },
   );
 
