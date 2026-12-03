@@ -1,20 +1,11 @@
 import { STEP_SECONDS, createFixedStepClock } from '@shared/platform/clock';
 import { SLOT_COUNT, createInputBuffer } from '@shared/engine/input';
 import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS, copySnapshotFloats } from '@shared/platform/memory';
+import type { SimInstance } from '@shared/engine/contracts';
 import type { Envelope } from '@shared/engine/net';
 
 const HEADER_PHASE = 1;
 const PHASE_MATCH_OVER = 3;
-
-export interface ScreenSim {
-  readonly state: Float32Array;
-  readonly auxState?: Uint8Array;
-  applyInput(playerIndex: number, buttons: number, axisX: number, axisY: number): void;
-  step(dt: number): void;
-  startMatch(slots: number[], ...args: any[]): void;
-  setConnectedMask?(mask: number): void;
-  getMatchTarget?(): number;
-}
 
 export interface HostLoop {
   readonly epoch: number;
@@ -32,10 +23,10 @@ export interface HostLoop {
 }
 
 export function createHostLoop(
-  sim: ScreenSim,
+  sim: SimInstance,
   eventsFromHeaderDiff: ((prev: Float32Array, next: Float32Array, matchTarget?: number) => Envelope[]) | undefined,
   emit: (events: readonly Envelope[]) => void,
-  fillBot?: (slot: number, sim: ScreenSim) => boolean,
+  fillBot?: (slot: number, sim: SimInstance) => boolean,
 ): HostLoop {
   const joined = new Uint8Array(SLOT_COUNT);
   const prev = new Float32Array(SNAPSHOT_FLOATS);
