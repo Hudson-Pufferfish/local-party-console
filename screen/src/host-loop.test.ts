@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 import { levelsForMask, writeHeuristic } from '../../games/sumo-dash/src/heuristic.ts';
 import { createSumoSimulation } from '../../games/sumo-dash/src/simulation.ts';
 import { createBotFill } from '@shared/engine/participants';
+import { createSnapshotChannel, type SnapshotPort } from '@shared/engine/net';
+import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS } from '@shared/platform/memory';
 import type { SimInstance } from '@shared/engine/contracts';
 import { createHostLoop } from './host-loop.ts';
 
@@ -162,4 +164,62 @@ test('clearSeq ignores non-integer and out-of-range slots while resetting valid 
   loop.clearSeq(0);
   expect(loop.accept(0, 5, 0, 0, 0, 1020)).toBe(true);
   expect(loop.accept(1, 5, 0, 0, 0, 1020)).toBe(false);
+});
+
+test('mirror snapshot channel accepts snapshots from a new HostLoop after a rematch in a previous game', () => {
+  const fakeSim = (): SimInstance => ({
+    state: new Float32Array(SNAPSHOT_FLOATS),
+    applyInput() {},
+    step() {},
+    startMatch() {},
+  });
+
+  const ports: SnapshotPort[] = [];
+  const open = (): SnapshotPort => {
+    const port: SnapshotPort = {
+      onmessage: null,
+      postMessage(message: unknown) {
+        for (const other of ports) {
+          if (other !== port) other.onmessage?.({ data: message });
+        }
+      },
+      close() {},
+    };
+    ports.push(port);
+    return port;
+  };
+
+  const receivedEpochs: number[] = [];
+  const primary = createSnapshotChannel({
+    room: 'ABCD',
+    snapshotBytes: SNAPSHOT_BYTES,
+    isPrimary: () => true,
+    onSnapshot: () => {},
+    onRequest: () => {},
+    open,
+  });
+  createSnapshotChannel({
+    room: 'ABCD',
+    snapshotBytes: SNAPSHOT_BYTES,
+    isPrimary: () => false,
+    onSnapshot: (snapshot) => receivedEpochs.push(snapshot.epoch),
+    onRequest: () => {},
+    open,
+  });
+
+  const publish = (epoch: number) => primary.publish({ epoch, bytes: new ArrayBuffer(SNAPSHOT_BYTES) });
+
+  const loopA = createHostLoop(fakeSim(), undefined, () => {});
+  loopA.startMatch([0, 1]);
+  publish(loopA.epoch);
+  loopA.startMatch([0, 1]);
+  publish(loopA.epoch);
+  loopA.release();
+
+  const loopB = createHostLoop(fakeSim(), undefined, () => {});
+  loopB.startMatch([0, 1]);
+  publish(loopB.epoch);
+
+  expect(receivedEpochs).toHaveLength(3);
+  expect(receivedEpochs[2]).toBeGreaterThan(receivedEpochs[1]!);
 });
