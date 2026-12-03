@@ -1,4 +1,4 @@
-import type { Envelope } from '../../../shared/src/types/envelope.ts';
+import type { Envelope } from '@shared/engine/net';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,

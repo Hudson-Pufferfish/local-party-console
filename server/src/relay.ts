@@ -5,8 +5,8 @@
 import type { Server, IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
-import type { RoomPhase } from '../../shared/src/types/envelope.ts';
-import { isGameControlMessageType } from '../../shared/src/types/game-control.ts';
+import type { RoomPhase } from '@shared/engine/net';
+import { isGameControlMessageType } from '../../shared/src/engine/net/game-control.ts';
 import {
   hostTokenMatches,
   joinRoom,

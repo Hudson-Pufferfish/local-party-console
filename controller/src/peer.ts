@@ -8,7 +8,7 @@ import {
   isGameControlMessageType,
   type RoomPhase,
   type RoomRejectReason,
-} from '@shared/types';
+} from '@shared/engine/net';
 import {
   bindTransport,
   flushHeartbeat,

@@ -6,7 +6,7 @@ export type {
   RoomPhasePayload,
   RoomRejectReason,
   RoomRejectedPayload,
-} from './envelope.ts';
+} from '../engine/net/envelope.ts';
 export type {
   ControllerOrientation,
   GameDefinition,
@@ -32,4 +32,4 @@ export {
   type AllowedGamePrefix,
   type GameControlMessage,
   type PadStatePayload,
-} from './game-control.ts';
+} from '../engine/net/game-control.ts';
