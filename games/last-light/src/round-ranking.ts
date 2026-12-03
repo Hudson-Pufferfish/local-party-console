@@ -1,4 +1,8 @@
-import { PLAYER_COLORS } from '@shared/ui/theme-provider';
+import {
+  idleRoundRows,
+  readRoundSlots,
+  roundStageForPhase,
+} from '@shared/engine/arbiter';
 import {
   LAMP_FLAG,
   LAST_LIGHT_CONSTANTS as C,
@@ -7,17 +11,16 @@ import {
   LIGHT_PHASE as P,
 } from './constants.ts';
 import {
-  disambiguateTags,
-  shortTag,
-  shouldIncludeSlot,
+  SCORE_LAYOUT,
   type RoundRankRow,
   type RoundRankingView,
-  type RoundStage,
   type ScorePlayerStatus,
 } from './scoreboard.ts';
 import { readPlayerFlags, readPlayerLastRoundPoints, readPlayerLockTick } from './state.ts';
 
-const FALLBACK_COLOR = '#111111';
+function readLightFlags(state: Float32Array, slot: number): { flags: number } {
+  return { flags: readPlayerFlags(state, slot) };
+}
 
 function formatLockTime(lockTick: number): string {
   const secs = lockTick > 0 ? lockTick / C.stepHz : 0;
@@ -37,54 +40,17 @@ export function createLastLightRoundRanking(): {
       names: readonly string[],
       players?: readonly ScorePlayerStatus[],
     ): RoundRankingView {
-      const phase = state[H.phase] ?? P.countdown;
-      let stage: RoundStage;
-      if (phase === P.practice || phase === P.countdown) {
-        stage = 'idle';
-      } else if (phase === P.roundEnd || phase === P.matchOver) {
-        stage = 'final';
-      } else {
-        stage = 'live';
-      }
+      const stage = roundStageForPhase(state[H.phase] ?? P.countdown, P);
 
       const lampFlags = (state[H.lampFlags] ?? 0) | 0;
       const winnerSlot = state[H.winnerSlot] ?? -1;
 
-      const slots: Array<{
-        slot: number;
-        flags: number;
-        name: string;
-        color: string;
-        status?: 'LIVE' | 'AWAY';
-      }> = [];
-
-      const tags = disambiguateTags(names);
-      for (let index = 0; index < C.maxPlayers; index += 1) {
-        if (!shouldIncludeSlot(state, index)) continue;
-        const flags = readPlayerFlags(state, index);
-        const player = players?.find((entry) => entry.index === index);
-        slots.push({
-          slot: index,
-          flags,
-          name: tags[index] ?? shortTag(names[index] ?? '', index),
-          color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-          status: player === undefined ? undefined : (player.connected ? 'LIVE' : 'AWAY'),
-        });
-      }
+      const slots = readRoundSlots(state, names, players, SCORE_LAYOUT, readLightFlags);
 
       if (stage === 'idle') {
         return {
           stage: 'idle',
-          rows: slots.map((data) => ({
-            slot: data.slot,
-            color: data.color,
-            name: data.name,
-            value: '',
-            place: null,
-            finalized: false,
-            preview: null,
-            status: data.status,
-          })),
+          rows: idleRoundRows(slots),
         };
       }
 
