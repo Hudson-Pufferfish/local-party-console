@@ -1,4 +1,4 @@
-import { normalizeName } from '../../shared/src/name-service.ts';
+import { normalizeName } from '@shared/engine/participants/name-service';
 import type { PlayerSlot } from '@shared/engine/contracts';
 import type { RoomKickPayload } from '@shared/engine/net';
 

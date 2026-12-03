@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { generateBotName, normalizeName, validatePlayerName } from './name-service';
+import { generateBotName, normalizeName, validatePlayerName } from './name-service.ts';
 
 test('normalizeName trims, uppercases, and caps at 16 characters', () => {
   expect(normalizeName('  ada  ')).toBe('ADA');

@@ -3,7 +3,7 @@ import {
   type BotDifficulty,
 } from './bots/index.ts';
 import { shortTag } from '../arbiter/index.ts';
-import { generateBotName, normalizeName } from '../../name-service.ts';
+import { generateBotName, normalizeName } from './name-service.ts';
 import type { PlayerSlot } from '../contracts/index.ts';
 
 export const NOTICE_OVER_CAP = 'exceed max — modify bot count';
