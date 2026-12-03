@@ -50,6 +50,7 @@ export function createSnapshotChannel(options: SnapshotChannelOptions): Snapshot
   let destroyed = false;
 
   port.onmessage = (event) => {
+    if (destroyed || typeof event.data !== 'object' || event.data === null) return;
     const data = event.data as { type?: unknown; epoch?: unknown; bytes?: unknown; auxBytes?: unknown };
     if (data.type === SNAP_REQUEST) {
       if (options.isPrimary()) options.onRequest();

@@ -6,13 +6,17 @@ import {
   type SnapshotPort,
 } from './snapshot-channel.ts';
 
-function createHub(): { open: (name: string) => SnapshotPort; names: string[] } {
+function createHub(): { open: (name: string) => SnapshotPort; names: string[]; closeCounts: number[] } {
   const ports: Array<SnapshotPort & { name: string; closed: boolean }> = [];
   const names: string[] = [];
+  const closeCounts: number[] = [];
   return {
     names,
+    closeCounts,
     open(name: string) {
+      const index = ports.length;
       names.push(name);
+      closeCounts.push(0);
       const port = {
         name,
         closed: false,
@@ -26,6 +30,8 @@ function createHub(): { open: (name: string) => SnapshotPort; names: string[] } 
           }
         },
         close() {
+          closeCounts[index] += 1;
+          if (port.closed) throw new Error('closed more than once');
           port.closed = true;
         },
       };
@@ -71,6 +77,14 @@ test('a late-joining mirror asks for a keyframe, the primary answers, and stale 
   primary.publish({ epoch: 3, bytes: new ArrayBuffer(8), auxBytes: new ArrayBuffer(2) });
   expect(received.map((snapshot) => snapshot.epoch)).toEqual([2, 3]);
   expect(received[1]?.auxBytes).toBeInstanceOf(ArrayBuffer);
+  expect(() => {
+    primary.publish(null as never);
+    primary.publish(undefined as never);
+    mirror.publish(null as never);
+    mirror.publish(undefined as never);
+  }).not.toThrow();
+  expect(requests).toBe(1);
+  expect(received.map((snapshot) => snapshot.epoch)).toEqual([2, 3]);
   expect(SNAP_REQUEST).toBe('snap:request');
 });
 
@@ -95,9 +109,11 @@ test('destroy closes the port once, stops callbacks, and makes publish and reque
   });
   mirror.destroy();
   mirror.destroy();
+  expect(hub.closeCounts).toEqual([0, 1]);
   primary.publish({ epoch: 1, bytes: new ArrayBuffer(8) });
   expect(received).toEqual([]);
   expect(() => mirror.request()).not.toThrow();
   primary.destroy();
+  expect(hub.closeCounts).toEqual([1, 1]);
   expect(() => primary.publish({ epoch: 2, bytes: new ArrayBuffer(8) })).not.toThrow();
 });
