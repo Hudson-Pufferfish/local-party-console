@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { writeHeuristic } from '../../games/sumo-dash/src/heuristic.ts';
-import { createSumoSimulation } from '../../games/sumo-dash/src/simulation.ts';
-import type { PlayerSlot } from '../../shared/src/types/game.ts';
+import { writeHeuristic } from '../../../../games/sumo-dash/src/heuristic.ts';
+import { createSumoSimulation } from '../../../../games/sumo-dash/src/simulation.ts';
+import type { PlayerSlot } from '../../types/index.ts';
 import {
   botMaskAfterHumanLeave,
   clampBotCount,

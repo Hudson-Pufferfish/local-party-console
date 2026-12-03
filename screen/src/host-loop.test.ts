@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { levelsForMask, writeHeuristic } from '../../games/sumo-dash/src/heuristic.ts';
 import { createSumoSimulation } from '../../games/sumo-dash/src/simulation.ts';
-import { createBotFill } from './bot-fill.ts';
+import { createBotFill } from '@shared/engine/participants';
 import { createHostLoop, type ScreenSim } from './host-loop.ts';
 
 test('a human slot still receives applyInput when a bot fills another slot', () => {
