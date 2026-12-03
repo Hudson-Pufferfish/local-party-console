@@ -1,16 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { PLAYER_COLORS } from './registry';
 import {
   APP_THEME,
+  PLAYER_COLORS,
   PLAYER_CSS_VARS,
   PLAYER_INK_COLORS,
   contrastRatio,
   pickContrastInk,
   playerStyleVars,
   readYellowTheme,
-} from './theme';
+} from './theme-provider.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -45,7 +45,7 @@ test('readYellowTheme falls back to APP_THEME headless and reads CSS variables v
 });
 
 test('theme.css player vars match PLAYER_COLORS, maximize WCAG ink contrast, and build slot bindings', () => {
-  const cssPath = path.resolve(import.meta.dirname, 'ui/theme.css');
+  const cssPath = path.resolve(import.meta.dirname, 'theme.css');
   const css = fs.readFileSync(cssPath, 'utf8');
   const vars = new Map<string, string>();
   for (const match of css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi)) {

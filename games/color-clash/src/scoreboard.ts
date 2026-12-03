@@ -1,4 +1,4 @@
-import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
+import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_ACTIVE,

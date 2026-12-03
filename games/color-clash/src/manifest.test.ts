@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { APP_THEME } from '../../../shared/src/theme';
+import { APP_THEME } from '@shared/ui/theme-provider';
 import { COLOR_CLASH_MANIFEST } from './manifest';
 
 test('COLOR_CLASH_MANIFEST satisfies GameDefinition contract and Neo-Brutalist theme tokens', () => {

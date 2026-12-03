@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { APP_THEME } from '../../../shared/src/theme.ts';
+import { APP_THEME } from '@shared/ui/theme-provider';
 import { BOMB_PASS_MANIFEST } from './manifest.ts';
 
 test('BOMB_PASS_MANIFEST matches Bomb Pass contract and holistic view config', () => {

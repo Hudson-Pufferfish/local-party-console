@@ -1,4 +1,6 @@
-import { PLAYER_COLORS } from './registry';
+import { PLAYER_COLORS } from './player-colors.ts';
+
+export { PLAYER_COLORS } from './player-colors.ts';
 
 export const APP_THEME = {
   ink: '#111111',

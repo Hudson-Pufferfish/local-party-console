@@ -1,4 +1,4 @@
-import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
+import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import {
   CYBER_CITADEL_CONSTANTS as C,
   CYBER_FLAG,
