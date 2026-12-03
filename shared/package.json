@@ -8,6 +8,7 @@
     "./name-service": "./src/name-service.ts",
     "./engine/arbiter": "./src/engine/arbiter/index.ts",
     "./engine/arbiter/banner-copy": "./src/engine/arbiter/banner-copy.ts",
+    "./engine/arbiter/match-arbiter": "./src/engine/arbiter/match-arbiter.ts",
     "./engine/arbiter/podium": "./src/engine/arbiter/podium.ts",
     "./engine/arbiter/round-ranking": "./src/engine/arbiter/round-ranking.ts",
     "./engine/arbiter/scoreboard": "./src/engine/arbiter/scoreboard.ts",

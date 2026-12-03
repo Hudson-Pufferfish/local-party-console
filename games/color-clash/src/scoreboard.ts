@@ -10,6 +10,13 @@ import {
   PHASE_ROUND_END,
 } from './constants.ts';
 import {
+  activeSlotCount,
+  hasSoleLeader,
+  isLeaderTie,
+  maxSlotScore,
+  type ArbiterSlotLayout,
+} from '@shared/engine/arbiter';
+import {
   disambiguateTags,
   ORDINALS,
   scaledTargetScore,
@@ -30,22 +37,18 @@ const STRIDE = 10;
 const SLOTS = 8;
 const FALLBACK_COLOR = '#111111';
 
+const SCORE_LAYOUT: ArbiterSlotLayout = {
+  slots: SLOTS,
+  includeSlot: shouldIncludeSlot,
+  scoreAt: (state, slot) => state[PLAYER + slot * STRIDE + 9] ?? 0,
+};
+
 export function targetScoreForCount(playerCount: number): number {
   return scaledTargetScore(playerCount, C.targetMultiplier, C.minTargetScore);
 }
 
 export function activePlayerCount(state: Float32Array): number {
-  let count = 0;
-  for (let index = 0; index < SLOTS; index += 1) {
-    const base = PLAYER + index * STRIDE;
-    const flags = state[base + 8] ?? 0;
-    const score = state[base + 9] ?? 0;
-    const x = state[base] ?? 0;
-    const y = state[base + 1] ?? 0;
-    if ((flags & FLAG_ACTIVE) === 0 && score === 0 && x === 0 && y === 0) continue;
-    count += 1;
-  }
-  return count;
+  return activeSlotCount(state, SCORE_LAYOUT);
 }
 
 export function targetScoreForState(state: Float32Array): number {
@@ -53,36 +56,15 @@ export function targetScoreForState(state: Float32Array): number {
 }
 
 export function maxScoreForState(state: Float32Array): number {
-  let max = 0;
-  for (let index = 0; index < SLOTS; index += 1) {
-    const score = state[PLAYER + index * STRIDE + 9] ?? 0;
-    if (score > max) max = score;
-  }
-  return max;
-}
-
-export function leaderCountForState(state: Float32Array, maxScore: number): number {
-  if (maxScore <= 0) return 0;
-  let leaders = 0;
-  for (let index = 0; index < SLOTS; index += 1) {
-    const score = state[PLAYER + index * STRIDE + 9] ?? 0;
-    if (score === maxScore) leaders += 1;
-  }
-  return leaders;
+  return maxSlotScore(state, SCORE_LAYOUT);
 }
 
 export function isSuddenDeath(state: Float32Array, win?: number): boolean {
-  const target = win ?? targetScoreForState(state);
-  if (target <= 0) return false;
-  const max = maxScoreForState(state);
-  return max >= target && leaderCountForState(state, max) > 1;
+  return isLeaderTie(state, SCORE_LAYOUT, win ?? targetScoreForState(state));
 }
 
 export function hasUniqueWinner(state: Float32Array, win?: number): boolean {
-  const target = win ?? targetScoreForState(state);
-  if (target <= 0) return false;
-  const max = maxScoreForState(state);
-  return max >= target && leaderCountForState(state, max) === 1;
+  return hasSoleLeader(state, SCORE_LAYOUT, win ?? targetScoreForState(state));
 }
 
 export { disambiguateTags, shortTag };

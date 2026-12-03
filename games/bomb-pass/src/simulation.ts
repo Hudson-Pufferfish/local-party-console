@@ -1,4 +1,10 @@
-import { scaledTargetScore } from '@shared/engine/arbiter';
+import {
+  hasSoleLeader,
+  isLeaderTie,
+  maxSlotScore,
+  scaledTargetScore,
+  type ArbiterSlotLayout,
+} from '@shared/engine/arbiter';
 import {
   clampRadialBoundary,
   integrateMotion,
@@ -109,34 +115,22 @@ export function createBombPassSimulation(): BombPassSimulation {
     return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
   }
 
-  function maxScore(): number {
-    let best = 0;
-    for (let i = 0; i < C.maxPlayers; i += 1) {
-      if (joined[i] === 0) continue;
-      const sc = state[PLAYER + i * STRIDE + 9];
-      if (sc > best) best = sc;
-    }
-    return best;
-  }
+  const joinedScores: ArbiterSlotLayout = {
+    slots: C.maxPlayers,
+    includeSlot: (_snap, slot) => joined[slot] !== 0,
+    scoreAt: (snap, slot) => snap[PLAYER + slot * STRIDE + 9] ?? 0,
+  };
 
-  function leaderCount(top: number): number {
-    if (top <= 0) return 0;
-    let count = 0;
-    for (let i = 0; i < C.maxPlayers; i += 1) {
-      if (joined[i] === 0) continue;
-      if (state[PLAYER + i * STRIDE + 9] === top) count += 1;
-    }
-    return count;
+  function maxScore(): number {
+    return maxSlotScore(state, joinedScores);
   }
 
   function hasUniqueWinnerNow(): boolean {
-    const top = maxScore();
-    return top >= matchTarget && leaderCount(top) === 1;
+    return hasSoleLeader(state, joinedScores, matchTarget);
   }
 
   function isMatchSuddenDeathNow(): boolean {
-    const top = maxScore();
-    return top >= matchTarget && leaderCount(top) > 1;
+    return isLeaderTie(state, joinedScores, matchTarget);
   }
 
   function syncDisconnectedFlags(): void {
