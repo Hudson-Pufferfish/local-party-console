@@ -24,7 +24,10 @@ The main screen (your laptop, TV, or monitor) runs the games in Chrome. Players 
 
 ## Quick Start (3 Steps)
 
-Run all commands from the repo root. First, install workspace dependencies:
+> [!WARNING]
+> **Attention: Run all commands in this setup from the repo root.**
+
+First, install workspace dependencies:
 
 ```sh
 corepack pnpm install
