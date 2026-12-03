@@ -1329,3 +1329,54 @@ test('an unjoined controller net:ping reaches screens only while phone:tier is d
     await relay.close();
   }
 });
+
+test('a socket that already owns a slot cannot claim more slots by re-sending room:join', async () => {
+  const relay = await startRelay();
+  const sockets: WebSocket[] = [];
+  try {
+    const created = await postRoom(relay.port);
+    const screen = await connect(
+      relay.port,
+      `room=${created.roomId}&role=screen&hostToken=${created.hostToken}`,
+    );
+    const players: { connected: boolean }[][] = [];
+    screen.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      const frame = JSON.parse(data.toString()) as TextFrame;
+      if (frame.type === 'room:players') {
+        players.push((frame.payload as { players: { connected: boolean }[] }).players);
+      }
+    });
+    const phone = await connect(relay.port, `room=${created.roomId}&role=controller`);
+    sockets.push(screen, phone);
+    for (let i = 0; i < 8; i++) {
+      phone.send(JSON.stringify({ type: 'room:join', payload: { name: `P${i}` } }));
+      await settle();
+    }
+    phone.close();
+    await settle();
+    await settle();
+    const last = players[players.length - 1]!;
+    expect(last.filter((p) => p.connected).length).toBe(0);
+  } finally {
+    for (const socket of sockets) socket.close();
+    await relay.close();
+  }
+});
+
+test('non-object JSON frames do not crash the relay', async () => {
+  const relay = await startRelay();
+  const sockets: WebSocket[] = [];
+  try {
+    const created = await postRoom(relay.port);
+    const phone = await connect(relay.port, `room=${created.roomId}&role=controller`);
+    sockets.push(phone);
+    for (const raw of ['null', 'true', '5', '[]']) phone.send(raw);
+    const joined = waitForText(phone, 'room:joined');
+    phone.send(JSON.stringify({ type: 'room:join', payload: { name: 'A' } }));
+    await joined;
+  } finally {
+    for (const socket of sockets) socket.close();
+    await relay.close();
+  }
+});
