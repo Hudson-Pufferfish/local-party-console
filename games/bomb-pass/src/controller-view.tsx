@@ -1,5 +1,5 @@
 import { createEffect, createSignal, Show, type VoidComponent } from 'solid-js';
-import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { ControllerShell } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
 import { BOMB_PASS_MANIFEST } from './manifest.ts';
 import './controller-view.css';

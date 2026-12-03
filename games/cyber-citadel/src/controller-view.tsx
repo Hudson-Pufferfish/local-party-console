@@ -1,6 +1,6 @@
 import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
 import type { PadStatePayload } from '@shared/engine/net';
-import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { ControllerShell } from '@shared/ui/widgets';
 import { clickTaptic, vibrate } from '@shared/ui/haptics';
 import { CYBER_CITADEL_CONSTANTS as C } from './constants.ts';
 import './controller-view.css';
