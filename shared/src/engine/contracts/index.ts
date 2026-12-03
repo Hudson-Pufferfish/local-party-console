@@ -22,3 +22,16 @@ export type {
   StartGuard,
   StartGuardOptions,
 } from './game-loader.ts';
+export type {
+  ButtonBit,
+  ButtonGlyph,
+  ButtonKind,
+  ButtonSpec,
+  ControllerLayout,
+  ControllerOrientation,
+  GameDefinition,
+  GameManifest,
+  GameViewConfig,
+  PlayerSlot,
+  ScreenViewTarget,
+} from './manifest.ts';

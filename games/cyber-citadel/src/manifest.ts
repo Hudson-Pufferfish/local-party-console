@@ -1,4 +1,4 @@
-import type { GameManifest } from '../../../shared/src/types/game.ts';
+import type { GameManifest } from '../../../shared/src/engine/contracts/manifest.ts';
 
 export const CYBER_CITADEL_MANIFEST: GameManifest = {
   id: 'cyber-citadel',

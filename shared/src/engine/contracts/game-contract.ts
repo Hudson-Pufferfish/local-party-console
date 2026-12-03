@@ -1,5 +1,5 @@
 import type { Envelope } from '../net/index.ts';
-import type { PlayerSlot } from '../../types/game.ts';
+import type { PlayerSlot } from './manifest.ts';
 import type {
   RoundRankRow,
   RoundRankingView,

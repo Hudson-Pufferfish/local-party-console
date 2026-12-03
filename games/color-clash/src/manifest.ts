@@ -1,5 +1,5 @@
 import { APP_THEME } from '@shared/ui/theme-provider';
-import type { GameManifest } from '../../../shared/src/types/game.ts';
+import type { GameManifest } from '../../../shared/src/engine/contracts/manifest.ts';
 
 export const COLOR_CLASH_MANIFEST: GameManifest = {
   id: 'color-clash',

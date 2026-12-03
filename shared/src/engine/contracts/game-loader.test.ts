@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { GameManifest } from '../../types/game.ts';
+import type { GameManifest } from './manifest.ts';
 import { createLazyGameLoader, createStartGuard } from './game-loader.ts';
 
 const TEST_MANIFEST: GameManifest = {

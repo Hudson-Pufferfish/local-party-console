@@ -10,7 +10,7 @@ import {
   type GameModuleEntry,
   type LazyGameLoader,
 } from '@shared/engine/contracts';
-import type { ControllerOrientation } from '../../shared/src/types/game.ts';
+import type { ControllerOrientation } from '../../shared/src/engine/contracts/manifest.ts';
 import type { PadStatePayload } from '@shared/engine/net';
 
 export interface ControllerControl {
