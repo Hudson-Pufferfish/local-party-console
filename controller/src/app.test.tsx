@@ -191,7 +191,7 @@ test('attemptAutoResume dispatches room:join with stored token and name on load,
   ]);
 });
 
-test('submitJoinAttempt preserves punctuation in valid names and blocks symbol-only names', () => {
+test('submitJoinAttempt accepts valid names with allowed punctuation and blocks symbol-only or unsupported names', () => {
   const sent: Array<{ type: string; payload: unknown }> = [];
   const names: string[] = [];
   const notices: string[] = [];

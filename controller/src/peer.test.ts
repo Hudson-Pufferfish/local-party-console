@@ -247,11 +247,11 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
   expect(rejectNotice('EMPTY')).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(rejectNotice('DUPLICATE')).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
   expect(rejectNotice('INVALID_CHARACTERS')).toBe('NEED AT LEAST 1 LETTER OR DIGIT');
-  expect(rejectNotice('UNSUPPORTED_CHARACTERS')).toBe('USERNAME CONTAINS UNSUPPORTED CHARACTER');
+  expect(rejectNotice('UNSUPPORTED_CHARACTERS')).toBe('NAME CONTAINS UNSUPPORTED CHARACTER');
   expect(EMPTY_NAME_NOTICE).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(DUPLICATE_NAME_NOTICE).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
   expect(INVALID_CHARACTERS_NOTICE).toBe('NEED AT LEAST 1 LETTER OR DIGIT');
-  expect(UNSUPPORTED_CHARACTERS_NOTICE).toBe('USERNAME CONTAINS UNSUPPORTED CHARACTER');
+  expect(UNSUPPORTED_CHARACTERS_NOTICE).toBe('NAME CONTAINS UNSUPPORTED CHARACTER');
 
   const memory = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -344,7 +344,7 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
     'NAME ALREADY TAKEN — CHOOSE ANOTHER',
     'ENTER AT LEAST 1 CHARACTER',
     'NEED AT LEAST 1 LETTER OR DIGIT',
-    'USERNAME CONTAINS UNSUPPORTED CHARACTER',
+    'NAME CONTAINS UNSUPPORTED CHARACTER',
   ]);
   expect(joinedNames).toEqual(['BOB']);
 });

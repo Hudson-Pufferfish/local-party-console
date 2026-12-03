@@ -35,6 +35,7 @@ test('resolveSlotName normalizes, rejects duplicates and bad names, and lets a r
   expect(resolveSlotName(slots, 'bob', null)).toEqual({ ok: false, reason: 'DUPLICATE' });
   expect(resolveSlotName(slots, '   ', null)).toEqual({ ok: false, reason: 'EMPTY' });
   expect(resolveSlotName(slots, '!!!', null)).toEqual({ ok: false, reason: 'INVALID_CHARACTERS' });
+  expect(resolveSlotName(slots, 'ADA!', null)).toEqual({ ok: false, reason: 'UNSUPPORTED_CHARACTERS' });
   expect(resolveSlotName(slots, '', ada)).toEqual({ ok: true, name: 'ADA' });
   expect(resolveSlotName(slots, 'ada', ada)).toEqual({ ok: true, name: 'ADA' });
   expect(resolveSlotName(slots, 'bob', ada)).toEqual({ ok: false, reason: 'DUPLICATE' });
