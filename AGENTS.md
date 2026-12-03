@@ -62,6 +62,26 @@ Do not commit `.cursor/mcp.json` or secrets.
 - If you see bad practice in the codebase, tell me. Keep the note short and concrete. Do not silently copy the bad practice into new work.
 - Make architectural decisions for the long term. Do not accept a stopgap that only works for now and is meant to be rewritten later. Phased Stretch work is allowed only when it sits behind the Day-1 seams.
 
+## Shared Engine Map (`@shared/*`)
+
+Check `shared/package.json` for live subpath exports. Before writing game-local helpers or designing a new game, reuse what exists here:
+
+| Subpath | What belongs here |
+|---|---|
+| `@shared/engine/contracts` | `GameDefinition`, `SimInstance`, `GameManifest`, `HeadlessSim` |
+| `@shared/engine/arbiter` | Scoreboard shell, threshold/leader math, round ranking |
+| `@shared/engine/net` | Envelopes, game-control messages, sync, transport, `SnapshotChannel` |
+| `@shared/engine/participants` | `name-service`, `bot-fill`, `slot-manager`, bot difficulty |
+| `@shared/engine/input` | Input action maps, stick/axis quantization |
+| `@shared/engine/scene` | `phaser-shell`, `camera-rig` (future Three.js helpers go here too) |
+| `@shared/engine/audio` | Shared audio unlock/lifecycle helpers |
+| `@shared/physics/2d` | Shared 2D grid/flow-field/physics (future 3D physics goes in `@shared/physics/3d`) |
+| `@shared/platform/*` | `clock`, `memory` (`flat-buffer`), `touch` (`orientation`) |
+| `@shared/ui/*` | `widgets`, `haptics`, `theme-provider`, `player-colors` |
+
+- **Reuse first:** check `@shared/*` barrels before adding new math, net, UI, or physics helpers in a game.
+- **Extract when shared:** keep game-specific rules in `games/<id>/src/`; move code to `@shared/*` once two or more games share it (or it is a platform/contract seam).
+
 ## Hard rules (from specs)
 
 - Preserve `GameTransport`: reliable control plane (`ws`) vs unordered data plane (WebRTC UDP / binary `ws` fallback).
