@@ -53,3 +53,11 @@ export type {
   NameRejectReason,
   NameValidationResult,
 } from './name-service.ts';
+export {
+  MAX_SLOTS,
+  createEmptySlots,
+  firstOpenSlot,
+  resolveSlotName,
+  vacateSlot,
+} from './slot-manager.ts';
+export type { NamedSlot, SlotNameResult } from './slot-manager.ts';
