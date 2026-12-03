@@ -16,6 +16,32 @@ export {
 } from './bot-difficulty.ts';
 export { clampAxis } from './engine/participants/bots/index.ts';
 export {
+  NOTICE_NO_HUMAN,
+  NOTICE_OVER_CAP,
+  botMaskAfterHumanLeave,
+  clampBotCount,
+  createBotFill,
+  createBotLobby,
+  lockBotCount,
+  nextBotCount,
+  nextBotDifficulty,
+  rosterForStart,
+  startBlockReason,
+  startNotice,
+  unlockBotCount,
+} from './engine/participants/index.ts';
+export type {
+  BotFill,
+  BotFillSim,
+  BotLevels,
+  BotLobbyState,
+  BotRoster,
+  NextBotCountInput,
+  StandbyBotLevel,
+  StartBlock,
+  WriteBotInput,
+} from './engine/participants/index.ts';
+export {
   MAX_PLAYER_NAME_LENGTH,
   generateBotName,
   normalizeName,
@@ -91,15 +117,12 @@ export {
 } from './engine/contracts/index.ts';
 export type {
   ArenaRenderer,
-  BotLevels,
   CreateLazyGameLoaderOptions,
   GameModuleEntry,
   GameSim,
   LazyGameLoader,
   RoundRankingAdapter,
   ScreenGameRuntime,
-  StandbyBotLevel,
   StartGuard,
   StartGuardOptions,
-  WriteBotInput,
 } from './engine/contracts/index.ts';

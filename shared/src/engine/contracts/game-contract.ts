@@ -1,4 +1,3 @@
-import type { BotDifficulty } from '../../bot-difficulty.ts';
 import type { Envelope } from '../../types/envelope.ts';
 import type { PlayerSlot } from '../../types/game.ts';
 import type {
@@ -7,8 +6,20 @@ import type {
   RoundStage,
   ScoreRules,
 } from '../arbiter/index.ts';
+import type {
+  BotLevels,
+  StandbyBotLevel,
+  WriteBotInput,
+} from '../participants/index.ts';
 
-export type { RoundRankRow, RoundRankingView, RoundStage };
+export type {
+  BotLevels,
+  RoundRankRow,
+  RoundRankingView,
+  RoundStage,
+  StandbyBotLevel,
+  WriteBotInput,
+};
 
 /** Read-only arena renderer mounted on the 800x800 host canvas. */
 export interface ArenaRenderer {
@@ -50,26 +61,6 @@ export interface ScoreRow {
 export interface RoundRankingAdapter {
   read(state: Float32Array, names: readonly string[], players?: readonly PlayerSlot[]): RoundRankingView | null;
 }
-
-/**
- * Structural copy of `WriteBotInput` from `screen/src/bot-fill.ts`.
- * Do not move `bot-fill.ts` in this step (that is a later #83 step).
- */
-export type WriteBotInput = (
-  state: Float32Array,
-  botIndex: number,
-  axisX: Int8Array,
-  axisY: Int8Array,
-  buttons: Uint8Array,
-  level?: number,
-  auxState?: Uint8Array,
-) => void;
-
-/** Structural copy of `BotLevels` from `screen/src/bot-fill.ts`. */
-export type BotLevels = (mask: Uint8Array, difficulty?: BotDifficulty) => Uint8Array;
-
-/** Structural copy of `StandbyBotLevel` from `screen/src/bot-fill.ts`. */
-export type StandbyBotLevel = (state: Float32Array, slot: number) => number;
 
 /** Host-side game runtime hooks used by the screen shell. */
 export interface ScreenGameRuntime {
