@@ -32,6 +32,13 @@ const LOOKAHEAD = 80;
 // Pre-allocated seek output so writeHeuristic never boxes a vector (INV-7).
 const seekOut = createSteerVec2();
 
+/** Compute clamped [0, 1] stick pace for a Color Clash bot skill level. */
+export function botPace(level = DEFAULT_LEVEL): number {
+  const share = clampLevel(level) / LEVEL_SCALE;
+  const pace = nerf(0.58, 0.6, share);
+  return pace > 1 ? 1 : pace;
+}
+
 export function writeHeuristic(
   state: Float32Array,
   botIndex: number,
@@ -60,7 +67,7 @@ export function writeHeuristic(
   const y = state[base + 1] ?? 0;
   const angle = state[base + 4] ?? 0;
   const boostCooldown = state[base + 5] ?? 0;
-  const pace = nerf(0.6, 0.40, share);
+  const pace = botPace(skill);
 
   const phase = state[PHASE] ?? 0;
   const golden = Math.trunc(state[GOLDEN] ?? -1);

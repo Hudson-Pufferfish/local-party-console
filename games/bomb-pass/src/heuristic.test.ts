@@ -7,7 +7,7 @@ import {
   BOMB_PLAYER_BASE as PLAYER,
   BOMB_PLAYER_STRIDE as STRIDE,
 } from './constants.ts';
-import { levelsForMask, writeHeuristic } from './heuristic.ts';
+import { chasePace, fleePace, levelsForMask, writeHeuristic } from './heuristic.ts';
 
 function makeState(): Float32Array {
   const s = new Float32Array(C.stateFloats);
@@ -93,4 +93,60 @@ test('levelsForMask draws distinct skill scores inside requested difficulty band
   const hard = levelsForMask(mask, 'hard', rng);
   expect(hard[1]).toBeGreaterThanOrEqual(50);
   expect(hard[1]).toBeLessThanOrEqual(70);
+});
+
+test('chase and flee pace scale monotonically, reach 1.0 at max Hard (70), and clamp <= 1.0', () => {
+  expect(chasePace(70)).toBe(1);
+  expect(chasePace(100)).toBe(1);
+  expect(fleePace(70)).toBe(1);
+  expect(fleePace(100)).toBe(1);
+
+  expect(chasePace(11)).toBeLessThan(chasePace(20));
+  expect(chasePace(20)).toBeLessThan(chasePace(40));
+  expect(chasePace(40)).toBeLessThan(chasePace(50));
+  expect(chasePace(50)).toBeLessThan(chasePace(70));
+
+  expect(fleePace(11)).toBeLessThan(fleePace(20));
+  expect(fleePace(20)).toBeLessThan(fleePace(40));
+  expect(fleePace(40)).toBeLessThan(fleePace(50));
+  expect(fleePace(50)).toBeLessThan(fleePace(70));
+
+  const state = makeState();
+  state[H.bombHolder] = 1;
+  state[H.bombTimer] = 6.0;
+  setPuck(state, 0, 0, 0, true, false);
+  setPuck(state, 1, 100, 0, true, true);
+
+  const ax = new Int8Array(8);
+  const ay = new Int8Array(8);
+  const btn = new Uint8Array(8);
+
+  writeHeuristic(state, 0, ax, ay, btn, 11);
+  const easyFlee = Math.abs(ax[0]);
+  writeHeuristic(state, 0, ax, ay, btn, 40);
+  const medFlee = Math.abs(ax[0]);
+  writeHeuristic(state, 0, ax, ay, btn, 70);
+  const hardFlee = Math.abs(ax[0]);
+  writeHeuristic(state, 0, ax, ay, btn, 100);
+  const overFlee = Math.abs(ax[0]);
+
+  expect(easyFlee).toBeLessThan(medFlee);
+  expect(medFlee).toBeLessThan(hardFlee);
+  expect(hardFlee).toBe(127);
+  expect(overFlee).toBe(127);
+
+  // Holder chase at level 70 and 100
+  writeHeuristic(state, 1, ax, ay, btn, 11);
+  const easyChase = Math.hypot(ax[1], ay[1]);
+  writeHeuristic(state, 1, ax, ay, btn, 40);
+  const medChase = Math.hypot(ax[1], ay[1]);
+  writeHeuristic(state, 1, ax, ay, btn, 70);
+  const hardChase = Math.hypot(ax[1], ay[1]);
+  writeHeuristic(state, 1, ax, ay, btn, 100);
+  const overChase = Math.hypot(ax[1], ay[1]);
+
+  expect(easyChase).toBeLessThan(medChase);
+  expect(medChase).toBeLessThan(hardChase);
+  expect(hardChase).toBeGreaterThanOrEqual(127);
+  expect(overChase).toBeGreaterThanOrEqual(127);
 });

@@ -22,6 +22,20 @@ const DEFAULT_LEVEL = 40;
 const SLOTS = C.maxPlayers;
 const TRAVEL = C.dashSpeed * C.dashActive;
 
+/** Compute clamped [0, 1] stick pace when chasing with the bomb. */
+export function chasePace(level = DEFAULT_LEVEL): number {
+  const share = clampLevel(level) / LEVEL_SCALE;
+  const pace = nerf(0.51, 0.7, share);
+  return pace > 1 ? 1 : pace;
+}
+
+/** Compute clamped [0, 1] stick pace when fleeing the bomb holder. */
+export function fleePace(level = DEFAULT_LEVEL): number {
+  const share = clampLevel(level) / LEVEL_SCALE;
+  const pace = nerf(0.44, 0.8, share);
+  return pace > 1 ? 1 : pace;
+}
+
 export function writeHeuristic(
   state: Float32Array,
   botIndex: number,
@@ -100,7 +114,7 @@ export function writeHeuristic(
     const rLen = Math.hypot(rx, ry);
     const ux = rLen > 0 ? rx / rLen : 0;
     const uy = rLen > 0 ? ry / rLen : 0;
-    const pace = nerf(0.48, 0.52, share);
+    const pace = chasePace(skill);
 
     axisX[botIndex] = clampAxis(ux * 127 * pace);
     axisY[botIndex] = clampAxis(uy * 127 * pace);
@@ -165,7 +179,7 @@ export function writeHeuristic(
       }
     }
 
-    const pace = nerf(0.42, 0.58, share);
+    const pace = fleePace(skill);
     axisX[botIndex] = clampAxis(ux * 127 * pace);
     axisY[botIndex] = clampAxis(uy * 127 * pace);
 

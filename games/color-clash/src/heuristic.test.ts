@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FLAG_ACTIVE, FLAG_CONTENDER, PHASE_OVERTIME, PHASE_ROUND_ACTIVE } from './constants';
-import { levelsForMask, writeHeuristic } from './heuristic';
+import { botPace, levelsForMask, writeHeuristic } from './heuristic';
 
 const PLAYER = 8;
 const STRIDE = 10;
@@ -99,5 +99,41 @@ describe('color-clash heuristic bot', () => {
       expect(score).toBeLessThanOrEqual(70);
     }
     expect(levels[0]).toBe(0);
+  });
+
+  test('bot pace scales monotonically across Easy/Medium/Hard, reaches 1.0 at max Hard (70), and clamps <= 1.0', () => {
+    expect(botPace(70)).toBe(1);
+    expect(botPace(100)).toBe(1);
+    expect(botPace(11)).toBeLessThan(botPace(20));
+    expect(botPace(20)).toBeLessThan(botPace(40));
+    expect(botPace(40)).toBeLessThan(botPace(50));
+    expect(botPace(50)).toBeLessThan(botPace(70));
+
+    const state = new Float32Array(88);
+    const aux = new Uint8Array(1600);
+    const axisX = new Int8Array(8);
+    const axisY = new Int8Array(8);
+    const buttons = new Uint8Array(8);
+
+    state[1] = PHASE_OVERTIME;
+    state[4] = 20 * 40 + 30;
+    const b0 = PLAYER;
+    state[b0] = -100;
+    state[b0 + 1] = 10;
+    state[b0 + 8] = FLAG_ACTIVE | FLAG_CONTENDER;
+
+    writeHeuristic(state, 0, axisX, axisY, buttons, 11, aux);
+    const easyMag = axisX[0];
+    writeHeuristic(state, 0, axisX, axisY, buttons, 40, aux);
+    const medMag = axisX[0];
+    writeHeuristic(state, 0, axisX, axisY, buttons, 70, aux);
+    const hardMag = axisX[0];
+    writeHeuristic(state, 0, axisX, axisY, buttons, 100, aux);
+    const overMag = axisX[0];
+
+    expect(easyMag).toBeLessThan(medMag);
+    expect(medMag).toBeLessThan(hardMag);
+    expect(hardMag).toBe(127);
+    expect(overMag).toBe(127);
   });
 });
