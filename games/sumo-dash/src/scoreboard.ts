@@ -23,7 +23,7 @@ const PLAYER = 8;
 const STRIDE = 10;
 const SLOTS = 8;
 
-const SCORE_LAYOUT: ArbiterSlotLayout = {
+export const SCORE_LAYOUT: ArbiterSlotLayout = {
   slots: SLOTS,
   includeSlot: shouldIncludeSlot,
   scoreAt: (state, slot) => state[PLAYER + slot * STRIDE + 9] ?? 0,

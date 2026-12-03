@@ -1,3 +1,5 @@
+import { shortTag } from './scoreboard.ts';
+
 export interface ArbiterSlotLayout {
   readonly slots: number;
   readonly includeSlot: (state: Float32Array, slot: number) => boolean;
@@ -46,4 +48,28 @@ export function hasSoleLeader(state: Float32Array, layout: ArbiterSlotLayout, ta
   if (target <= 0) return false;
   const max = maxSlotScore(state, layout);
   return max >= target && leaderSlotCount(state, layout, max) === 1;
+}
+
+export function soleWinnerTag(
+  state: Float32Array,
+  layout: ArbiterSlotLayout,
+  names: readonly string[],
+  target: number,
+): string | undefined {
+  let bestSlot = -1;
+  let bestScore = -1;
+  let bestCount = 0;
+  for (let index = 0; index < layout.slots; index += 1) {
+    const score = layout.scoreAt(state, index);
+    if (score < target) continue;
+    if (score > bestScore) {
+      bestSlot = index;
+      bestScore = score;
+      bestCount = 1;
+    } else if (score === bestScore) {
+      bestCount += 1;
+    }
+  }
+  if (bestSlot < 0 || bestCount !== 1) return undefined;
+  return shortTag(names[bestSlot] ?? '', bestSlot, names);
 }

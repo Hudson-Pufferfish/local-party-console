@@ -4,6 +4,7 @@ import {
   hasSoleLeader,
   isLeaderTie,
   maxSlotScore,
+  soleWinnerTag,
   type ArbiterSlotLayout,
 } from './match-arbiter.ts';
 
@@ -38,4 +39,11 @@ test('a tie at or above the target is sudden death, below the target or with no 
   expect(hasSoleLeader(tied, LAYOUT, 5)).toBe(false);
   expect(isLeaderTie(tied, LAYOUT, 0)).toBe(false);
   expect(hasSoleLeader(snapshot([[1, 0], [1, 0]]), LAYOUT, 0)).toBe(false);
+});
+
+test('soleWinnerTag names the one player at or above the target and returns undefined on a tie', () => {
+  const names = ['Hudson6', 'Hudson7', 'Ada'];
+  expect(soleWinnerTag(snapshot([[1, 2], [1, 5], [1, 4]]), LAYOUT, names, 3)).toBe('HUDSO7');
+  expect(soleWinnerTag(snapshot([[1, 5], [1, 5], [1, 4]]), LAYOUT, names, 3)).toBeUndefined();
+  expect(soleWinnerTag(snapshot([[1, 2], [1, 1], [1, 0]]), LAYOUT, names, 3)).toBeUndefined();
 });

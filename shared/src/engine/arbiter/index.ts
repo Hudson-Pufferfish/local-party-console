@@ -34,5 +34,6 @@ export {
   isLeaderTie,
   leaderSlotCount,
   maxSlotScore,
+  soleWinnerTag,
 } from './match-arbiter.ts';
 export type { ArbiterSlotLayout } from './match-arbiter.ts';
