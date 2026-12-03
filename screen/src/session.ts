@@ -35,6 +35,7 @@ import {
   type RoundPanelOutput,
 } from './round-panel-model.ts';
 import { createTabLock, type TabLockHandle } from './sim-lock.ts';
+import { readScreenView } from './viewport/view-router.ts';
 
 export interface SessionHandlers {
   setRoomId: (value: string) => void;
@@ -70,15 +71,6 @@ export interface ScreenSession {
   attachQr: (canvas: HTMLCanvasElement) => void;
   attachMatch: (canvas: HTMLCanvasElement) => void;
   stop: () => void;
-}
-
-const VIEWS: readonly ScreenViewTarget[] = ['holistic', 'team-1', 'team-2', 'team-3', 'team-4'];
-
-export function readScreenView(raw: string | null): ScreenViewTarget {
-  for (const view of VIEWS) {
-    if (view === raw) return view;
-  }
-  return 'holistic';
 }
 
 export function startSession(handlers: SessionHandlers): ScreenSession {
