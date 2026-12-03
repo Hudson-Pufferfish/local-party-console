@@ -346,6 +346,12 @@ input {
   font-size: 18px;
 }
 
+.join-row .join-btn:active:not(:disabled) {
+  transform: translate3d(0, 6px, 0);
+  box-shadow: 0px 0px 0px #111111;
+  transition: transform 35ms cubic-bezier(0.2, 0, 0, 1);
+}
+
 .arcade-button:focus-visible,
 .name-field:focus-visible,
 .game-card:focus-visible {
