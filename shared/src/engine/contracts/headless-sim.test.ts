@@ -20,7 +20,11 @@ function headlessViolations(file: string, source: string): string[] {
     if (BANNED_PACKAGES.some((name) => spec === name || spec.startsWith(`${name}/`))) {
       problems.push(`${file} imports ${spec}`);
     }
-    if (spec.startsWith('@shared/ui') || /(^|\/)(screen|controller)\/src\//.test(spec)) {
+    if (
+      spec.startsWith('@shared/ui') ||
+      /(^|\/)(screen|controller)\/src\//.test(spec) ||
+      /(^|\/)shared\/src\/ui(\/|$)/.test(spec)
+    ) {
       problems.push(`${file} imports ${spec}`);
     }
   }
@@ -75,6 +79,9 @@ test('the headless guard flags renderer packages, shell imports, and DOM globals
   expect(headlessViolations('x.ts', "import { render } from 'solid-js/web';")).toEqual(['x.ts imports solid-js/web']);
   expect(headlessViolations('x.ts', "import type { ScreenSim } from '../../../screen/src/host-loop.ts';")).toEqual([
     'x.ts imports ../../../screen/src/host-loop.ts',
+  ]);
+  expect(headlessViolations('x.ts', "import { Button } from '../../../shared/src/ui/button.tsx';")).toEqual([
+    'x.ts imports ../../../shared/src/ui/button.tsx',
   ]);
   expect(headlessViolations('x.ts', 'const w = window.innerWidth;')).toEqual(['x.ts uses window']);
   expect(headlessViolations('x.ts', "// window is fine in a comment\nimport { STEP_MS } from '@shared/platform/clock';")).toEqual([]);
