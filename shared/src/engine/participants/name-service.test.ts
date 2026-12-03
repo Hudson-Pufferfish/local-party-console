@@ -45,3 +45,8 @@ test('generateBotName returns the smallest unused positive P{X} name', () => {
   expect(generateBotName(['P2', 'P3'])).toBe('P1');
   expect(generateBotName(['P1', 'P3'])).toBe('P2');
 });
+
+test('names that differ only by a trailing space after the 16 char cut are duplicates', () => {
+  expect(normalizeName('ABCDEFGHIJKLMNO PQ')).toBe('ABCDEFGHIJKLMNO');
+  expect(validatePlayerName('ABCDEFGHIJKLMNO PQ', [{ name: 'ABCDEFGHIJKLMNO' }]).valid).toBe(false);
+});
