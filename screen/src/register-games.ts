@@ -13,7 +13,7 @@ import {
   type StartGuard as SharedStartGuard,
   type StartGuardOptions as SharedStartGuardOptions,
 } from '@shared/engine/contracts';
-import type { GameManifest } from '../../shared/src/types/game.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 
 export type { ScoreRuleRow, ScoreRules };
 export type {

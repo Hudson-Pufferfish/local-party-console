@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, Show, type VoidComponent } from 'solid-js';
-import type { PlayerSlot } from '../../shared/src/types/game.ts';
+import type { PlayerSlot } from '@shared/engine/contracts';
 import { Badge } from './badge.tsx';
 import {
   createBotLobby,

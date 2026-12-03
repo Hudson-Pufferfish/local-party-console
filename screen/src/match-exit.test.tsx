@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { afterEach, expect, test, vi } from 'vitest';
-import type { GameManifest, PlayerSlot } from '../../shared/src/types/game.ts';
+import type { GameManifest, PlayerSlot } from '@shared/engine/contracts';
 import type { BotLobbyState } from '@shared/engine/participants';
 import { Lobby } from './lobby.tsx';
 import {
