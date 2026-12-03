@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
 import type { PadStatePayload } from '../../../shared/src/types/game-control.ts';
 import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { clickTaptic, vibrate } from '@shared/ui/haptics';
 import { CYBER_CITADEL_CONSTANTS as C } from './constants.ts';
 import './controller-view.css';
 import { CYBER_CITADEL_MANIFEST } from './manifest.ts';
@@ -44,25 +45,6 @@ export const CyberCitadelController: VoidComponent<{
     }
   }
 
-  function triggerVibrate(pattern: number | number[]): void {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      try {
-        navigator.vibrate(pattern);
-      } catch {
-        // ignore unsupported browsers
-      }
-    }
-  }
-
-  function pulseIosTaptic(): void {
-    if (tapticRef === undefined) return;
-    try {
-      tapticRef.click();
-    } catch {
-      // ignore in SSR/headless environments
-    }
-  }
-
   onCleanup(clearFlash);
 
   createEffect(
@@ -74,7 +56,7 @@ export const CyberCitadelController: VoidComponent<{
         if (target !== -1 && target !== props.slot) return;
         setWave(readNum(message.payload, 'wave', wave()));
         setDowned(false);
-        triggerVibrate(20);
+        vibrate(20);
         return;
       }
       if (message.type === 'cyber:rematch' || message.type === 'game:mount') {
@@ -90,7 +72,7 @@ export const CyberCitadelController: VoidComponent<{
         const target = readNum(message.payload, 'slot', -1);
         if (target === props.slot) {
           setDowned(true);
-          triggerVibrate([40, 30, 40]);
+          vibrate([40, 30, 40]);
         }
         return;
       }
@@ -98,13 +80,13 @@ export const CyberCitadelController: VoidComponent<{
         const target = readNum(message.payload, 'slot', -1);
         if (target === props.slot) {
           setDowned(false);
-          triggerVibrate(25);
+          vibrate(25);
         }
         return;
       }
       if (message.type === 'cyber:emp') {
-        triggerVibrate([35, 25, 65]);
-        pulseIosTaptic();
+        vibrate([35, 25, 65]);
+        clickTaptic(tapticRef);
         clearFlash();
         setEmpFlash(true);
         flashTimer = setTimeout(() => {
