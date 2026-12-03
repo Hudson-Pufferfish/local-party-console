@@ -1,4 +1,9 @@
-import { PLAYER_COLORS } from '@shared/ui/theme-provider';
+import {
+  idleRoundRows,
+  readRoundSlots,
+  roundStageForPhase,
+  type RoundPhaseIds,
+} from '@shared/engine/arbiter';
 import {
   FLAG_ACTIVE,
   FLAG_CONTENDER,
@@ -10,10 +15,8 @@ import {
   PHASE_ROUND_END,
 } from './constants.ts';
 import {
-  disambiguateTags,
   isSuddenDeath,
-  shortTag,
-  shouldIncludeSlot,
+  SCORE_LAYOUT,
   targetScoreForCount,
   type RoundRankRow,
   type RoundRankingView,
@@ -24,8 +27,18 @@ const PHASE = 1;
 const WINNER = 7;
 const PLAYER = 8;
 const STRIDE = 10;
-const SLOTS = 8;
-const FALLBACK_COLOR = '#111111';
+
+const COLOR_CLASH_PHASES: RoundPhaseIds = {
+  practice: PHASE_PRACTICE,
+  countdown: PHASE_COUNTDOWN,
+  roundEnd: PHASE_ROUND_END,
+  matchOver: PHASE_MATCH_OVER,
+};
+
+function readPaint(state: Float32Array, slot: number): { pct: number; flags: number } {
+  const base = PLAYER + slot * STRIDE;
+  return { pct: state[base + 7] ?? 0, flags: state[base + 8] ?? 0 };
+}
 
 export function colorClashRoundRanking(
   state: Float32Array,
@@ -33,60 +46,14 @@ export function colorClashRoundRanking(
   players?: readonly ScorePlayerStatus[],
 ): RoundRankingView {
   const phase = state[PHASE] ?? 0;
+  const stage = roundStageForPhase(phase, COLOR_CLASH_PHASES);
+  const slotData = readRoundSlots(state, names, players, SCORE_LAYOUT, readPaint);
 
-  let stage: 'idle' | 'live' | 'final';
-  if (phase === PHASE_PRACTICE || phase === PHASE_COUNTDOWN) {
-    stage = 'idle';
-  } else if (phase === PHASE_ROUND_END || phase === PHASE_MATCH_OVER) {
-    stage = 'final';
-  } else {
-    stage = 'live';
+  if (stage === 'idle') {
+    return { stage: 'idle', rows: idleRoundRows(slotData) };
   }
 
   const rows: RoundRankRow[] = [];
-
-  const slotData: Array<{
-    slot: number;
-    pct: number;
-    flags: number;
-    name: string;
-    color: string;
-    status?: 'LIVE' | 'AWAY';
-  }> = [];
-
-  const tags = disambiguateTags(names);
-  for (let index = 0; index < SLOTS; index += 1) {
-    if (!shouldIncludeSlot(state, index)) continue;
-    const base = PLAYER + index * STRIDE;
-    const pct = state[base + 7] ?? 0;
-    const flags = state[base + 8] ?? 0;
-    const tag = tags[index] ?? shortTag(names[index] ?? '', index);
-    const player = players?.find((item) => item.index === index);
-    slotData.push({
-      slot: index,
-      pct,
-      flags,
-      name: tag,
-      color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-      status: player === undefined ? undefined : (player.connected ? 'LIVE' : 'AWAY'),
-    });
-  }
-
-  if (stage === 'idle') {
-    for (const data of slotData) {
-      rows.push({
-        slot: data.slot,
-        color: data.color,
-        name: data.name,
-        value: '',
-        place: null,
-        finalized: false,
-        preview: null,
-        status: data.status,
-      });
-    }
-    return { stage: 'idle', rows };
-  }
 
   const count = slotData.length;
 
