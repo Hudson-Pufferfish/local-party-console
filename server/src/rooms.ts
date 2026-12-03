@@ -4,7 +4,7 @@ import type { RoomPhase, RoomRejectReason } from '@shared/engine/net';
 import {
   normalizeName,
   validatePlayerName,
-} from '../../shared/src/name-service.ts';
+} from '../../shared/src/engine/participants/name-service.ts';
 import { PLAYER_COLORS } from '../../shared/src/ui/player-colors.ts';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

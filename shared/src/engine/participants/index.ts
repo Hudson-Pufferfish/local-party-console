@@ -43,3 +43,13 @@ export type {
   BotScoreRng,
   LevelRng,
 } from './bots/index.ts';
+export {
+  MAX_PLAYER_NAME_LENGTH,
+  generateBotName,
+  normalizeName,
+  validatePlayerName,
+} from './name-service.ts';
+export type {
+  NameRejectReason,
+  NameValidationResult,
+} from './name-service.ts';
