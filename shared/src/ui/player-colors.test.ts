@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PLAYER_COLORS } from './registry';
+import { PLAYER_COLORS } from './player-colors.ts';
 
 function hueAndSaturation(hex: string): { hue: number; saturation: number } {
   const n = Number.parseInt(hex.slice(1), 16);

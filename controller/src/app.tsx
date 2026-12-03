@@ -4,7 +4,7 @@ import type { OrientationPreference } from '@shared/controller/orientation';
 import { classifyPower, rfc3550Jitter } from '@shared/controller/preflight';
 import { CONTROLLER_REV } from '@shared/engine/net/sdp';
 import { tierFor } from '@shared/engine/net/sync';
-import { playerStyleVars } from '@shared/theme';
+import { playerStyleVars } from '@shared/ui/theme-provider';
 import {
   PAD_STATE_TYPE,
   parsePadStatePayload,

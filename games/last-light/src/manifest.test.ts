@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { APP_THEME } from '../../../shared/src/theme.ts';
+import { APP_THEME } from '@shared/ui/theme-provider';
 import { LAMP_FLAG, LAST_LIGHT_CONSTANTS, LIGHT_FLAG, LIGHT_HEADER } from './constants.ts';
 import { LAST_LIGHT_MANIFEST } from './manifest.ts';
 import { createLastLightState, readLockedMask, readPlayerLockTick } from './state.ts';

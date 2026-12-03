@@ -11,7 +11,7 @@ import {
 } from 'solid-js';
 import type { ButtonBit, ButtonSpec, ControllerLayout } from '../controller/layout.ts';
 import { normalizeName } from '../name-service.ts';
-import { playerStyleVars } from '../theme.ts';
+import { playerStyleVars } from './theme-provider.ts';
 import {
   readPadStateMessage,
   type GameControlMessage,
