@@ -1,5 +1,4 @@
-import type { Envelope } from '../../../shared/src/types/envelope.ts';
-import { PAD_STATE_TYPE, type PadStatePayload } from '../../../shared/src/types/game-control.ts';
+import { PAD_STATE_TYPE, type Envelope, type PadStatePayload } from '@shared/engine/net';
 import {
   CYBER_CITADEL_CONSTANTS as C,
   CYBER_FLAG,

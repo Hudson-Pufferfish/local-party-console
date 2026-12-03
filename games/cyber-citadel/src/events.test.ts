@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PAD_STATE_TYPE } from '../../../shared/src/types/game-control.ts';
+import { PAD_STATE_TYPE } from '@shared/engine/net';
 import {
   CYBER_CITADEL_CONSTANTS as C,
   CYBER_FLAG,

@@ -1,5 +1,5 @@
 import { Show, type VoidComponent } from 'solid-js';
-import type { RoomPhase } from '../../shared/src/types/envelope.ts';
+import type { RoomPhase } from '@shared/engine/net';
 
 export function canQuitController(joined: boolean, phase: RoomPhase): boolean {
   return joined && phase === 'lobby';

@@ -1,4 +1,4 @@
-import type { Envelope } from '../../types/envelope.ts';
+import type { Envelope } from '../net/index.ts';
 import type { PlayerSlot } from '../../types/game.ts';
 import type {
   RoundRankRow,

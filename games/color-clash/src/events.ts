@@ -1,4 +1,4 @@
-import type { Envelope } from '../../../shared/src/types/envelope.ts';
+import type { Envelope } from '@shared/engine/net';
 import {
   COLOR_CLASH_CONSTANTS as C,
   FLAG_CONTENDER,

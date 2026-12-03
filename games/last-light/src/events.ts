@@ -1,4 +1,4 @@
-import type { Envelope } from '../../../shared/src/types/envelope.ts';
+import type { Envelope } from '@shared/engine/net';
 import {
   LAMP_FLAG,
   LAST_LIGHT_CONSTANTS as C,
