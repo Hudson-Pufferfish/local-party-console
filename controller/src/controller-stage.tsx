@@ -5,7 +5,7 @@ import {
   type OrientationPreference,
   type ResolvedStageOrientation,
 } from '@shared/platform/touch';
-import { OrientationProvider } from '../../shared/src/ui/widgets/orientation-context.tsx';
+import { OrientationProvider } from '@shared/ui/widgets';
 import type { ThemeVars } from './register-games.ts';
 
 function readNativePortrait(): boolean {

@@ -3,8 +3,7 @@ import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { expect, test } from 'vitest';
 import { formatSumoReadout, SumoController } from '../../games/sumo-dash/src/controller-view.tsx';
-import { HudModal } from '../../shared/src/ui/widgets/hud-modal.tsx';
-import { PlayerBadge } from '../../shared/src/ui/widgets/player-badge.tsx';
+import { HudModal, PlayerBadge } from '@shared/ui/widgets';
 import { PreflightStrip } from './preflight-strip.tsx';
 
 test('joined controller binds player CSS vars on gameplay controls while keeping preflight warnings on --warn', () => {
