@@ -18,9 +18,10 @@ import {
   type ScoreRules,
 } from './register-games.ts';
 import type { RoundPanelOutput } from './round-panel-model.ts';
-import { readScreenView, startSession, type ScreenSession } from './session.ts';
+import { startSession, type ScreenSession } from './session.ts';
 import { Standby } from './standby.tsx';
 import { TabHud } from './telemetry/tab-hud.tsx';
+import { readScreenView } from './viewport/view-router.ts';
 
 export const App: VoidComponent = () => {
   const [roomId, setRoomId] = createSignal('');
