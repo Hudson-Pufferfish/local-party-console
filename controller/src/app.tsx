@@ -1,7 +1,7 @@
 import { createEffect, createSignal, Show, type VoidComponent } from 'solid-js';
 import { MAX_PLAYER_NAME_LENGTH, normalizeName } from '@shared';
 import type { OrientationPreference } from '@shared/platform/touch';
-import { classifyPower, rfc3550Jitter } from '@shared/controller/preflight';
+import { classifyPower, rfc3550Jitter } from '@shared/engine/diagnostics';
 import { CONTROLLER_REV } from '@shared/engine/net/sdp';
 import { tierFor } from '@shared/engine/net/sync';
 import { playerStyleVars } from '@shared/ui/theme-provider';

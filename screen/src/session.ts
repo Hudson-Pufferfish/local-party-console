@@ -5,6 +5,7 @@ import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
 import { normalizeName } from '../../shared/src/name-service.ts';
 import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
 import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
+import { createIngest, type TelemetryRead } from '@shared/engine/diagnostics';
 import { standbyCopy } from './viewport/policy.ts';
 import {
   createBotFill,
@@ -34,7 +35,6 @@ import {
   type RoundPanelOutput,
 } from './round-panel-model.ts';
 import { createTabLock, type TabLockHandle } from './sim-lock.ts';
-import { createIngest, type TelemetryRead } from './telemetry/ingest.ts';
 
 export interface SessionHandlers {
   setRoomId: (value: string) => void;
