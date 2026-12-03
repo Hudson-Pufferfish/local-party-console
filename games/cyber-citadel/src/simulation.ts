@@ -669,13 +669,7 @@ export function createCyberCitadelSimulation(
         if (wasStandby) {
           cancelReviveChannelForReviver(w, s);
         }
-        // If dead (RESPAWNING) during extended AWAY, respawn at Core without penalty (FR-9.14)
-        if ((flags & CYBER_FLAG.RESPAWNING) !== 0) {
-          flags = (flags & ~CYBER_FLAG.RESPAWNING) | CYBER_FLAG.ACTIVE;
-          state[pb + CYBER_PLAYER_OFFSET.hp] = C.playerMaxHp;
-          state[pb + CYBER_PLAYER_OFFSET.downTimer] = 0;
-          spawnPlayerNearCore(w, s);
-        }
+        // RESPAWNING keeps its remaining timer on rejoin; revive.ts finishes the respawn.
         state[pb + CYBER_PLAYER_OFFSET.flags] = flags;
       }
     }

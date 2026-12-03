@@ -40,14 +40,15 @@ export function scoreRules(_state: Float32Array): ScoreRules {
       '• BETWEEN WAVES: Core heals +10% HP; all players recover to 100% HP.',
       '• SHOOTING: Ship automatically shoots enemies in front of you.',
       '• SUPER BOMB: 1 use per wave! At least 50% of living squad must stand in blue ring and press Y.',
-      '• REVIVE: Stand next to a downed teammate and hold Y for 2.5s.',
+      '• REVIVE: Stand next to a downed teammate and tap Y, then stay close for 2.5s.',
+      '• IF NO REVIVE: After 15s downed (5s solo), Core loses 3% HP and you respawn at the Core in 8s (4s solo).',
       '• SHIELD ENEMIES: Big enemies block front shots. Flank their backs!',
     ],
     rows: [
       { label: 'A', value: 'LASER BEAM — Pierces entire line of enemies (2.5s Cooldown)' },
       { label: 'B', value: 'QUICK DASH — Speed dodge to escape or flank (1.8s Cooldown)' },
       { label: 'X', value: 'ENERGY WALL — Blocks enemy path for 8s; placed outside blue ring only' },
-      { label: 'Y', value: 'REVIVE / BOMB — Hold near ally to revive, or press in ring to bomb' },
+      { label: 'Y', value: 'REVIVE / BOMB — Tap near ally to revive, or tap in ring to bomb' },
     ],
   };
 }

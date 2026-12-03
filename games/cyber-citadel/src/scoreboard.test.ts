@@ -58,11 +58,17 @@ test('scoreboardHeader, scoreboardRows, and scoreRules format co-op wave HUD acc
   expect(rules?.guide).toContain(
     '• BETWEEN WAVES: Core heals +10% HP; all players recover to 100% HP.',
   );
+  expect(rules?.guide).toContain(
+    '• REVIVE: Stand next to a downed teammate and tap Y, then stay close for 2.5s.',
+  );
+  expect(rules?.guide).toContain(
+    '• IF NO REVIVE: After 15s downed (5s solo), Core loses 3% HP and you respawn at the Core in 8s (4s solo).',
+  );
   expect(rules?.rows.map((r) => `${r.label}: ${r.value}`)).toEqual([
     'A: LASER BEAM — Pierces entire line of enemies (2.5s Cooldown)',
     'B: QUICK DASH — Speed dodge to escape or flank (1.8s Cooldown)',
     'X: ENERGY WALL — Blocks enemy path for 8s; placed outside blue ring only',
-    'Y: REVIVE / BOMB — Hold near ally to revive, or press in ring to bomb',
+    'Y: REVIVE / BOMB — Tap near ally to revive, or tap in ring to bomb',
   ]);
 
   // Match over victory vs defeat headers
