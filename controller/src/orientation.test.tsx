@@ -117,6 +117,46 @@ test('VirtualJoystick and SwipeZone rotate emitted axes and cap translate3d at 0
   stopSwipe();
 });
 
+test('VirtualJoystick ignores a second finger so the first finger keeps steering after the second lifts', () => {
+  const root = new FakeElement({ left: 100, top: 100, width: 100, height: 100 });
+  const cap = new FakeElement({ left: 0, top: 0, width: 44, height: 44 });
+  const axes: Array<[number, number]> = [];
+  const stop = bindVirtualJoystick(root, cap, {
+    onAxes: (x, y) => axes.push([x, y]),
+    readRotation: () => 0,
+  });
+  const withId = (event: Event, pointerId: number): Event => {
+    (event as Event & { pointerId: number }).pointerId = pointerId;
+    return event;
+  };
+
+  // Finger 1 holds the stick to the right.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 150, 150), 1));
+  root.dispatchEvent(withId(pointerEvent('pointermove', 200, 150), 1));
+  expect(axes.at(-1)).toEqual([1, 0]);
+
+  // Finger 2 brushes the stick on the left and lifts again.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 100, 150), 2));
+  root.dispatchEvent(withId(pointerEvent('pointermove', 100, 150), 2));
+  root.dispatchEvent(withId(pointerEvent('pointerup', 100, 150), 2));
+  expect(axes.at(-1)).toEqual([1, 0]);
+
+  // Finger 1 is still down and moves up: the stick must follow it.
+  root.dispatchEvent(withId(pointerEvent('pointermove', 150, 100), 1));
+  expect(axes.at(-1)).toEqual([0, -1]);
+
+  root.dispatchEvent(withId(pointerEvent('pointerup', 150, 100), 1));
+  expect(axes.at(-1)).toEqual([0, 0]);
+
+  // lostpointercapture frees the stick if pointerup never arrives.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 150, 150), 3));
+  root.dispatchEvent(withId(pointerEvent('pointermove', 200, 150), 3));
+  expect(axes.at(-1)).toEqual([1, 0]);
+  root.dispatchEvent(withId(pointerEvent('lostpointercapture', 200, 150), 3));
+  expect(axes.at(-1)).toEqual([0, 0]);
+  stop();
+});
+
 test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs, force portrait before join, and cycle with one button', () => {
   // Storage persistence + safe fallback on throwing storage
   const map = new Map<string, string>();
