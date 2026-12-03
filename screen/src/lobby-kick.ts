@@ -1,5 +1,6 @@
 import { normalizeName } from '../../shared/src/name-service.ts';
-import type { PlayerSlot, RoomKickPayload } from '../../shared/src/types/index.ts';
+import type { PlayerSlot } from '@shared/engine/contracts';
+import type { RoomKickPayload } from '@shared/engine/net';
 
 export function playerDisplayName(name: string): string {
   const normalized = normalizeName(name);

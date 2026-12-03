@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Show, type VoidComponent } from 'solid-js';
-import type { GameManifest } from '../../shared/src/types/game.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 import { ConfirmModal } from './confirm-modal.tsx';
 
 // NOTE: Single-screen games ('holistic', e.g. Sumo Dash) use this in-match exit button. Both single-screen exit and future multi-screen ('team-exclusive') coordinated exit route through the common session.resetLobby() seam.

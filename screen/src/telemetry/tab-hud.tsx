@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, Show, type VoidComponent } from 'solid-js';
 import { normalizeName } from '../../../shared/src/name-service.ts';
-import type { PlayerSlot } from '../../../shared/src/types/game.ts';
+import type { PlayerSlot } from '@shared/engine/contracts';
 import type { TelemetryRead } from './ingest.ts';
 import './tab-hud.css';
 

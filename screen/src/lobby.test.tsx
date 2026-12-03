@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { expect, test } from 'vitest';
-import type { PlayerSlot } from '../../shared/src/types/game.ts';
+import type { PlayerSlot } from '@shared/engine/contracts';
 import { Lobby } from './lobby.tsx';
 import { kickRequestFor } from './lobby-kick.ts';
 
