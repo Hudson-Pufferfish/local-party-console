@@ -33,6 +33,7 @@ export function createAudioUnlock(): AudioUnlock {
   return {
     resume,
     close(): void {
+      window.removeEventListener('pointerdown', resume);
       void audio?.close();
     },
   };

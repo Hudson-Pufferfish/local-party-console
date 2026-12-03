@@ -73,3 +73,14 @@ test('returns a no-op handle when AudioContext is missing', () => {
     unlock.close();
   }).not.toThrow();
 });
+
+test('close removes the pointerdown listener from window', () => {
+  const win = Object.assign(new EventTarget(), { AudioContext: FakeAudioContext });
+  globalThis.window = win as unknown as Window & typeof globalThis;
+  const unlock = createAudioUnlock();
+  const ctx = FakeAudioContext.last;
+  unlock.close();
+  win.dispatchEvent(new Event('pointerdown'));
+  expect(ctx?.closes).toBe(1);
+  expect(ctx?.resumes).toBe(0);
+});
