@@ -2,7 +2,7 @@ import { onCleanup, type VoidComponent } from 'solid-js';
 import {
   transformAxesInto,
   type StageRotationDeg,
-} from '../platform/touch/index.ts';
+} from '../../platform/touch/index.ts';
 import { useControllerOrientation } from './orientation-context.tsx';
 
 export interface SwipeZoneElementLike extends EventTarget {

@@ -1,5 +1,5 @@
 import { For, type VoidComponent } from 'solid-js';
-import type { BotDifficulty } from '../bot-difficulty.ts';
+import type { BotDifficulty } from '../../bot-difficulty.ts';
 
 const OPTIONS: readonly {
   value: BotDifficulty;

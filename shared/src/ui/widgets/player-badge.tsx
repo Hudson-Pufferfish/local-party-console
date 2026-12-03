@@ -1,5 +1,5 @@
 import type { VoidComponent } from 'solid-js';
-import { parseCssColorToHex } from './theme-provider.ts';
+import { parseCssColorToHex } from '../theme-provider.ts';
 
 export const PlayerBadge: VoidComponent<{
   name: string;

@@ -1,5 +1,5 @@
 import { createContext, useContext, type Accessor, type ParentComponent } from 'solid-js';
-import type { ControllerOrientation, StageRotationDeg } from '../platform/touch/index.ts';
+import type { ControllerOrientation, StageRotationDeg } from '../../platform/touch/index.ts';
 
 export interface ControllerOrientationContextValue {
   orientation: Accessor<ControllerOrientation>;

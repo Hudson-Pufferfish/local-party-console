@@ -2,7 +2,7 @@ import { createSignal, For, Show, type VoidComponent } from 'solid-js';
 import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '../../shared/src/bot-difficulty.ts';
 import { playerStyleVars } from '@shared/ui/theme-provider';
 import type { GameManifest, PlayerSlot } from '@shared/engine/contracts';
-import { BotDifficultySelector } from '../../shared/src/ui/bot-difficulty-selector.tsx';
+import { BotDifficultySelector } from '../../shared/src/ui/widgets/bot-difficulty-selector.tsx';
 import { kickButtonLabel, playerDisplayName } from './lobby-kick.ts';
 
 export const Lobby: VoidComponent<{

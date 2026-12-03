@@ -3,9 +3,9 @@ import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { expect, test } from 'vitest';
 import type { StageRotationDeg } from '@shared/platform/touch';
-import { OrientationProvider, useControllerOrientation } from '../../shared/src/ui/orientation-context.tsx';
-import { bindSwipeZone } from '../../shared/src/ui/swipe-zone.tsx';
-import { bindVirtualJoystick } from '../../shared/src/ui/virtual-joystick.tsx';
+import { OrientationProvider, useControllerOrientation } from '../../shared/src/ui/widgets/orientation-context.tsx';
+import { bindSwipeZone } from '../../shared/src/ui/widgets/swipe-zone.tsx';
+import { bindVirtualJoystick } from '../../shared/src/ui/widgets/virtual-joystick.tsx';
 import { ControllerStage } from './controller-stage.tsx';
 import {
   OrientationToggle,

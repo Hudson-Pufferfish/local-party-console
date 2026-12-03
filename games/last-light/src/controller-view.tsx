@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup, type VoidComponent } from 'solid-js';
 import type { PadStatePayload } from '@shared/engine/net';
-import { ControllerShell } from '../../../shared/src/ui/index.tsx';
+import { ControllerShell } from '@shared/ui/widgets';
 import { clickTaptic, vibrate } from '@shared/ui/haptics';
 import { LIGHT_PHASE as P } from './constants.ts';
 import './controller-view.css';
