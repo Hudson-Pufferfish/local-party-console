@@ -1,3 +1,5 @@
+import { SNAPSHOT_FLOATS } from '@shared/platform/memory';
+
 export const SUMO_CONSTANTS = {
   r0: 400,
   rMin: 110,
@@ -32,5 +34,5 @@ export const SUMO_CONSTANTS = {
   angleBlend: 12,
   deadzone: 0.12,
   maxPlayers: 8,
-  stateFloats: 88,
+  stateFloats: SNAPSHOT_FLOATS,
 } as const;

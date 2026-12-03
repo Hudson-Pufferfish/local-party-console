@@ -1,3 +1,5 @@
+import { SNAPSHOT_FLOATS } from '@shared/platform/memory';
+
 export const MAX_BOSSES = 4;
 
 export const CYBER_CITADEL_CONSTANTS = {
@@ -143,7 +145,7 @@ export const CYBER_PHASE = {
 
 export const CYBER_PLAYER_BASE = 8;
 export const CYBER_PLAYER_STRIDE = 10;
-export const CYBER_STATE_FLOATS = 88;
+export const CYBER_STATE_FLOATS = SNAPSHOT_FLOATS;
 
 export const CYBER_PLAYER_OFFSET = {
   x: 0,
