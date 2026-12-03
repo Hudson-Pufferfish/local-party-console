@@ -12,7 +12,7 @@ import {
   nextBotDifficulty,
   rosterForStart,
   type BotLobbyState,
-} from './bot-fill.ts';
+} from '@shared/engine/participants';
 import { SNAPSHOT_BYTES, createHostLoop, type HostLoop } from './host-loop.ts';
 import { kickRequestFor } from './lobby-kick.ts';
 import { createPeerMap, type PeerMap } from './peer.ts';
