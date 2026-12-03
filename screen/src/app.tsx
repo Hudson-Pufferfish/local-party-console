@@ -7,7 +7,7 @@ import {
   startBlockReason,
   startNotice,
   type BotLobbyState,
-} from './bot-fill.ts';
+} from '@shared/engine/participants';
 import { HolisticMatchShell } from './components/holistic/holistic-match-shell.tsx';
 import { Lobby } from './lobby.tsx';
 import { installPointerGuard } from './pointer-guard.ts';
