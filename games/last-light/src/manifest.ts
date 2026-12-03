@@ -1,4 +1,4 @@
-import type { GameManifest } from '../../../shared/src/types/game.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 
 export const LAST_LIGHT_MANIFEST: GameManifest = {
   id: 'last-light',

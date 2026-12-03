@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { ControllerLayout } from '../../shared/src/controller/layout.ts';
+import type { ControllerLayout } from '@shared/engine/contracts';
 import { ControllerShell } from '../../shared/src/ui/index.tsx';
 import { pressControllerButton } from '../../shared/src/ui/controller-shell.tsx';
 

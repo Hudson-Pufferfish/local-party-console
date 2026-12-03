@@ -9,7 +9,7 @@ import {
   Show,
   type VoidComponent,
 } from 'solid-js';
-import type { ButtonBit, ButtonSpec, ControllerLayout } from '../controller/layout.ts';
+import type { ButtonBit, ButtonSpec, ControllerLayout } from '../engine/contracts/manifest.ts';
 import { normalizeName } from '../name-service.ts';
 import { playerStyleVars } from './theme-provider.ts';
 import {

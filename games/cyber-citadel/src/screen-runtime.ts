@@ -1,5 +1,5 @@
 import './screen.css';
-import type { PlayerSlot } from '../../../shared/src/types/game.ts';
+import type { PlayerSlot } from '@shared/engine/contracts';
 import { bannerCopy } from './banner.ts';
 import { buildCyberRehydrateEvents, createCyberEventsDiff } from './events.ts';
 import { levelsForMask, standbyBotLevel, writeHeuristic } from './heuristic.ts';

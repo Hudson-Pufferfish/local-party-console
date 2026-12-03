@@ -1,5 +1,6 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import type { PlayerSlot, RoomPhase, RoomRejectReason } from '@shared/types';
+import type { PlayerSlot } from '@shared/engine/contracts/manifest';
+import type { RoomPhase, RoomRejectReason } from '@shared/engine/net';
 import {
   normalizeName,
   validatePlayerName,

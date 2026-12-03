@@ -14,14 +14,14 @@ export type {
   GameViewConfig,
   PlayerSlot,
   ScreenViewTarget,
-} from './game.ts';
+} from '../engine/contracts/manifest.ts';
 export type {
   ButtonBit,
   ButtonGlyph,
   ButtonKind,
   ButtonSpec,
   ControllerLayout,
-} from '../controller/layout.ts';
+} from '../engine/contracts/manifest.ts';
 export {
   ALLOWED_GAME_PREFIXES,
   PAD_STATE_TYPE,
