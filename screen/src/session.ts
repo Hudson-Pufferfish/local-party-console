@@ -4,6 +4,7 @@ import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/aud
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
 import { normalizeName } from '../../shared/src/name-service.ts';
 import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
+import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS } from '@shared/platform/memory';
 import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
 import { createIngest, type TelemetryRead } from '@shared/engine/diagnostics';
 import { standbyCopy } from './viewport/policy.ts';
@@ -16,7 +17,7 @@ import {
   rosterForStart,
   type BotLobbyState,
 } from '@shared/engine/participants';
-import { SNAPSHOT_BYTES, createHostLoop, type HostLoop } from './host-loop.ts';
+import { createHostLoop, type HostLoop } from './host-loop.ts';
 import { kickRequestFor } from './lobby-kick.ts';
 import { createPeerMap, type PeerMap } from './peer.ts';
 import {
@@ -133,7 +134,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
   let publishAuxView: Uint8Array | null = null;
   const connected = new Uint8Array(8);
   const activeBotMask = new Uint8Array(8);
-  const mirror = new Float32Array(88);
+  const mirror = new Float32Array(SNAPSHOT_FLOATS);
   let mirrorAux: Uint8Array | null = null;
   let lastScoreHeader = '';
   let lastScoreRows: ScoreRow[] = [];
@@ -672,7 +673,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
       const data = event.data as { epoch?: unknown; bytes?: unknown; auxBytes?: unknown };
       if (typeof data.epoch !== 'number' || !(data.bytes instanceof ArrayBuffer)) return;
       if (data.epoch < seenEpoch || data.bytes.byteLength < SNAPSHOT_BYTES) return;
-      mirror.set(new Float32Array(data.bytes, 0, 88));
+      mirror.set(new Float32Array(data.bytes, 0, SNAPSHOT_FLOATS));
       if (data.auxBytes instanceof ArrayBuffer && data.auxBytes.byteLength > 0) {
         if (mirrorAux === null || mirrorAux.byteLength !== data.auxBytes.byteLength) {
           mirrorAux = new Uint8Array(data.auxBytes.byteLength);

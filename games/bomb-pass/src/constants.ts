@@ -1,3 +1,5 @@
+import { SNAPSHOT_FLOATS } from '@shared/platform/memory';
+
 export const BOMB_CONSTANTS = {
   arenaRadius: 400,
   wallBounce: 0.65,
@@ -32,7 +34,7 @@ export const BOMB_CONSTANTS = {
   angleBlend: 12,
   deadzone: 0.12,
   maxPlayers: 8,
-  stateFloats: 88,
+  stateFloats: SNAPSHOT_FLOATS,
   defaultSeed: 0xb0bb9a55,
 } as const;
 

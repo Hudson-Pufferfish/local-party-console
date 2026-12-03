@@ -1,3 +1,5 @@
+import { SNAPSHOT_FLOATS } from '@shared/platform/memory';
+
 export const LAST_LIGHT_CONSTANTS = {
   scoredMinSec: 3.0,
   scoredMaxSec: 12.0,
@@ -17,7 +19,7 @@ export const LAST_LIGHT_CONSTANTS = {
   minTargetScore: 3,
   targetMultiplier: 3,
   maxPlayers: 8,
-  stateFloats: 88,
+  stateFloats: SNAPSHOT_FLOATS,
   stepHz: 120,
   defaultSeed: 0x1a571167,
 } as const;

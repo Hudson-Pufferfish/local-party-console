@@ -47,6 +47,7 @@
     "./platform/clock/ticker": "./src/platform/clock/ticker.ts",
     "./platform/memory": "./src/platform/memory/index.ts",
     "./platform/memory/entity-pool": "./src/platform/memory/entity-pool.ts",
+    "./platform/memory/flat-buffer": "./src/platform/memory/flat-buffer.ts",
     "./platform/touch": "./src/platform/touch/index.ts",
     "./platform/touch/orientation": "./src/platform/touch/orientation.ts",
     "./engine/participants": "./src/engine/participants/index.ts",

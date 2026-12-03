@@ -1,9 +1,8 @@
 import { STEP_SECONDS, createFixedStepClock } from '@shared/platform/clock';
 import { SLOT_COUNT, createInputBuffer } from '@shared/engine/input';
+import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS, copySnapshotFloats } from '@shared/platform/memory';
 import type { Envelope } from '@shared/engine/net';
 
-const SNAPSHOT_FLOATS = 88;
-export const SNAPSHOT_BYTES = SNAPSHOT_FLOATS * 4;
 const HEADER_PHASE = 1;
 const PHASE_MATCH_OVER = 3;
 
@@ -52,10 +51,7 @@ export function createHostLoop(
   const input = createInputBuffer();
 
   function copySnapshot(): void {
-    const state = sim.state;
-    for (let index = 0; index < SNAPSHOT_FLOATS; index += 1) {
-      snapshot[index] = state[index] ?? 0;
-    }
+    copySnapshotFloats(snapshot, sim.state);
     if (auxSnapshot !== null && sim.auxState !== undefined) {
       auxSnapshot.set(sim.auxState);
     }
@@ -81,10 +77,7 @@ export function createHostLoop(
     epoch += 1;
     inMatch = true;
     clock.reset();
-    const state = sim.state;
-    for (let index = 0; index < SNAPSHOT_FLOATS; index += 1) {
-      prev[index] = state[index] ?? 0;
-    }
+    copySnapshotFloats(prev, sim.state);
     copySnapshot();
   }
 
@@ -131,10 +124,10 @@ export function createHostLoop(
     if (substeps > 0) {
       copySnapshot();
       if (eventsFromHeaderDiff !== undefined) {
-        for (let index = 0; index < SNAPSHOT_FLOATS; index += 1) next[index] = snapshot[index] ?? 0;
+        copySnapshotFloats(next, snapshot);
         const events = eventsFromHeaderDiff(prev, next, sim.getMatchTarget?.());
         if (events.length > 0) emit(events);
-        for (let index = 0; index < SNAPSHOT_FLOATS; index += 1) prev[index] = next[index] ?? 0;
+        copySnapshotFloats(prev, next);
       }
     }
     return substeps;
