@@ -1,4 +1,11 @@
-export { disambiguateTags, ORDINALS, shortTag } from './scoreboard.ts';
+export {
+  buildScoreboardRows,
+  disambiguateTags,
+  ORDINALS,
+  placementScoreRules,
+  shortTag,
+  thresholdHeader,
+} from './scoreboard.ts';
 export type {
   ScorePlayerStatus,
   ScoreRow,
