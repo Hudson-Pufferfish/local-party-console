@@ -2,13 +2,14 @@ import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { PlayerSlot } from '@shared/engine/contracts/manifest';
 import type { RoomPhase, RoomRejectReason } from '@shared/engine/net';
 import {
-  normalizeName,
-  validatePlayerName,
-} from '../../shared/src/engine/participants/name-service.ts';
+  createEmptySlots,
+  firstOpenSlot,
+  resolveSlotName,
+  vacateSlot,
+} from '../../shared/src/engine/participants/slot-manager.ts';
 import { PLAYER_COLORS } from '../../shared/src/ui/player-colors.ts';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const MAX_SLOTS = 8;
 
 export interface ViewRecord {
   view: string;
@@ -67,7 +68,7 @@ export function createRoom(store: RoomStore): { roomId: string; hostToken: strin
     roomId,
     hostToken,
     phase: 'lobby',
-    slots: Array.from({ length: MAX_SLOTS }, () => null),
+    slots: createEmptySlots<Slot>(),
     activeMatchSlots: new Set(),
     tokens: new Map(),
     revokedTokens: new Set(),
@@ -101,20 +102,13 @@ export function joinRoom(room: Room, name: string, sessionToken?: string): JoinR
     }
   }
 
-  const normalized = normalizeName(name);
-  const candidateName = existingSlot !== null && normalized === '' ? existingSlot.name : normalized;
-  const otherSlots: Slot[] = [];
-  for (const slot of room.slots) {
-    if (slot === null || slot === existingSlot) continue;
-    otherSlots.push(slot);
-  }
-  const validation = validatePlayerName(candidateName, otherSlots);
-  if (!validation.valid) {
-    return { kind: 'rejected', reason: validation.reason };
+  const resolved = resolveSlotName(room.slots, name, existingSlot);
+  if (!resolved.ok) {
+    return { kind: 'rejected', reason: resolved.reason };
   }
 
   if (existingSlot !== null) {
-    existingSlot.name = candidateName;
+    existingSlot.name = resolved.name;
     existingSlot.connected = true;
     return {
       kind: 'joined',
@@ -124,14 +118,14 @@ export function joinRoom(room: Room, name: string, sessionToken?: string): JoinR
     };
   }
 
-  const index = room.slots.findIndex((slot) => slot === null);
+  const index = firstOpenSlot(room.slots);
   if (index < 0) return { kind: 'full' };
   const color = PLAYER_COLORS[index];
   if (color === undefined) return { kind: 'full' };
   const issued = randomBytes(16).toString('hex');
   room.slots[index] = {
     index,
-    name: normalized,
+    name: resolved.name,
     color,
     teamId: null,
     connected: true,
@@ -155,22 +149,18 @@ export function setRoomPhase(room: Room, phase: RoomPhase): void {
 
 export function kickSlot(room: Room, index: number): KickResult {
   if (room.phase !== 'lobby') return { kind: 'ignored' };
-  if (!Number.isInteger(index) || index < 0 || index >= MAX_SLOTS) return { kind: 'ignored' };
-  const slot = room.slots[index];
-  if (slot === undefined || slot === null) return { kind: 'ignored' };
+  const slot = vacateSlot(room.slots, index);
+  if (slot === null) return { kind: 'ignored' };
   room.tokens.delete(slot.sessionToken);
   room.revokedTokens.add(slot.sessionToken);
-  room.slots[index] = null;
   return { kind: 'kicked', index, players: publicPlayers(room) };
 }
 
 export function leaveSlot(room: Room, index: number): LeaveResult {
   if (room.phase !== 'lobby') return { kind: 'ignored' };
-  if (!Number.isInteger(index) || index < 0 || index >= MAX_SLOTS) return { kind: 'ignored' };
-  const slot = room.slots[index];
-  if (slot === undefined || slot === null) return { kind: 'ignored' };
+  const slot = vacateSlot(room.slots, index);
+  if (slot === null) return { kind: 'ignored' };
   room.tokens.delete(slot.sessionToken);
-  room.slots[index] = null;
   return { kind: 'left', index, players: publicPlayers(room) };
 }
 
