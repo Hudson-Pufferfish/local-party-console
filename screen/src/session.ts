@@ -1,7 +1,9 @@
 import { toCanvas } from 'qrcode';
 import type { BotDifficulty } from '../../shared/src/bot-difficulty.ts';
-import { normalizeName } from '../../shared/src/name-service.ts';
+import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/audio/index.ts';
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
+import { normalizeName } from '../../shared/src/name-service.ts';
+import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
 import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
 import { standbyCopy } from './viewport/policy.ts';
 import {
@@ -129,9 +131,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
   let socket: WebSocket | null = null;
   let socketOpen = false;
   let loop: HostLoop | null = null;
-  let raf = 0;
-  let lastFrame = 0;
-  let audio: AudioContext | null = null;
+  let audio: AudioUnlock | null = null;
   let stopped = false;
   let heartbeat = 0;
   const queue: string[] = [];
@@ -167,6 +167,15 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     onError: () => {
       handlers.setNotice('COULD NOT LOAD GAME — TRY AGAIN');
     },
+  });
+
+  const frames = createFrameTicker((delta, now) => {
+    if (loop === null) return;
+    const steps = loop.tick(delta, now);
+    if (steps > 0) {
+      handlers.setMatchOver(loop.matchOver);
+      publish();
+    }
   });
 
   const ingest = createIngest();
@@ -211,7 +220,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
   handlers.setPrimary(false);
   void loadHost(roomId);
   openSocket(roomId, hostToken);
-  startAudio();
+  audio = createAudioUnlock();
   antiNapLock = holdAntiNap(roomId, tabId);
   if (view === 'holistic') {
     holdSim(roomId);
@@ -464,29 +473,6 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     loopGameId = gameId;
   }
 
-  function startFrames(): void {
-    if (raf !== 0) return;
-    lastFrame = 0;
-    const frame = (now: number): void => {
-      raf = window.requestAnimationFrame(frame);
-      if (loop === null) return;
-      const delta = lastFrame === 0 ? 0 : now - lastFrame;
-      lastFrame = now;
-      const steps = loop.tick(delta, now);
-      if (steps > 0) {
-        handlers.setMatchOver(loop.matchOver);
-        publish();
-      }
-    };
-    raf = window.requestAnimationFrame(frame);
-  }
-
-  function stopFrames(): void {
-    if (raf === 0) return;
-    window.cancelAnimationFrame(raf);
-    raf = 0;
-  }
-
   function rematchEventType(): string | null {
     return currentRuntime()?.rematchEventType ?? null;
   }
@@ -500,7 +486,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     botNames = ['', '', '', '', '', '', '', ''];
     activeBotMask.fill(0);
     loop?.release();
-    stopFrames();
+    frames.stop();
     destroyRenderer();
     mirrorAux = null;
     publishAuxBytes = null;
@@ -585,7 +571,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
           });
           send({ type: 'room:phase', payload: { phase: 'match' } });
           publish();
-          startFrames();
+          frames.start();
         },
       );
     },
@@ -679,11 +665,11 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
       antiNapLock?.release();
       antiNapLock = null;
       destroyRenderer();
-      stopFrames();
+      frames.stop();
       if (heartbeat !== 0) window.clearInterval(heartbeat);
       socket?.close();
       channel?.close();
-      void audio?.close();
+      audio?.close();
     },
   };
 
@@ -834,24 +820,8 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     offerConnected();
   }
 
-  function startAudio(): void {
-    try {
-      const Ctx = window.AudioContext;
-      audio = new Ctx();
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      gain.gain.value = 0.0001;
-      osc.connect(gain);
-      gain.connect(audio.destination);
-      osc.start();
-      window.addEventListener('pointerdown', resumeAudio);
-    } catch {
-      audio = null;
-    }
-  }
-
   function resumeAudio(): void {
-    if (audio !== null && audio.state === 'suspended') void audio.resume();
+    audio?.resume();
   }
 }
 
