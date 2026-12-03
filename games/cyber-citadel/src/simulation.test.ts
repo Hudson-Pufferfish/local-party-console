@@ -17,6 +17,7 @@ import {
 import dashSrc from './dash.ts?raw';
 import empSrc from './emp.ts?raw';
 import { cellCenter, worldToCell } from './flow-field.ts';
+import flowField2dSrc from '../../../shared/src/physics/2d/flow-field-2d.ts?raw';
 import flowFieldSrc from './flow-field.ts?raw';
 import railSrc from './rail.ts?raw';
 import reviveSrc from './revive.ts?raw';
@@ -366,6 +367,7 @@ test('INV-9 static hot-path guard ensures zero Math.random or Date.now inside si
   const hotSources = [
     simSrc,
     flowFieldSrc,
+    flowField2dSrc,
     autoFireSrc,
     railSrc,
     dashSrc,
