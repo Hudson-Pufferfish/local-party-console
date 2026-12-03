@@ -4,7 +4,7 @@ import { renderToString } from '@solidjs/web';
 import { afterEach, expect, test, vi } from 'vitest';
 import { OrientationToggle } from './orientation-toggle.tsx';
 import { connectPhone, storedSeq, storedToken } from './peer.ts';
-import { QuitButton, canQuitController, isOrientationLocked } from './quit-button.tsx';
+import { QuitButton, canQuitController } from './quit-button.tsx';
 import { sendAxes } from './send-input.ts';
 
 class MockSocket extends EventTarget {
@@ -40,33 +40,27 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'window');
 });
 
-test('when joined before host starts, Quit button is enabled and leaving resets session and unlocks orientation', () => {
-  // Unjoined: Quit is hidden and orientation is unlocked
+test('when joined before host starts, Quit button is enabled and leaving resets session', () => {
+  // Unjoined: Quit is hidden
   expect(canQuitController(false, 'lobby')).toBe(false);
-  expect(isOrientationLocked(false, false)).toBe(false);
   const unjoinedHtml = renderToString(() => (
-    <>
-      <QuitButton visible={canQuitController(false, 'lobby')} onQuit={() => {}} />
-      <OrientationToggle value="portrait" disabled={isOrientationLocked(false, false)} onChange={() => {}} />
-    </>
+    <QuitButton visible={canQuitController(false, 'lobby')} onQuit={() => {}} />
   ));
   expect(unjoinedHtml).not.toContain('quit-btn');
-  expect(unjoinedHtml).not.toContain('disabled');
 
-  // Joined in lobby (both before game selection and with game selected pre-start): Quit enabled, orientation locked
+  // Joined in lobby: Quit is enabled and the layout button stays tappable
   expect(canQuitController(true, 'lobby')).toBe(true);
-  expect(isOrientationLocked(true, false)).toBe(true);
-  expect(isOrientationLocked(true, true)).toBe(true);
   const joinedPreStartHtml = renderToString(() => (
-    <>
+    <header class="mast">
+      <OrientationToggle value="portrait" onChange={() => {}} />
       <QuitButton visible={canQuitController(true, 'lobby')} onQuit={() => {}} />
-      <OrientationToggle value="portrait" disabled={isOrientationLocked(true, false)} onChange={() => {}} />
-    </>
+    </header>
   ));
   expect(joinedPreStartHtml).toContain('class="quit-btn"');
   expect(joinedPreStartHtml).toContain('>QUIT<');
   expect(joinedPreStartHtml).not.toMatch(/class="quit-btn"[^>]*\bdisabled\b/);
-  expect(joinedPreStartHtml.match(/class="orient-btn"[^>]*\bdisabled\b/g)).toHaveLength(3);
+  expect(joinedPreStartHtml).not.toMatch(/class="orient-btn"[^>]*\bdisabled\b/);
+  expect(joinedPreStartHtml.indexOf('orient-btn')).toBeLessThan(joinedPreStartHtml.indexOf('quit-btn'));
 
   // Real peer.leave() sends room:leave, clears stored session/seq, stops input sending, and keeps socket open to rejoin
   const memory = new Map<string, string>([
@@ -135,19 +129,19 @@ test('when joined before host starts, Quit button is enabled and leaving resets 
   }
 });
 
-test('when match has started, Quit button is absent/disabled and controller styles stay compact Neo-Brutalist', () => {
+test('when match has started, Quit button is absent, layout button stays enabled, and controller styles stay compact Neo-Brutalist', () => {
   expect(canQuitController(true, 'match')).toBe(false);
-  expect(isOrientationLocked(true, true)).toBe(true);
 
   const inMatchHtml = renderToString(() => (
-    <>
+    <header class="mast">
+      <OrientationToggle value="landscape-left" onChange={() => {}} />
       <QuitButton visible={canQuitController(true, 'match')} onQuit={() => {}} />
-      <OrientationToggle value="landscape-left" disabled={isOrientationLocked(true, true)} onChange={() => {}} />
-    </>
+    </header>
   ));
   expect(inMatchHtml).not.toContain('quit-btn');
   expect(inMatchHtml).not.toContain('>QUIT<');
-  expect(inMatchHtml.match(/class="orient-btn"[^>]*\bdisabled\b/g)).toHaveLength(3);
+  expect(inMatchHtml.match(/class="orient-btn"/g)).toHaveLength(1);
+  expect(inMatchHtml).not.toMatch(/\bdisabled\b/);
 
   const disabledHtml = renderToString(() => (
     <QuitButton visible={true} disabled={true} onQuit={() => {}} />

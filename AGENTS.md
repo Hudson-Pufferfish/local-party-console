@@ -117,7 +117,7 @@ Check `shared/package.json` for live subpath exports. Before writing game-local 
 
 ## Controller versioning (`CONTROLLER_REV`)
 
-- `CONTROLLER_REV` in `shared/src/sdp/qr-target.ts` uses semver (`X.Y.Z`) and busts the phone QR cache (`?rev=...`).
+- `CONTROLLER_REV` in `shared/src/engine/net/sdp/qr-target.ts` uses semver (`X.Y.Z`) and busts the phone QR cache (`?rev=...`).
 - Bump `CONTROLLER_REV` on every change that affects the phone controller.
 - Do not bump `CONTROLLER_REV` for screen-only or server-only changes.
 - Use **PATCH** (`x.y.Z`) for bug, CSS, or copy fixes.
