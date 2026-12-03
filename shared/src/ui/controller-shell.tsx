@@ -19,6 +19,7 @@ import {
 } from '../types/game-control.ts';
 import { ArcadeButton } from './arcade-button.tsx';
 import './controller-shell.css';
+import { pulseHaptic, type TapticSwitch } from './haptics/index.ts';
 import { PlayerBadge } from './player-badge.tsx';
 import { VirtualJoystick } from './virtual-joystick.tsx';
 
@@ -65,10 +66,6 @@ export interface ButtonMeter {
   readonly ms: number;
 }
 
-interface TapticSwitch {
-  click: () => void;
-}
-
 export function pressControllerButton(
   down: boolean,
   timeStamp: number,
@@ -85,25 +82,8 @@ export function pressControllerButton(
   onButton(down, timeStamp, bit);
   if (!down) return;
   if (armCooldown && cooldownMs > 0) arm(bit, cooldownMs);
-  pulseTapHaptic(hapticMs, taptic);
-}
-
-function pulseTapHaptic(ms: number | undefined, taptic: TapticSwitch | undefined): void {
-  if (ms === undefined || ms <= 0) return;
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    try {
-      navigator.vibrate(ms);
-    } catch {
-      // ignore
-    }
-    return;
-  }
-  if (taptic === undefined) return;
-  try {
-    taptic.click();
-  } catch {
-    // ignore
-  }
+  if (hapticMs === undefined || hapticMs <= 0) return;
+  pulseHaptic(hapticMs, taptic);
 }
 
 export interface ControllerShellProps {
