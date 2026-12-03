@@ -39,6 +39,7 @@ import {
   type PhoneLink,
   type SendResult,
 } from './peer.ts';
+import { JoinButton } from './join-button.tsx';
 import { PreflightStrip } from './preflight-strip.tsx';
 import { QuitButton, canQuitController } from './quit-button.tsx';
 import {
@@ -419,8 +420,8 @@ export const App: VoidComponent = () => {
     window.scrollTo(0, 0);
   }
 
-  function onJoin(pressed: boolean): void {
-    if (!pressed || joined()) return;
+  function onJoin(): void {
+    if (joined()) return;
     const active = document.activeElement;
     const activeIsInput = active instanceof HTMLInputElement;
     submitJoinAttempt({
@@ -513,10 +514,7 @@ export const App: VoidComponent = () => {
                   }}
                   onBlur={resetViewportScroll}
                 />
-                <ArcadeButton
-                  label="JOIN"
-                  onPressedChange={onJoin}
-                />
+                <JoinButton onJoin={onJoin} />
               </div>
             </Show>
           </header>
