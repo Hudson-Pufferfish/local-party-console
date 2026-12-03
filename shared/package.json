@@ -4,7 +4,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./bot-difficulty": "./src/bot-difficulty.ts",
     "./name-service": "./src/name-service.ts",
     "./engine/arbiter": "./src/engine/arbiter/index.ts",
     "./engine/arbiter/banner-copy": "./src/engine/arbiter/banner-copy.ts",

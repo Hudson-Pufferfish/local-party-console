@@ -1,12 +1,16 @@
 import { expect, test } from 'vitest';
 import {
+  BOT_DIFFICULTY_RANGES,
   BOT_SLOT_COUNT,
+  DEFAULT_BOT_DIFFICULTY,
   DEFAULT_BOT_LEVEL,
   LEVEL_SCALE,
   assignBotLevels,
+  assignBotScores,
   clampLevel,
   levelsForMask,
   nerf,
+  type BotDifficulty,
 } from './bot-difficulty.ts';
 
 function mulberry32(seed: number): () => number {
@@ -67,4 +71,62 @@ test('levelsForMask honors optional slots and defaultLevel, and clampLevel bound
   expect(clampLevel(0)).toBe(1);
   expect(clampLevel(150)).toBe(100);
   expect(clampLevel(40.9)).toBe(40);
+});
+
+const DIFFICULTIES: readonly BotDifficulty[] = ['easy', 'medium', 'hard'];
+
+test('exports default difficulty and inclusive /100 ranges', () => {
+  expect(DEFAULT_BOT_DIFFICULTY).toBe('medium');
+  expect(BOT_DIFFICULTY_RANGES).toEqual({
+    easy: [11, 20],
+    medium: [30, 50],
+    hard: [50, 70],
+  });
+});
+
+test('assignBotScores returns strictly distinct in-range integers for 1..7 bots across all difficulties', () => {
+  for (const difficulty of DIFFICULTIES) {
+    const [min, max] = BOT_DIFFICULTY_RANGES[difficulty];
+    for (let count = 1; count <= 7; count += 1) {
+      for (let seed = 1; seed <= 5; seed += 1) {
+        const scores = assignBotScores(count, difficulty, mulberry32(seed * 31 + count));
+        expect(scores).toHaveLength(count);
+        expect(new Set(scores).size).toBe(count);
+        for (const score of scores) {
+          expect(Number.isInteger(score)).toBe(true);
+          expect(score).toBeGreaterThanOrEqual(min);
+          expect(score).toBeLessThanOrEqual(max);
+        }
+      }
+    }
+  }
+});
+
+test('assignBotScores is deterministic with a seeded rng and handles edge counts cleanly', () => {
+  const first = assignBotScores(5, 'easy', mulberry32(42));
+  const again = assignBotScores(5, 'easy', mulberry32(42));
+  expect(again).toEqual(first);
+  expect(assignBotScores(5, 'easy', mulberry32(99))).not.toEqual(first);
+
+  expect(assignBotScores(0, 'medium', mulberry32(1))).toEqual([]);
+  expect(assignBotScores(-4, 'hard', mulberry32(1))).toEqual([]);
+  expect(assignBotScores(Number.NaN, 'easy', mulberry32(1))).toEqual([]);
+
+  // Asking for more than the pool size caps cleanly at all distinct pool values.
+  const fullEasy = assignBotScores(25, 'easy', mulberry32(7));
+  expect(fullEasy).toHaveLength(10);
+  expect(fullEasy.slice().sort((a, b) => a - b)).toEqual([
+    11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  ]);
+
+  // Out-of-bounds rng outputs stay safe, in-range, and strictly distinct.
+  for (const edgeRng of [() => -1, () => 1, () => Number.NaN]) {
+    const edge = assignBotScores(3, 'easy', edgeRng);
+    expect(edge).toHaveLength(3);
+    expect(new Set(edge).size).toBe(3);
+    for (const score of edge) {
+      expect(score).toBeGreaterThanOrEqual(11);
+      expect(score).toBeLessThanOrEqual(20);
+    }
+  }
 });
