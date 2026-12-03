@@ -2,7 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { attemptAutoResume, submitJoinAttempt } from './app.tsx';
-import { INVALID_CHARACTERS_NOTICE, LINK_DOWN_NOTICE, type PhoneLink, type SendResult } from './peer.ts';
+import {
+  INVALID_CHARACTERS_NOTICE,
+  LINK_DOWN_NOTICE,
+  UNSUPPORTED_CHARACTERS_NOTICE,
+  type PhoneLink,
+  type SendResult,
+} from './peer.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -200,7 +206,7 @@ test('submitJoinAttempt preserves punctuation in valid names and blocks symbol-o
   };
 
   expect(submitJoinAttempt({
-    rawName: '  ada-01! ',
+    rawName: '  ada-01 ',
     joined: false,
     link,
     token: null,
@@ -213,8 +219,8 @@ test('submitJoinAttempt preserves punctuation in valid names and blocks symbol-o
     scheduleTimeout: () => {},
     isJoined: () => false,
   })).toBe('open');
-  expect(names).toEqual(['ADA-01!']);
-  expect(sent).toEqual([{ type: 'room:join', payload: { name: 'ADA-01!' } }]);
+  expect(names).toEqual(['ADA-01']);
+  expect(sent).toEqual([{ type: 'room:join', payload: { name: 'ADA-01' } }]);
 
   notices.length = 0;
   sent.length = 0;
@@ -234,4 +240,22 @@ test('submitJoinAttempt preserves punctuation in valid names and blocks symbol-o
   })).toBe('invalid');
   expect(sent).toEqual([]);
   expect(notices).toEqual([INVALID_CHARACTERS_NOTICE]);
+
+  notices.length = 0;
+  expect(submitJoinAttempt({
+    rawName: 'Sơn',
+    joined: false,
+    link,
+    token: null,
+    activeIsInput: false,
+    blurActive: () => {},
+    resetScroll: () => {},
+    setName: () => {},
+    setNotice: (next) => notices.push(next),
+    setPending: () => {},
+    scheduleTimeout: () => {},
+    isJoined: () => false,
+  })).toBe('invalid');
+  expect(sent).toEqual([]);
+  expect(notices).toEqual([UNSUPPORTED_CHARACTERS_NOTICE]);
 });
