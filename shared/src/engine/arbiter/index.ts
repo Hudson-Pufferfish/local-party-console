@@ -21,3 +21,11 @@ export type {
   RoundStage,
 } from './round-ranking.ts';
 export { scaledTargetScore } from './podium.ts';
+export {
+  activeSlotCount,
+  hasSoleLeader,
+  isLeaderTie,
+  leaderSlotCount,
+  maxSlotScore,
+} from './match-arbiter.ts';
+export type { ArbiterSlotLayout } from './match-arbiter.ts';
