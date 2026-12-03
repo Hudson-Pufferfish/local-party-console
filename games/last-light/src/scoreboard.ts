@@ -27,7 +27,7 @@ import {
 
 const SLOTS = C.maxPlayers;
 
-const SCORE_LAYOUT: ArbiterSlotLayout = {
+export const SCORE_LAYOUT: ArbiterSlotLayout = {
   slots: SLOTS,
   includeSlot: shouldIncludeSlot,
   scoreAt: readPlayerScore,

@@ -1,6 +1,9 @@
-import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import {
-  BOMB_CONSTANTS as C,
+  idleRoundRows,
+  readRoundSlots,
+  roundStageForPhase,
+} from '@shared/engine/arbiter';
+import {
   BOMB_FLAG_ALIVE,
   BOMB_FLAG_HOLDING,
   BOMB_FLAG_SD_CONTENDER,
@@ -10,19 +13,19 @@ import {
   BOMB_PLAYER_STRIDE as STRIDE,
 } from './constants.ts';
 import {
-  disambiguateTags,
   isRoundSuddenDeath,
   isSuddenDeath,
-  shortTag,
-  shouldIncludeSlot,
+  SCORE_LAYOUT,
   targetScoreForCount,
   type RoundRankRow,
   type RoundRankingView,
-  type RoundStage,
   type ScorePlayerStatus,
 } from './scoreboard.ts';
 
-const FALLBACK_COLOR = '#111111';
+function readBombFlags(state: Float32Array, slot: number): { flags: number; alive: boolean } {
+  const flags = state[PLAYER + slot * STRIDE + 8] ?? 0;
+  return { flags, alive: (flags & BOMB_FLAG_ALIVE) !== 0 };
+}
 
 // Known limits:
 // A mirror monitor tab can skip frames, so two blasts on different ticks can
@@ -48,41 +51,8 @@ export function createBombPassRoundRanking(): {
       names: readonly string[],
       players?: readonly ScorePlayerStatus[],
     ): RoundRankingView {
-      const phase = state[H.phase] ?? P.countdown;
-      let stage: RoundStage;
-      if (phase === P.practice || phase === P.countdown) {
-        stage = 'idle';
-      } else if (phase === P.roundEnd || phase === P.matchOver) {
-        stage = 'final';
-      } else {
-        stage = 'live';
-      }
-
-      const slots: Array<{
-        slot: number;
-        flags: number;
-        alive: boolean;
-        name: string;
-        color: string;
-        status?: 'LIVE' | 'AWAY';
-      }> = [];
-
-      const tags = disambiguateTags(names);
-      for (let index = 0; index < C.maxPlayers; index += 1) {
-        if (!shouldIncludeSlot(state, index)) continue;
-        const base = PLAYER + index * STRIDE;
-        const flags = state[base + 8] ?? 0;
-        const tag = tags[index] ?? shortTag(names[index] ?? '', index);
-        const player = players?.find((entry) => entry.index === index);
-        slots.push({
-          slot: index,
-          flags,
-          alive: (flags & BOMB_FLAG_ALIVE) !== 0,
-          name: tag,
-          color: PLAYER_COLORS[index] ?? FALLBACK_COLOR,
-          status: player === undefined ? undefined : (player.connected ? 'LIVE' : 'AWAY'),
-        });
-      }
+      const stage = roundStageForPhase(state[H.phase] ?? P.countdown, P);
+      const slots = readRoundSlots(state, names, players, SCORE_LAYOUT, readBombFlags);
 
       if (stage === 'idle') {
         if (isRoundSuddenDeath(state)) {
@@ -97,16 +67,7 @@ export function createBombPassRoundRanking(): {
         wasLive = false;
         return {
           stage: 'idle',
-          rows: slots.map((data) => ({
-            slot: data.slot,
-            color: data.color,
-            name: data.name,
-            value: '',
-            place: null,
-            finalized: false,
-            preview: null,
-            status: data.status,
-          })),
+          rows: idleRoundRows(slots),
         };
       }
 

@@ -22,9 +22,12 @@ export {
   formatSuddenDeathBanner,
   formatWinsBanner,
 } from './banner-copy.ts';
+export { idleRoundRows, readRoundSlots, roundStageForPhase } from './round-ranking.ts';
 export type {
+  RoundPhaseIds,
   RoundRankRow,
   RoundRankingView,
+  RoundSlot,
   RoundStage,
 } from './round-ranking.ts';
 export { scaledTargetScore } from './podium.ts';
