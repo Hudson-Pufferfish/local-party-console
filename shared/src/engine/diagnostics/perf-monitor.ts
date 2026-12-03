@@ -1,4 +1,4 @@
-import { nextJitter, oneWayMs, percentile } from '../../../shared/src/engine/net/sync/index.ts';
+import { nextJitter, oneWayMs, percentile } from '../net/sync/index.ts';
 
 const SLOTS = 8;
 const RING = 300;

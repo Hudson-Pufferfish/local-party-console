@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, Show, type VoidComponent } from 'solid-js';
 import { normalizeName } from '../../../shared/src/name-service.ts';
 import type { PlayerSlot } from '@shared/engine/contracts';
-import type { TelemetryRead } from './ingest.ts';
+import type { TelemetryRead } from '../../../shared/src/engine/diagnostics/index.ts';
 import './tab-hud.css';
 
 interface HudRow extends TelemetryRead {

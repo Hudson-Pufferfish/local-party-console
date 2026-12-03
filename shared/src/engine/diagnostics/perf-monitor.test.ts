@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createIngest } from './ingest.ts';
+import { createIngest } from './perf-monitor.ts';
 
 test('three input packets record one seq gap and a 10ms one-way delay', () => {
   const ingest = createIngest();

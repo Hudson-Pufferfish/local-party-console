@@ -1,6 +1,7 @@
 import { toCanvas } from 'qrcode';
 import type { BotDifficulty } from '../../shared/src/bot-difficulty.ts';
 import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/audio/index.ts';
+import { createIngest, type TelemetryRead } from '../../shared/src/engine/diagnostics/index.ts';
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
 import { normalizeName } from '../../shared/src/name-service.ts';
 import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
@@ -34,7 +35,6 @@ import {
   type RoundPanelOutput,
 } from './round-panel-model.ts';
 import { createTabLock, type TabLockHandle } from './sim-lock.ts';
-import { createIngest, type TelemetryRead } from './telemetry/ingest.ts';
 
 export interface SessionHandlers {
   setRoomId: (value: string) => void;
