@@ -1,5 +1,5 @@
 import type { VoidComponent } from 'solid-js';
-import type { ScreenViewTarget } from '../../shared/src/types/game.ts';
+import type { ScreenViewTarget } from '@shared/engine/contracts';
 
 export function badgeLabel(view: ScreenViewTarget): string {
   if (view === 'holistic') return 'HOLISTIC VIEW';

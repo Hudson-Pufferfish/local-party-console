@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import type { GameManifest } from '../../shared/src/types/game.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 import { startSession } from './session.ts';
 import { resetTabLocksForTest } from './sim-lock.ts';
 
