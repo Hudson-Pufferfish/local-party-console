@@ -4,7 +4,7 @@ import {
   type ControllerOrientation,
   type OrientationPreference,
   type ResolvedStageOrientation,
-} from '../../shared/src/controller/orientation.ts';
+} from '@shared/platform/touch';
 import { OrientationProvider } from '../../shared/src/ui/orientation-context.tsx';
 import type { ThemeVars } from './register-games.ts';
 

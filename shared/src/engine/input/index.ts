@@ -12,3 +12,4 @@ export {
   decodeStick,
 } from './action-map.ts';
 export type { StickVec2 } from './action-map.ts';
+export { quantizeAxis } from './quantize.ts';

@@ -2,7 +2,7 @@ import { For, type VoidComponent } from 'solid-js';
 import {
   normalizeOrientationPreference,
   type OrientationPreference,
-} from '../../shared/src/controller/orientation.ts';
+} from '@shared/platform/touch';
 
 export const ORIENTATION_STORAGE_KEY = 'party-controller-orientation';
 
