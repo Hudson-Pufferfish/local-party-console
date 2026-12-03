@@ -336,11 +336,15 @@ export function createBombPassSimulation(): BombPassSimulation {
 
   function armBomb(): void {
     let count = 0;
-    for (let i = 0; i < C.maxPlayers; i += 1) {
-      const flags = state[PLAYER + i * STRIDE + 8] | 0;
-      if ((flags & BOMB_FLAG_ALIVE) === 0) continue;
-      pickPool[count] = i;
-      count += 1;
+    // FR-3: prefer connected ALIVE pucks. Fall back to all ALIVE pucks when none is connected.
+    for (let pass = 0; pass < 2 && count === 0; pass += 1) {
+      for (let i = 0; i < C.maxPlayers; i += 1) {
+        const flags = state[PLAYER + i * STRIDE + 8] | 0;
+        if ((flags & BOMB_FLAG_ALIVE) === 0) continue;
+        if (pass === 0 && (connectedMask & (1 << i)) === 0) continue;
+        pickPool[count] = i;
+        count += 1;
+      }
     }
     if (count === 0) {
       clearBomb();

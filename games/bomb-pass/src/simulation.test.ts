@@ -394,3 +394,24 @@ test('10,000-tick 8-player fuzz preserves INV-1..INV-7 and replays bit-exact (IN
   const bytesB = new Uint8Array(snapB.buffer, snapB.byteOffset, snapB.byteLength);
   expect(bytesA).toEqual(bytesB);
 });
+
+test('arming prefers connected pucks and falls back to all ALIVE pucks when none is connected', () => {
+  let awayHolders = 0;
+  let fallbackHolders = 0;
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const sim = createBombPassSimulation();
+    sim.startMatch([0, 1, 2, 3], seed);
+    sim.setConnectedMask(0b0001);
+    advanceToActive(sim);
+    if ((sim.state[BOMB_HEADER.bombHolder] | 0) !== 0) awayHolders += 1;
+
+    const allAway = createBombPassSimulation();
+    allAway.startMatch([0, 1, 2, 3], seed);
+    allAway.setConnectedMask(0);
+    advanceToActive(allAway);
+    const holder = allAway.state[BOMB_HEADER.bombHolder] | 0;
+    if (holder >= 0 && holder <= 3) fallbackHolders += 1;
+  }
+  expect(awayHolders).toBe(0);
+  expect(fallbackHolders).toBe(40);
+});
