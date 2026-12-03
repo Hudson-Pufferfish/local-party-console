@@ -1356,6 +1356,8 @@ test('a socket that already owns a slot cannot claim more slots by re-sending ro
     phone.close();
     await settle();
     await settle();
+    const seen = players.map((roster) => roster.length);
+    expect(Math.max(...seen)).toBe(1);
     const last = players[players.length - 1]!;
     expect(last.filter((p) => p.connected).length).toBe(0);
   } finally {
@@ -1375,6 +1377,27 @@ test('non-object JSON frames do not crash the relay', async () => {
     const joined = waitForText(phone, 'room:joined');
     phone.send(JSON.stringify({ type: 'room:join', payload: { name: 'A' } }));
     await joined;
+  } finally {
+    for (const socket of sockets) socket.close();
+    await relay.close();
+  }
+});
+
+test('a slot owner re-sending room:join with its own token keeps the same slot', async () => {
+  const relay = await startRelay();
+  const sockets: WebSocket[] = [];
+  try {
+    const created = await postRoom(relay.port);
+    const phone = await connect(relay.port, `room=${created.roomId}&role=controller`);
+    sockets.push(phone);
+    const first = waitForText(phone, 'room:joined');
+    phone.send(JSON.stringify({ type: 'room:join', payload: { name: 'Ada' } }));
+    const firstFrame = await first;
+    const token = (firstFrame.payload as { sessionToken: string }).sessionToken;
+    const second = waitForText(phone, 'room:joined');
+    phone.send(JSON.stringify({ type: 'room:join', payload: { name: 'Ada', sessionToken: token } }));
+    const secondFrame = await second;
+    expect(secondFrame.payload?.index).toBe(firstFrame.payload?.index);
   } finally {
     for (const socket of sockets) socket.close();
     await relay.close();
