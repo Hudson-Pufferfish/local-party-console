@@ -48,7 +48,7 @@ export {
   validatePlayerName,
   type NameRejectReason,
   type NameValidationResult,
-} from './name-service.ts';
+} from './engine/participants/index.ts';
 export {
   BANNER_MATCH_OVER,
   BANNER_POINT,

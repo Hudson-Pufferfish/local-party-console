@@ -10,7 +10,7 @@ import {
   type VoidComponent,
 } from 'solid-js';
 import type { ButtonBit, ButtonSpec, ControllerLayout } from '../../engine/contracts/manifest.ts';
-import { normalizeName } from '../../name-service.ts';
+import { normalizeName } from '../../engine/participants/name-service.ts';
 import { playerStyleVars } from '../theme-provider.ts';
 import {
   readPadStateMessage,

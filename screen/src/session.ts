@@ -7,7 +7,7 @@ import {
   type SnapshotMessage,
 } from '@shared/engine/net';
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
-import { normalizeName } from '../../shared/src/name-service.ts';
+import { normalizeName } from '@shared/engine/participants/name-service';
 import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
 import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS } from '@shared/platform/memory';
 import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
