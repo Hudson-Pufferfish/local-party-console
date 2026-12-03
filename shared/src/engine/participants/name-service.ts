@@ -10,7 +10,7 @@ export type NameValidationResult =
   | { valid: false; reason: NameRejectReason };
 
 export function normalizeName(raw: string): string {
-  return raw.trim().toUpperCase().slice(0, MAX_PLAYER_NAME_LENGTH);
+  return raw.trim().toUpperCase().slice(0, MAX_PLAYER_NAME_LENGTH).trimEnd();
 }
 
 export function validatePlayerName(
