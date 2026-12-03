@@ -5,15 +5,15 @@ import {
   formatMatchOverBanner,
   formatSuddenDeathBanner,
   formatWinsBanner,
+  soleWinnerTag,
 } from '@shared/engine/arbiter';
+import { BOMB_HEADER as H, BOMB_PHASE as P } from './constants.ts';
 import {
-  BOMB_CONSTANTS as C,
-  BOMB_HEADER as H,
-  BOMB_PHASE as P,
-  BOMB_PLAYER_BASE as PLAYER,
-  BOMB_PLAYER_STRIDE as STRIDE,
-} from './constants.ts';
-import { isRoundSuddenDeath, isSuddenDeath, shortTag, targetScoreForState } from './scoreboard.ts';
+  isRoundSuddenDeath,
+  isSuddenDeath,
+  SCORE_LAYOUT,
+  targetScoreForState,
+} from './scoreboard.ts';
 
 export function matchWinnerTag(
   state: Float32Array,
@@ -21,23 +21,7 @@ export function matchWinnerTag(
   win?: number,
 ): string | undefined {
   if (isRoundSuddenDeath(state)) return undefined;
-  const target = win ?? targetScoreForState(state);
-  let bestSlot = -1;
-  let bestScore = -1;
-  let bestCount = 0;
-  for (let index = 0; index < C.maxPlayers; index += 1) {
-    const score = state[PLAYER + index * STRIDE + 9] ?? 0;
-    if (score < target) continue;
-    if (score > bestScore) {
-      bestSlot = index;
-      bestScore = score;
-      bestCount = 1;
-    } else if (score === bestScore) {
-      bestCount += 1;
-    }
-  }
-  if (bestSlot < 0 || bestCount !== 1) return undefined;
-  return shortTag(names[bestSlot] ?? '', bestSlot, names);
+  return soleWinnerTag(state, SCORE_LAYOUT, names, win ?? targetScoreForState(state));
 }
 
 export function formatFuseSeconds(seconds: number): string {

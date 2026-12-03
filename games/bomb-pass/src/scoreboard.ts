@@ -31,7 +31,7 @@ import {
 const SLOTS = C.maxPlayers;
 const ACTIVE_FLAGS = BOMB_FLAG_ALIVE | BOMB_FLAG_EXPLODED | BOMB_FLAG_SD_CONTENDER;
 
-const SCORE_LAYOUT: ArbiterSlotLayout = {
+export const SCORE_LAYOUT: ArbiterSlotLayout = {
   slots: SLOTS,
   includeSlot: shouldIncludeSlot,
   scoreAt: (state, slot) => state[PLAYER + slot * STRIDE + 9] ?? 0,
