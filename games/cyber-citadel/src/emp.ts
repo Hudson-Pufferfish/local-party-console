@@ -65,13 +65,13 @@ export function tickEmpSystem(w: CyberWorld, dt: number): void {
     const base = playerBase(s);
     let flags = state[base + CYBER_PLAYER_OFFSET.flags]!;
     const isLiving = (flags & CYBER_FLAG.ACTIVE) !== 0;
-    if (isLiving) livingCount += 1;
+    const awayHuman =
+      (flags & CYBER_FLAG.DISCONNECTED) !== 0 && (flags & CYBER_FLAG.STANDBY_BOT) === 0;
+    if (isLiving && !awayHuman) livingCount += 1;
 
     if ((flags & CYBER_FLAG.EMP_JOINED) !== 0) {
       const x = state[base + CYBER_PLAYER_OFFSET.x]!;
       const y = state[base + CYBER_PLAYER_OFFSET.y]!;
-      const awayHuman =
-        (flags & CYBER_FLAG.DISCONNECTED) !== 0 && (flags & CYBER_FLAG.STANDBY_BOT) === 0;
 
       if (!isLiving || awayHuman || !isInsideEmpRing(x, y) || w.empFiredThisWave) {
         flags &= ~CYBER_FLAG.EMP_JOINED;

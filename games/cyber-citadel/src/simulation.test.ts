@@ -815,3 +815,31 @@ test('single player RAIL shot damages each enemy at most once across all 3 V-fan
 
   expect(sim.getDebugStats().squadDamage - before).toBe(C.railDamage);
 });
+
+test('living AWAY humans do not raise the EMP required count', () => {
+  const sim = createCyberCitadelSimulation();
+  sim.startMatch([0, 1, 2], 808);
+  sim.jumpToWave(1);
+  sim.clearSpawnQueueForTest();
+  sim.spawnEnemyForTest(ENEMY_TYPE.BRUTE, -360, -360, 0, 9999);
+  sim.setConnectedMask(0b001);
+  sim.step(C.dt);
+  expect(readMetaTrailer(createAuxView(sim.auxState)).empRingRequiredCount).toBe(1);
+});
+
+test('rejoining while RESPAWNING keeps the remaining respawn timer', () => {
+  const sim = createCyberCitadelSimulation();
+  sim.startMatch([0, 1], 909);
+  sim.jumpToWave(1);
+  sim.clearSpawnQueueForTest();
+  sim.spawnEnemyForTest(ENEMY_TYPE.BRUTE, -360, -360, 0, 9999);
+  const b0 = playerBase(0);
+  sim.state[b0 + CYBER_PLAYER_OFFSET.flags] =
+    CYBER_FLAG.JOINED | CYBER_FLAG.RESPAWNING | CYBER_FLAG.DISCONNECTED;
+  sim.state[b0 + CYBER_PLAYER_OFFSET.downTimer] = 5;
+  sim.setConnectedMask(0b11);
+  sim.step(C.dt);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.RESPAWNING).not.toBe(0);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.ACTIVE).toBe(0);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.downTimer]).toBeCloseTo(5 - C.dt, 4);
+});

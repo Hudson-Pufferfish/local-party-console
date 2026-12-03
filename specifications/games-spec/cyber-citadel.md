@@ -162,7 +162,7 @@ Run flow and simulation phases:
 * **Real AWAY Behavior:** When a player is `AWAY`, their ship sits stationary with zero velocity and manual abilities disabled. The ship retains forward-cone auto-fire along its last fixed heading, but takes full enemy damage and can be downed (which terminates auto-fire). No heuristic bot ever takes over a human's ship.
 * **State Notification:** The simulation tracks connection states via `setConnectedMask` (`screen/src/host-loop.ts:175-176`).
 * **Downed AWAY Handling:** If a player disconnects while downed, their bleed-out timer is paused.
-* **Rejoin Mechanics:** Reconnecting players use the standard `<MatchRejoinQr/>` displayed on screen. Upon rejoining, the player immediately re-assumes control of their slot with their current position and HP preserved, or respawns at the Core without penalty if dead.
+* **Rejoin Mechanics:** Reconnecting players use the standard `<MatchRejoinQr/>` displayed on screen. Upon rejoining, the player resumes control of their slot with their current position and HP preserved; if `RESPAWNING`, they keep their remaining respawn timer (which continues to tick down while `DISCONNECTED`).
 * **Late Stranger Joins:** Unregistered tokens connecting mid-match receive `room:rejected` with reason `MATCH_IN_PROGRESS`.
 
 ### FR-7: Industrial Neo-Brutalist Visuals & Game Feel (Zero Art Assets)
@@ -195,7 +195,7 @@ Run flow and simulation phases:
 11. **Disconnect During EMP Charge:** An AWAY player is immediately removed from the EMP charge count. If the active count falls below the required threshold, the charge pauses and slowly decays at 10% per second.
 12. **Standby Bot Channeling Restrictions:** A standby bot will never initiate an EMP charge on its own, and only participates if at least one human player has joined the charge.
 13. **Late Match Infiltration:** Strangers connecting mid-match receive `MATCH_IN_PROGRESS`.
-14. **Extended AWAY Rejoin:** Rejoining after an extended disconnect restores control at the player's current location, or respawns them at the Core without penalty if dead.
+14. **Extended AWAY Rejoin:** Rejoining after an extended disconnect restores control at the player's current location, or preserves their remaining respawn timer if `RESPAWNING` (which ticks down while `DISCONNECTED`).
 15. **Pathfinding Obstruction:** If player barricades completely seal path corridors to the Core, enemies attack and destroy the nearest blocking barricade. Placing barricades on the Core ring or over living entities is disallowed.
 16. **Spawn Point Obstruction:** Barricades placed over spawn corridors cause incoming spawns to delay one tick until clearance is achieved. When the entity pool is full, new spawns queue rather than overflowing memory.
 17. **Simultaneous Dash and Rail Input:** If DASH and RAIL are received on the same tick, both execute according to the fixed step order: dashes resolve before rail attacks.
@@ -341,7 +341,7 @@ MATCH_OVER -> [cyber:rematch action]
 | `DOWNED` | bleed-out ends | `RESPAWNING` | Start 8 s timer (4 s solo); charge 3% Core HP (cap and floor rules). |
 | `RESPAWNING` | timer ends | `ACTIVE` | Spawn at the Core with `100` HP. |
 | any | disconnected (`AWAY`) | same state, `DISCONNECTED` set | Ship sits stationary (zero velocity; retains forward-cone auto-fire along last heading; no bot takeover). Bleed-out pauses if downed. |
-| any with `DISCONNECTED` | human rejoins | same state, `DISCONNECTED` cleared | Control resumes at current position, or respawns at Core with no penalty if dead. |
+| any with `DISCONNECTED` | human rejoins | same state, `DISCONNECTED` cleared | Control resumes at current position; if `RESPAWNING`, remaining respawn timer is preserved (ticks down while `DISCONNECTED`). |
 | `ACTIVE` | Y tap in Core ring, no downed ally in reach | `ACTIVE`, `EMP_JOINED` set | Joins charge until leaving the ring, downed or AWAY. |
 
 ---
