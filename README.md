@@ -135,6 +135,7 @@ Your certificate links and `.env.local` stay saved across restarts. Run the Wi-F
 
 ## Developer Guide
 
+- **Folder Architecture:** Repository layout, module boundaries, and runtime responsibilities are in [docs/architecture.md](docs/architecture.md).
 - **Telemetry HUD:** On-screen FPS and phone transport diagnostics are in [docs/telemetry.md](docs/telemetry.md).
 - **Architecture Decisions:** Platform choices, network protocols, and trade-offs are in [docs/architecture-decision.md](docs/architecture-decision.md). Server runtime details live in [server/README.md](server/README.md).
 - **CI & Security Verification:**
