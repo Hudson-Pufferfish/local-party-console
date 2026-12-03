@@ -53,19 +53,4 @@ export interface BarricadeRayHitOut {
   barIdx: number;
 }
 
-export interface FlowField {
-  readonly blocked: Uint8Array;
-  readonly cost: Uint16Array;
-  readonly flowX: Float32Array;
-  readonly flowY: Float32Array;
-  readonly rebuildCount: number;
-  reset(): void;
-  setBlocked(cx: number, cy: number, isBlocked: boolean): void;
-  isBlocked(cx: number, cy: number): boolean;
-  markDirty(): void;
-  rebuildIfDirty(): boolean;
-  sample(x: number, y: number, out: Vec2Out): void;
-  isUnreachable(x: number, y: number): boolean;
-  isCellUnreachable(cx: number, cy: number): boolean;
-  writeDebugBytes(auxState: Uint8Array, offset: number): void;
-}
+export type { FlowField2D as FlowField } from '@shared/physics/2d';
