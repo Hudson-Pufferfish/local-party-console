@@ -2,6 +2,14 @@ export { decode, encodeInto } from './codec/index.ts';
 export type { InputPacket } from './codec/index.ts';
 export { CONTROLLER_REV, mungeLanSdp, qrTarget } from './sdp/index.ts';
 export type { MungeResult } from './sdp/index.ts';
+export { SNAP_REQUEST, createSnapshotChannel } from './snapshot-channel.ts';
+export type {
+  ReceivedSnapshot,
+  SnapshotChannel,
+  SnapshotChannelOptions,
+  SnapshotMessage,
+  SnapshotPort,
+} from './snapshot-channel.ts';
 export {
   CAP_MS,
   HEARTBEAT_MAGIC,

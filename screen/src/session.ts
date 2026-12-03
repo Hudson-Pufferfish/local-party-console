@@ -1,6 +1,11 @@
 import { toCanvas } from 'qrcode';
 import type { BotDifficulty } from '../../shared/src/bot-difficulty.ts';
 import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/audio/index.ts';
+import {
+  createSnapshotChannel,
+  type SnapshotChannel,
+  type SnapshotMessage,
+} from '@shared/engine/net';
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
 import { normalizeName } from '../../shared/src/name-service.ts';
 import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
@@ -143,12 +148,11 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
   let roundAdapter: RoundRankingAdapter | null = null;
   let roundAdapterRuntime: ScreenGameRuntime | null = null;
   let roundModel: RoundPanelModel = createRoundPanelModel();
-  let seenEpoch = -1;
-  const snapMessage: { epoch: number; bytes: ArrayBuffer; auxBytes?: ArrayBuffer } = {
+  const snapMessage: SnapshotMessage = {
     epoch: 0,
     bytes: publishBytes,
   };
-  let channel: BroadcastChannel | null = null;
+  let snapChannel: SnapshotChannel | null = null;
   let simLock: TabLockHandle | null = null;
   let antiNapLock: TabLockHandle | null = null;
 
@@ -351,8 +355,8 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     clearMatch();
   }
 
-  function publish(): void {
-    if (loop === null || channel === null) return;
+  function postSnapshot(): void {
+    if (loop === null || snapChannel === null) return;
     const source = new Uint8Array(loop.snapshot.buffer, loop.snapshot.byteOffset, SNAPSHOT_BYTES);
     publishView.set(source);
     const aux = loop.auxSnapshot;
@@ -367,7 +371,12 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
       snapMessage.auxBytes = undefined;
     }
     snapMessage.epoch = loop.epoch;
-    channel.postMessage(snapMessage);
+    snapChannel.publish(snapMessage);
+  }
+
+  function publish(): void {
+    if (loop === null || snapChannel === null) return;
+    postSnapshot();
     paintMatch();
   }
 
@@ -661,32 +670,36 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
       frames.stop();
       if (heartbeat !== 0) window.clearInterval(heartbeat);
       socket?.close();
-      channel?.close();
+      snapChannel?.destroy();
+      snapChannel = null;
       audio?.close();
     },
   };
 
   function listenSnapshots(room: string): void {
-    channel = new BroadcastChannel(`party-snap-${room}`);
-    channel.onmessage = (event: MessageEvent) => {
-      if (primary) return;
-      const data = event.data as { epoch?: unknown; bytes?: unknown; auxBytes?: unknown };
-      if (typeof data.epoch !== 'number' || !(data.bytes instanceof ArrayBuffer)) return;
-      if (data.epoch < seenEpoch || data.bytes.byteLength < SNAPSHOT_BYTES) return;
-      mirror.set(new Float32Array(data.bytes, 0, SNAPSHOT_FLOATS));
-      if (data.auxBytes instanceof ArrayBuffer && data.auxBytes.byteLength > 0) {
-        if (mirrorAux === null || mirrorAux.byteLength !== data.auxBytes.byteLength) {
-          mirrorAux = new Uint8Array(data.auxBytes.byteLength);
+    snapChannel = createSnapshotChannel({
+      room,
+      snapshotBytes: SNAPSHOT_BYTES,
+      isPrimary: () => primary,
+      onRequest: () => {
+        if (loop !== null && loop.inMatch) postSnapshot();
+      },
+      onSnapshot: (data) => {
+        mirror.set(new Float32Array(data.bytes, 0, SNAPSHOT_FLOATS));
+        if (data.auxBytes instanceof ArrayBuffer && data.auxBytes.byteLength > 0) {
+          if (mirrorAux === null || mirrorAux.byteLength !== data.auxBytes.byteLength) {
+            mirrorAux = new Uint8Array(data.auxBytes.byteLength);
+          }
+          mirrorAux.set(new Uint8Array(data.auxBytes));
+        } else if (data.auxBytes === undefined) {
+          mirrorAux = null;
         }
-        mirrorAux.set(new Uint8Array(data.auxBytes));
-      } else if (data.auxBytes === undefined) {
-        mirrorAux = null;
-      }
-      seenEpoch = data.epoch;
-      handlers.setMatch(true);
-      handlers.setMatchOver(mirror[1] === 3);
-      paintMatch();
-    };
+        handlers.setMatch(true);
+        handlers.setMatchOver(mirror[1] === 3);
+        paintMatch();
+      },
+    });
+    snapChannel.request();
   }
 
   function holdSim(room: string): void {
