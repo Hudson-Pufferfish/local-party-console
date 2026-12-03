@@ -11,6 +11,11 @@ import { PLAYER_COLORS } from '../../shared/src/ui/player-colors.ts';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
+// A party night needs a handful of rooms. Rooms are never deleted, so cap them
+// to keep POST /api/rooms from filling all 24^4 ids and spinning forever.
+export const MAX_ROOMS = 256;
+const MAX_ROOM_ID_ATTEMPTS = 64;
+
 export interface ViewRecord {
   view: string;
   at: number;
@@ -59,9 +64,17 @@ export function createRoomStore(): RoomStore {
 }
 
 export function createRoom(store: RoomStore): { roomId: string; hostToken: string } {
+  if (store.rooms.size >= MAX_ROOMS) {
+    throw new Error('room limit reached');
+  }
   let roomId = randomRoomId();
+  let attempts = 1;
   while (store.rooms.has(roomId)) {
+    if (attempts >= MAX_ROOM_ID_ATTEMPTS) {
+      throw new Error('no free room id');
+    }
     roomId = randomRoomId();
+    attempts += 1;
   }
   const hostToken = randomBytes(16).toString('hex');
   const room: Room = {
