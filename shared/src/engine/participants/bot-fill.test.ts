@@ -1,6 +1,4 @@
 import { expect, it } from 'vitest';
-import { writeHeuristic } from '../../../../games/sumo-dash/src/heuristic.ts';
-import { createSumoSimulation } from '../../../../games/sumo-dash/src/simulation.ts';
 import type { PlayerSlot } from '../../types/index.ts';
 import {
   botMaskAfterHumanLeave,
@@ -14,7 +12,10 @@ import {
   startBlockReason,
   startNotice,
   unlockBotCount,
+  type BotFillSim,
+  type WriteBotInput,
 } from './bot-fill.ts';
+import { clampAxis } from './bots/index.ts';
 
 const SUMO = { minPlayers: 2, maxPlayers: 8, supportsBots: true };
 const OVER_CAP = 'exceed max — modify bot count';
@@ -192,24 +193,70 @@ it('an away slot stays occupied', () => {
   expect(roster?.botMask.length).toBe(8);
 });
 
+interface AppliedInput {
+  slot: number;
+  buttons: number;
+  axisX: number;
+  axisY: number;
+}
+
+interface FakeBotFillSim extends BotFillSim {
+  readonly applied: AppliedInput[];
+}
+
+function createFakeSim(): FakeBotFillSim {
+  const state = new Float32Array(20);
+  const applied: AppliedInput[] = [];
+  return {
+    state,
+    applied,
+    applyInput(playerIndex: number, buttons: number, axisX: number, axisY: number): void {
+      applied.push({ slot: playerIndex, buttons, axisX, axisY });
+    },
+  };
+}
+
+const writeFakeBot: WriteBotInput = (state, botIndex, axisX, axisY, buttons, level = 40) => {
+  const base = 1 + botIndex * 2;
+  axisX[botIndex] = clampAxis(state[base] ?? 0);
+  axisY[botIndex] = clampAxis(state[base + 1] ?? 0);
+  buttons[botIndex] = level >= 50 ? 1 : 0;
+};
+
 it('bot fill calls applyInput', () => {
-  const sim = createSumoSimulation();
-  sim.startMatch([0, 1]);
-  let guard = 0;
-  while (sim.state[1] !== 0 && guard < 4000) {
-    sim.step(1 / 120);
-    guard += 1;
-  }
+  const sim = createFakeSim();
   sim.state[0] = 0;
-  sim.state[18] = 340;
-  sim.state[19] = 0;
-  const fill = createBotFill(writeHeuristic);
+  sim.state[3] = -200;
+  sim.state[4] = 32;
+  let writes = 0;
+  const fill = createBotFill((state, botIndex, axisX, axisY, buttons, level) => {
+    writes += 1;
+    writeFakeBot(state, botIndex, axisX, axisY, buttons, level);
+  });
   const roster = rosterForStart([player(0, true)], SUMO, 1);
   expect(roster).not.toBeNull();
   fill.arm(roster?.botMask ?? new Uint8Array(8));
   expect(fill.fill(0, sim)).toBe(false);
+  expect(writes).toBe(0);
+  expect(sim.applied).toEqual([]);
+
   expect(fill.fill(1, sim)).toBe(true);
-  expect(sim.state[22]).toBeCloseTo(Math.PI);
+  expect(writes).toBe(1);
+  expect(sim.applied).toEqual([{ slot: 1, buttons: 0, axisX: -127, axisY: 32 }]);
+
+  // Odd 120 Hz ticks skip writer invocation and replay cached 60 Hz bot inputs.
+  sim.state[0] = 1;
+  sim.state[3] = 95;
+  sim.state[4] = -40;
+  expect(fill.fill(1, sim)).toBe(true);
+  expect(writes).toBe(1);
+  expect(sim.applied[1]).toEqual({ slot: 1, buttons: 0, axisX: -127, axisY: 32 });
+
+  // Next even tick invokes the writer again with updated simulation state.
+  sim.state[0] = 2;
+  expect(fill.fill(1, sim)).toBe(true);
+  expect(writes).toBe(2);
+  expect(sim.applied[2]).toEqual({ slot: 1, buttons: 0, axisX: 95, axisY: -40 });
 });
 
 it('supportsBots false adds no bots', () => {
@@ -231,12 +278,24 @@ it('nextBotDifficulty updates while unlocked and arm forwards difficulty to leve
   expect(unlockBotCount(locked).difficulty).toBe('hard');
 
   const seen: string[] = [];
-  const fill = createBotFill(writeHeuristic, (_mask, difficulty) => {
-    seen.push(difficulty ?? 'none');
-    return Uint8Array.from([0, 62, 0, 0, 0, 0, 0, 0]);
-  });
+  const seenLevels: Array<number | undefined> = [];
+  const fill = createBotFill(
+    (state, botIndex, axisX, axisY, buttons, level) => {
+      seenLevels.push(level);
+      writeFakeBot(state, botIndex, axisX, axisY, buttons, level);
+    },
+    (_mask, difficulty) => {
+      seen.push(difficulty ?? 'none');
+      return Uint8Array.from([0, 62, 0, 0, 0, 0, 0, 0]);
+    },
+  );
   fill.arm(new Uint8Array([0, 1, 0, 0, 0, 0, 0, 0]), 'hard');
   expect(seen).toEqual(['hard']);
+  expect(Array.from(fill.getLevels())).toEqual([0, 62, 0, 0, 0, 0, 0, 0]);
+  const sim = createFakeSim();
+  expect(fill.fill(1, sim)).toBe(true);
+  expect(seenLevels).toEqual([62]);
+  expect(sim.applied).toEqual([{ slot: 1, buttons: 1, axisX: 0, axisY: 0 }]);
 });
 
 it('rosterForStart assigns lowest-available unique P{X} bot names avoiding human names', () => {
