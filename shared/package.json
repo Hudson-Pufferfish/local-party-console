@@ -27,6 +27,7 @@
     "./engine/net/sdp": "./src/engine/net/sdp/index.ts",
     "./engine/net/sdp/munge-lan": "./src/engine/net/sdp/munge-lan.ts",
     "./engine/net/sdp/qr-target": "./src/engine/net/sdp/qr-target.ts",
+    "./engine/net/snapshot-channel": "./src/engine/net/snapshot-channel.ts",
     "./engine/net/sync": "./src/engine/net/sync/index.ts",
     "./engine/net/sync/clock": "./src/engine/net/sync/clock.ts",
     "./engine/net/sync/heartbeat": "./src/engine/net/sync/heartbeat.ts",
