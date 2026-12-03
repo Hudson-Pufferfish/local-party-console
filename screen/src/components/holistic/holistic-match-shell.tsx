@@ -1,5 +1,5 @@
 import { Show, type VoidComponent } from 'solid-js';
-import type { GameManifest } from '../../../../shared/src/types/game.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 import { MatchExitControl } from '../../match-exit.tsx';
 import type { RoundPanelOutput } from '../../round-panel-model.ts';
 import type { ScoreRow, ScoreRules } from '../../register-games.ts';
