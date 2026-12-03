@@ -24,3 +24,21 @@ export {
 export type { PointerSample } from './sync/index.ts';
 export { inputDeliveries, routeFastInput } from './transport/index.ts';
 export type { FastInputRoute, FastInputRouteInput } from './transport/index.ts';
+export type {
+  Envelope,
+  RoomKickPayload,
+  RoomKickedPayload,
+  RoomPhase,
+  RoomPhasePayload,
+  RoomRejectReason,
+  RoomRejectedPayload,
+} from './envelope.ts';
+export {
+  ALLOWED_GAME_PREFIXES,
+  PAD_STATE_TYPE,
+  isGameControlMessageType,
+  isGameControlPrefix,
+  parsePadStatePayload,
+  readPadStateMessage,
+} from './game-control.ts';
+export type { AllowedGamePrefix, GameControlMessage, PadStatePayload } from './game-control.ts';

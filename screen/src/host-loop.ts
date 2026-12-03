@@ -1,6 +1,6 @@
 import { STEP_SECONDS, createFixedStepClock } from '@shared/platform/clock';
 import { SLOT_COUNT, createInputBuffer } from '@shared/engine/input';
-import type { Envelope } from '../../shared/src/types/envelope.ts';
+import type { Envelope } from '@shared/engine/net';
 
 const SNAPSHOT_FLOATS = 88;
 export const SNAPSHOT_BYTES = SNAPSHOT_FLOATS * 4;

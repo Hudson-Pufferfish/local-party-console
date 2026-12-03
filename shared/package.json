@@ -29,6 +29,8 @@
     "./engine/net/sync/tier": "./src/engine/net/sync/tier.ts",
     "./engine/net/transport": "./src/engine/net/transport/index.ts",
     "./engine/net/transport/policy": "./src/engine/net/transport/policy.ts",
+    "./engine/net/envelope": "./src/engine/net/envelope.ts",
+    "./engine/net/game-control": "./src/engine/net/game-control.ts",
     "./engine/input": "./src/engine/input/index.ts",
     "./engine/input/action-map": "./src/engine/input/action-map.ts",
     "./engine/input/input-buffer": "./src/engine/input/input-buffer.ts",

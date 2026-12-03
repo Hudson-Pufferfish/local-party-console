@@ -1,4 +1,4 @@
-import type { NameRejectReason } from '../name-service.ts';
+import type { NameRejectReason } from '../../name-service.ts';
 
 export interface Envelope {
   type: string;

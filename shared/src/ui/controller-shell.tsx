@@ -16,7 +16,7 @@ import {
   readPadStateMessage,
   type GameControlMessage,
   type PadStatePayload,
-} from '../types/game-control.ts';
+} from '../engine/net/index.ts';
 import { ArcadeButton } from './arcade-button.tsx';
 import './controller-shell.css';
 import { pulseHaptic, type TapticSwitch } from './haptics/index.ts';

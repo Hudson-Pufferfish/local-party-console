@@ -11,7 +11,7 @@ import {
   type LazyGameLoader,
 } from '@shared/engine/contracts';
 import type { ControllerOrientation } from '../../shared/src/types/game.ts';
-import type { PadStatePayload } from '../../shared/src/types/game-control.ts';
+import type { PadStatePayload } from '@shared/engine/net';
 
 export interface ControllerControl {
   type: string;

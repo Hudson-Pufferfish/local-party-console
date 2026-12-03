@@ -10,7 +10,7 @@ import {
   parsePadStatePayload,
   type PadStatePayload,
   type RoomPhase,
-} from '@shared/types';
+} from '@shared/engine/net';
 import {
   ArcadeButton,
   GameCard,
