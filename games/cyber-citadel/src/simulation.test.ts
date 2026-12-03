@@ -834,10 +834,12 @@ test('rejoining while RESPAWNING keeps the remaining respawn timer', () => {
   sim.clearSpawnQueueForTest();
   sim.spawnEnemyForTest(ENEMY_TYPE.BRUTE, -360, -360, 0, 9999);
   const b0 = playerBase(0);
-  sim.state[b0 + CYBER_PLAYER_OFFSET.flags] = CYBER_FLAG.RESPAWNING | CYBER_FLAG.DISCONNECTED;
+  sim.state[b0 + CYBER_PLAYER_OFFSET.flags] =
+    CYBER_FLAG.JOINED | CYBER_FLAG.RESPAWNING | CYBER_FLAG.DISCONNECTED;
   sim.state[b0 + CYBER_PLAYER_OFFSET.downTimer] = 5;
   sim.setConnectedMask(0b11);
   sim.step(C.dt);
   expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.RESPAWNING).not.toBe(0);
-  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.downTimer]).toBeGreaterThan(0);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.ACTIVE).toBe(0);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.downTimer]).toBeCloseTo(5 - C.dt, 4);
 });
