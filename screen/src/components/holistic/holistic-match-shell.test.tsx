@@ -1,6 +1,6 @@
 import { renderToString } from '@solidjs/web';
 import { afterEach, expect, test, vi } from 'vitest';
-import type { GameManifest } from '../../../../shared/src/types/game.ts';
+import type { GameManifest } from '@shared/engine/contracts';
 import { screenGames, type ScreenGameRuntime } from '../../register-games.ts';
 import { startSession } from '../../session.ts';
 import { resetTabLocksForTest } from '../../sim-lock.ts';

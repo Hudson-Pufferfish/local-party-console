@@ -2,7 +2,7 @@ import { toCanvas } from 'qrcode';
 import type { BotDifficulty } from '../../shared/src/bot-difficulty.ts';
 import { normalizeName } from '../../shared/src/name-service.ts';
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
-import type { GameManifest, PlayerSlot, ScreenViewTarget } from '../../shared/src/types/game.ts';
+import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
 import { standbyCopy } from './viewport/policy.ts';
 import {
   createBotFill,

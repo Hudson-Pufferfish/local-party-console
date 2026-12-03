@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { PlayerSlot } from '../../types/index.ts';
+import type { PlayerSlot } from '../contracts/index.ts';
 import {
   botMaskAfterHumanLeave,
   clampBotCount,
