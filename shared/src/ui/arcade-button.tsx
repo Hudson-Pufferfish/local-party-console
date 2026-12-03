@@ -1,5 +1,5 @@
 import { onCleanup, type VoidComponent } from 'solid-js';
-import { parseCssColorToHex, pickContrastInk } from '../theme';
+import { parseCssColorToHex, pickContrastInk } from './theme-provider.ts';
 
 export const ArcadeButton: VoidComponent<{
   label: string;

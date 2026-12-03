@@ -4,7 +4,7 @@ import {
   normalizeName,
   validatePlayerName,
 } from '../../shared/src/name-service.ts';
-import { PLAYER_COLORS } from '../../shared/src/registry.ts';
+import { PLAYER_COLORS } from '../../shared/src/ui/player-colors.ts';
 
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_SLOTS = 8;

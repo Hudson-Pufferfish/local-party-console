@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { createPhaserArenaGame } from '@shared/engine/scene';
-import { resolveThemeHex } from '../../../shared/src/theme.ts';
+import { resolveThemeHex } from '@shared/ui/theme-provider';
 import {
   LAMP_FLAG,
   LIGHT_HEADER as H,

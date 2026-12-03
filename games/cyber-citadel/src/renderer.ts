@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { createPhaserArenaGame } from '@shared/engine/scene';
-import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
+import { PLAYER_COLORS } from '@shared/ui/theme-provider';
 import {
   AUX_LAYOUT,
   BARRICADE_FLAG,

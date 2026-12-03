@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { createCameraShakeRig, createPhaserArenaGame } from '@shared/engine/scene';
-import { PLAYER_COLORS } from '../../../shared/src/registry.ts';
-import { readYellowTheme, resolveThemeHex } from '../../../shared/src/theme.ts';
+import { PLAYER_COLORS, readYellowTheme, resolveThemeHex } from '@shared/ui/theme-provider';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,
