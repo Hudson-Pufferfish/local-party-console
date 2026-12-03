@@ -4,7 +4,7 @@ import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/aud
 import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
 import { normalizeName } from '../../shared/src/name-service.ts';
 import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
-import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS } from '../../shared/src/platform/memory/index.ts';
+import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS } from '@shared/platform/memory';
 import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
 import { createIngest, type TelemetryRead } from '@shared/engine/diagnostics';
 import { standbyCopy } from './viewport/policy.ts';
