@@ -44,7 +44,7 @@ const COLOR_CLASH_GUIDE: readonly string[] = [
   'TIE AT THE BELL: GOLDEN TILE OVERTIME',
 ];
 
-const SCORE_LAYOUT: ArbiterSlotLayout = {
+export const SCORE_LAYOUT: ArbiterSlotLayout = {
   slots: SLOTS,
   includeSlot: shouldIncludeSlot,
   scoreAt: (state, slot) => state[PLAYER + slot * STRIDE + 9] ?? 0,
