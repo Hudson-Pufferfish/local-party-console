@@ -1,5 +1,5 @@
 import { createSignal, For, Show, type VoidComponent } from 'solid-js';
-import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '../../shared/src/engine/participants/bots/index.ts';
+import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '@shared/engine/participants/bots';
 import { playerStyleVars } from '@shared/ui/theme-provider';
 import type { GameManifest, PlayerSlot } from '@shared/engine/contracts';
 import { BotDifficultySelector } from '@shared/ui/widgets';
