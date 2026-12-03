@@ -1,5 +1,5 @@
 import { encodeInto, type InputPacket } from '../../shared/src/engine/net/codec/index.ts';
-import { quantizeAxis } from '../../shared/src/controller/quantize.ts';
+import { quantizeAxis } from '@shared/engine/input';
 import {
   HEARTBEAT_MS,
   encodeHeartbeat,
