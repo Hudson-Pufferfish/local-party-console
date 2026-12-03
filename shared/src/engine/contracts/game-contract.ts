@@ -28,11 +28,11 @@ export interface ArenaRenderer {
 }
 
 /**
- * Host simulation surface returned by `ScreenGameRuntime.createSim`.
- * This is the structural twin of `screen/src/host-loop.ts`'s `ScreenSim`.
- * Keep that file's interface in place; do not import from `screen`.
+ * Headless simulation surface returned by `ScreenGameRuntime.createSim` and
+ * driven by `screen/src/host-loop.ts` (#83 Section 5 Rule 1). Implementations
+ * must not import phaser, three, solid-js, or touch DOM globals.
  */
-export interface GameSim {
+export interface SimInstance {
   readonly state: Float32Array;
   readonly auxState?: Uint8Array;
   applyInput(playerIndex: number, buttons: number, axisX: number, axisY: number): void;
@@ -64,7 +64,7 @@ export interface RoundRankingAdapter {
 
 /** Host-side game runtime hooks used by the screen shell. */
 export interface ScreenGameRuntime {
-  createSim(): GameSim;
+  createSim(): SimInstance;
   eventsFromHeaderDiff?: (prev: Float32Array, next: Float32Array, matchTarget?: number) => Envelope[];
   rehydrateEvent?: (state: Float32Array) => Envelope | null;
   rehydrateEvents?: (state: Float32Array, slot: number) => Envelope[];
