@@ -7,10 +7,10 @@ import { LAST_LIGHT_MANIFEST } from '../../games/last-light/src/manifest.ts';
 import { SUMO_DASH_MANIFEST } from '../../games/sumo-dash/src/manifest.ts';
 import {
   createLazyGameLoader,
+  type ControllerOrientation,
   type GameModuleEntry,
   type LazyGameLoader,
 } from '@shared/engine/contracts';
-import type { ControllerOrientation } from '../../shared/src/types/game.ts';
 import type { PadStatePayload } from '@shared/engine/net';
 
 export interface ControllerControl {

@@ -1,4 +1,4 @@
-import type { GameManifest } from '../../types/game.ts';
+import type { GameManifest } from './manifest.ts';
 
 export interface GameModuleEntry<TRuntime> {
   readonly manifest: GameManifest;

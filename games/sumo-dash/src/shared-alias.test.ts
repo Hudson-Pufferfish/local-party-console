@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { normalizeName } from '@shared';
 import { clampRadialBoundary } from '@shared/physics/2d';
-import type { PlayerSlot } from '@shared/types';
+import type { PlayerSlot } from '@shared/engine/contracts';
 
 describe('@shared path alias resolution', () => {
   it('resolves @shared and @shared/* subpaths from a nested game package', () => {
