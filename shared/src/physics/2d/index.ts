@@ -7,6 +7,17 @@ export {
   type CircleBufferPairHooks,
   type CirclePairModifier,
 } from './colliders-2d.ts';
+export {
+  FLOW_DIR_NONE,
+  FLOW_DIR_SEED,
+  FLOW_INF_COST,
+  createFlowField2D,
+  flowCellCenter,
+  flowWorldToCell,
+  type FlowField2D,
+  type FlowGrid2D,
+  type FlowVec2Out,
+} from './flow-field-2d.ts';
 export { integrateMotion, type PhysicsBody2D } from './integrator-2d.ts';
 export {
   UniformGridHash,

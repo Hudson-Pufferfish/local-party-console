@@ -62,6 +62,7 @@
     "./physics/2d": "./src/physics/2d/index.ts",
     "./physics/2d/bounds-2d": "./src/physics/2d/bounds-2d.ts",
     "./physics/2d/colliders-2d": "./src/physics/2d/colliders-2d.ts",
+    "./physics/2d/flow-field-2d": "./src/physics/2d/flow-field-2d.ts",
     "./physics/2d/grid-hash-2d": "./src/physics/2d/grid-hash-2d.ts",
     "./physics/2d/integrator-2d": "./src/physics/2d/integrator-2d.ts",
     "./physics/2d/raycast-2d": "./src/physics/2d/raycast-2d.ts",
