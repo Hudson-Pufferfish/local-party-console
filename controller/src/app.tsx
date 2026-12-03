@@ -22,6 +22,7 @@ import {
 import { ControllerStage } from './controller-stage.tsx';
 import {
   OrientationToggle,
+  canCycleOrientation,
   readStoredOrientationPref,
   stagePref,
   writeStoredOrientationPref,
@@ -395,7 +396,7 @@ export const App: VoidComponent = () => {
   };
 
   function onOrientationChange(next: OrientationPreference): void {
-    if (!joined()) return;
+    if (!joined() || !canCycleOrientation(supportedOrientations())) return;
     setLayoutPref(next);
     writeStoredOrientationPref(next);
   }
@@ -460,8 +461,12 @@ export const App: VoidComponent = () => {
     >
       <div class="top-bar">
         <header class="mast">
-          <Show when={joined()}>
-            <OrientationToggle value={layoutPref()} onChange={onOrientationChange} />
+          <Show when={joined() && canCycleOrientation(supportedOrientations())}>
+            <OrientationToggle
+              value={layoutPref()}
+              supportedOrientations={supportedOrientations()}
+              onChange={onOrientationChange}
+            />
           </Show>
           <p class="room-code">
             {room === '' ? '----' : room}

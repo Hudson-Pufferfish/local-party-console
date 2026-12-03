@@ -9,6 +9,7 @@ import { bindVirtualJoystick } from '../../shared/src/ui/widgets/virtual-joystic
 import { ControllerStage } from './controller-stage.tsx';
 import {
   OrientationToggle,
+  canCycleOrientation,
   nextOrientationPref,
   readStoredOrientationPref,
   stagePref,
@@ -228,4 +229,39 @@ test('controller viewport, landscape name input, and in-match bars prevent iOS z
   const sumoReadoutBlock = sumoCss.match(/\.sumo-readout\s*\{[^}]*\}/)?.[0] ?? '';
   expect(sumoBarBlock).toContain('flex-shrink: 0');
   expect(sumoReadoutBlock).toContain('white-space: nowrap');
+});
+
+test('OrientationToggle hides and gates cycling when a game supports only one orientation', () => {
+  expect(canCycleOrientation(undefined)).toBe(true);
+  expect(canCycleOrientation(['portrait', 'landscape'])).toBe(true);
+  expect(canCycleOrientation(['portrait'])).toBe(false);
+  expect(canCycleOrientation(['landscape'])).toBe(false);
+
+  const portraitOnlyHtml = renderToString(() => (
+    <OrientationToggle
+      value="portrait"
+      supportedOrientations={['portrait']}
+      onChange={() => {}}
+    />
+  ));
+  expect(portraitOnlyHtml).not.toContain('<button');
+
+  const landscapeOnlyHtml = renderToString(() => (
+    <OrientationToggle
+      value="landscape-left"
+      supportedOrientations={['landscape']}
+      onChange={() => {}}
+    />
+  ));
+  expect(landscapeOnlyHtml).not.toContain('<button');
+
+  const dualHtml = renderToString(() => (
+    <OrientationToggle
+      value="portrait"
+      supportedOrientations={['portrait', 'landscape']}
+      onChange={() => {}}
+    />
+  ));
+  expect(dualHtml.match(/<button/g)).toHaveLength(1);
+  expect(dualHtml).toContain('>PORTRAIT<');
 });

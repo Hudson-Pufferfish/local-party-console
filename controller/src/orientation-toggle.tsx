@@ -1,6 +1,7 @@
-import type { VoidComponent } from 'solid-js';
+import { Show, type VoidComponent } from 'solid-js';
 import {
   normalizeOrientationPreference,
+  type ControllerOrientation,
   type OrientationPreference,
 } from '@shared/platform/touch';
 
@@ -18,6 +19,15 @@ const CYCLE: Record<
   },
   'landscape-right': { label: 'LAND ↺', next: 'portrait', nextAriaLabel: 'Switch to portrait' },
 };
+
+export function canCycleOrientation(
+  supportedOrientations?: readonly ControllerOrientation[],
+): boolean {
+  if (supportedOrientations === undefined || supportedOrientations.length === 0) return true;
+  return (
+    supportedOrientations.includes('portrait') && supportedOrientations.includes('landscape')
+  );
+}
 
 export function nextOrientationPref(pref: OrientationPreference): OrientationPreference {
   return CYCLE[pref].next;
@@ -53,22 +63,26 @@ export function writeStoredOrientationPref(
 
 export const OrientationToggle: VoidComponent<{
   value: OrientationPreference;
+  supportedOrientations?: readonly ControllerOrientation[];
   onChange: (next: OrientationPreference) => void;
 }> = (props) => {
   return (
-    <button
-      type="button"
-      class="orient-btn"
-      data-pref={props.value}
-      aria-label={CYCLE[props.value].nextAriaLabel}
-      onMouseDown={(event) => {
-        event.preventDefault();
-      }}
-      onClick={() => {
-        props.onChange(nextOrientationPref(props.value));
-      }}
-    >
-      {CYCLE[props.value].label}
-    </button>
+    <Show when={canCycleOrientation(props.supportedOrientations)}>
+      <button
+        type="button"
+        class="orient-btn"
+        data-pref={props.value}
+        aria-label={CYCLE[props.value].nextAriaLabel}
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
+        onClick={() => {
+          if (!canCycleOrientation(props.supportedOrientations)) return;
+          props.onChange(nextOrientationPref(props.value));
+        }}
+      >
+        {CYCLE[props.value].label}
+      </button>
+    </Show>
   );
 };
