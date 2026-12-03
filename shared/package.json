@@ -68,7 +68,8 @@
       "browser": "./src/ui/index.tsx"
     },
     "./ui/theme.css": "./src/ui/theme.css",
-    "./ui/layout.css": "./src/ui/layout.css"
+    "./ui/layout.css": "./src/ui/layout.css",
+    "./ui/haptics": "./src/ui/haptics/index.ts"
   },
   "scripts": {
     "test": "vitest run",
