@@ -6,3 +6,5 @@ export {
   createFixedStepClock,
 } from './fixed-step-clock.ts';
 export type { FixedStepClock } from './fixed-step-clock.ts';
+export { createFrameTicker } from './ticker.ts';
+export type { FrameCallback, FrameTicker } from './ticker.ts';
