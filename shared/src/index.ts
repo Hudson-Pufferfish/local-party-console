@@ -13,8 +13,8 @@ export {
   type BotDifficultyRange,
   type BotScoreRng,
   type LevelRng,
-} from './bot-difficulty.ts';
-export { clampAxis } from './engine/participants/bots/index.ts';
+  clampAxis,
+} from './engine/participants/bots/index.ts';
 export {
   NOTICE_NO_HUMAN,
   NOTICE_OVER_CAP,

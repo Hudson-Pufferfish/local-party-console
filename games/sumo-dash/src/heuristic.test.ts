@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BOT_DIFFICULTY_RANGES, type BotDifficulty } from '../../../shared/src/bot-difficulty.ts';
+import { BOT_DIFFICULTY_RANGES, type BotDifficulty } from '@shared/engine/participants/bots';
 import {
   LEVEL_SCALE,
   assignBotLevels,

@@ -1,5 +1,5 @@
 import { toCanvas } from 'qrcode';
-import type { BotDifficulty } from '../../shared/src/bot-difficulty.ts';
+import type { BotDifficulty } from '@shared/engine/participants/bots';
 import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/audio/index.ts';
 import {
   createSnapshotChannel,
