@@ -1,6 +1,6 @@
 export const MAX_PLAYER_NAME_LENGTH = 16;
 
-const ALLOWED_NAME_PATTERN = /^[A-Z0-9._-]+$/;
+const ALLOWED_NAME_PATTERN = /^[A-Z0-9 ._-]+$/;
 const HAS_ALPHANUMERIC_PATTERN = /[A-Z0-9]/;
 
 export type NameRejectReason =

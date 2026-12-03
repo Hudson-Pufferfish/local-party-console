@@ -237,6 +237,8 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
   expect(prepareJoinName('---')).toEqual({ ok: false, notice: INVALID_CHARACTERS_NOTICE });
   expect(prepareJoinName('Sơn')).toEqual({ ok: false, notice: UNSUPPORTED_CHARACTERS_NOTICE });
   expect(prepareJoinName('ada-01!')).toEqual({ ok: false, notice: UNSUPPORTED_CHARACTERS_NOTICE });
+  expect(prepareJoinName('p_1 @#!')).toEqual({ ok: false, notice: UNSUPPORTED_CHARACTERS_NOTICE });
+  expect(prepareJoinName('Player 1')).toEqual({ ok: true, name: 'PLAYER 1' });
   expect(prepareJoinName('ada-01')).toEqual({ ok: true, name: 'ADA-01' });
   expect(prepareJoinName('mr.robot')).toEqual({ ok: true, name: 'MR.ROBOT' });
   expect(prepareJoinName('p_1')).toEqual({ ok: true, name: 'P_1' });
@@ -245,11 +247,11 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
   expect(rejectNotice('EMPTY')).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(rejectNotice('DUPLICATE')).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
   expect(rejectNotice('INVALID_CHARACTERS')).toBe('NEED AT LEAST 1 LETTER OR DIGIT');
-  expect(rejectNotice('UNSUPPORTED_CHARACTERS')).toBe('USE A-Z, 0-9, OR . _ - ONLY');
+  expect(rejectNotice('UNSUPPORTED_CHARACTERS')).toBe('USERNAME CONTAINS UNSUPPORTED CHARACTER');
   expect(EMPTY_NAME_NOTICE).toBe('ENTER AT LEAST 1 CHARACTER');
   expect(DUPLICATE_NAME_NOTICE).toBe('NAME ALREADY TAKEN — CHOOSE ANOTHER');
   expect(INVALID_CHARACTERS_NOTICE).toBe('NEED AT LEAST 1 LETTER OR DIGIT');
-  expect(UNSUPPORTED_CHARACTERS_NOTICE).toBe('USE A-Z, 0-9, OR . _ - ONLY');
+  expect(UNSUPPORTED_CHARACTERS_NOTICE).toBe('USERNAME CONTAINS UNSUPPORTED CHARACTER');
 
   const memory = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -342,7 +344,7 @@ test('prepareJoinName blocks empty names and room:rejected notifies duplicate or
     'NAME ALREADY TAKEN — CHOOSE ANOTHER',
     'ENTER AT LEAST 1 CHARACTER',
     'NEED AT LEAST 1 LETTER OR DIGIT',
-    'USE A-Z, 0-9, OR . _ - ONLY',
+    'USERNAME CONTAINS UNSUPPORTED CHARACTER',
   ]);
   expect(joinedNames).toEqual(['BOB']);
 });
