@@ -66,8 +66,9 @@ export const Lobby: VoidComponent<{
         <div class="hint">
           <p class="hint-title">REMINDER:</p>
           <ul class="hint-list">
-            <li>Pick Vertical or Horizontal control layout on phone before pressing JOIN</li>
-            <li>To change layout later, press QUIT on phone before the host starts the match</li>
+            <li>Type your name and press JOIN on your phone</li>
+            <li>After joining, tap the top-left layout button on your phone to switch orientation anytime, even mid-match</li>
+            <li>To change your name, press QUIT on your phone in the lobby, then join again</li>
           </ul>
         </div>
       </section>
