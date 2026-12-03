@@ -23,6 +23,7 @@ import { ControllerStage } from './controller-stage.tsx';
 import {
   OrientationToggle,
   readStoredOrientationPref,
+  stagePref,
   writeStoredOrientationPref,
 } from './orientation-toggle.tsx';
 import {
@@ -38,7 +39,7 @@ import {
   type SendResult,
 } from './peer.ts';
 import { PreflightStrip } from './preflight-strip.tsx';
-import { QuitButton, canQuitController, isOrientationLocked } from './quit-button.tsx';
+import { QuitButton, canQuitController } from './quit-button.tsx';
 import {
   controllerSupportedOrientations,
   controllerView,
@@ -393,10 +394,8 @@ export const App: VoidComponent = () => {
     return id === '' ? undefined : controllerSupportedOrientations(id);
   };
 
-  const orientationLocked = () => isOrientationLocked(joined(), view() !== null);
-
   function onOrientationChange(next: OrientationPreference): void {
-    if (orientationLocked()) return;
+    if (!joined()) return;
     setLayoutPref(next);
     writeStoredOrientationPref(next);
   }
@@ -453,7 +452,7 @@ export const App: VoidComponent = () => {
 
   return (
     <ControllerStage
-      pref={layoutPref()}
+      pref={stagePref(joined(), layoutPref())}
       supportedOrientations={supportedOrientations()}
       joined={joined()}
       style={shellStyle()}
@@ -461,6 +460,9 @@ export const App: VoidComponent = () => {
     >
       <div class="top-bar">
         <header class="mast">
+          <Show when={joined()}>
+            <OrientationToggle value={layoutPref()} onChange={onOrientationChange} />
+          </Show>
           <p class="room-code">
             {room === '' ? '----' : room}
             <span class="rev">REV {CONTROLLER_REV}</span>
@@ -470,11 +472,6 @@ export const App: VoidComponent = () => {
             onQuit={onQuit}
           />
         </header>
-        <OrientationToggle
-          value={layoutPref()}
-          disabled={orientationLocked()}
-          onChange={onOrientationChange}
-        />
         <PreflightStrip
           power={power()}
           powerReady={powerReady()}

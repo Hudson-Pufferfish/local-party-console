@@ -5,10 +5,6 @@ export function canQuitController(joined: boolean, phase: RoomPhase): boolean {
   return joined && phase === 'lobby';
 }
 
-export function isOrientationLocked(joined: boolean, gameMounted: boolean): boolean {
-  return joined || gameMounted;
-}
-
 export const QuitButton: VoidComponent<{
   visible: boolean;
   disabled?: boolean;

@@ -1,4 +1,4 @@
-import { For, type VoidComponent } from 'solid-js';
+import type { VoidComponent } from 'solid-js';
 import {
   normalizeOrientationPreference,
   type OrientationPreference,
@@ -6,15 +6,26 @@ import {
 
 export const ORIENTATION_STORAGE_KEY = 'party-controller-orientation';
 
-const OPTIONS: readonly {
-  value: OrientationPreference;
-  label: string;
-  ariaLabel: string;
-}[] = [
-  { value: 'portrait', label: 'PORTRAIT', ariaLabel: 'Portrait orientation' },
-  { value: 'landscape-left', label: 'LAND ↻', ariaLabel: 'Landscape clockwise' },
-  { value: 'landscape-right', label: 'LAND ↺', ariaLabel: 'Landscape counter-clockwise' },
-];
+const CYCLE: Record<
+  OrientationPreference,
+  { label: string; next: OrientationPreference; nextAriaLabel: string }
+> = {
+  portrait: { label: 'PORTRAIT', next: 'landscape-left', nextAriaLabel: 'Switch to landscape clockwise' },
+  'landscape-left': {
+    label: 'LAND ↻',
+    next: 'landscape-right',
+    nextAriaLabel: 'Switch to landscape counter-clockwise',
+  },
+  'landscape-right': { label: 'LAND ↺', next: 'portrait', nextAriaLabel: 'Switch to portrait' },
+};
+
+export function nextOrientationPref(pref: OrientationPreference): OrientationPreference {
+  return CYCLE[pref].next;
+}
+
+export function stagePref(joined: boolean, saved: OrientationPreference): OrientationPreference {
+  return joined ? saved : 'portrait';
+}
 
 export function readStoredOrientationPref(
   storage?: Pick<Storage, 'getItem'>,
@@ -42,38 +53,22 @@ export function writeStoredOrientationPref(
 
 export const OrientationToggle: VoidComponent<{
   value: OrientationPreference;
-  disabled?: boolean;
   onChange: (next: OrientationPreference) => void;
 }> = (props) => {
   return (
-    <div
-      class="orient-toggle"
-      role="group"
-      aria-label="Controller orientation"
-      data-locked={props.disabled ? 'true' : 'false'}
+    <button
+      type="button"
+      class="orient-btn"
+      data-pref={props.value}
+      aria-label={CYCLE[props.value].nextAriaLabel}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onClick={() => {
+        props.onChange(nextOrientationPref(props.value));
+      }}
     >
-      <For each={OPTIONS}>
-        {(option) => (
-          <button
-            type="button"
-            class="orient-btn"
-            data-pref={option.value}
-            data-active={props.value === option.value ? 'true' : 'false'}
-            aria-pressed={props.value === option.value ? 'true' : 'false'}
-            aria-label={option.ariaLabel}
-            disabled={props.disabled === true}
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
-            onClick={() => {
-              if (props.disabled) return;
-              props.onChange(option.value);
-            }}
-          >
-            {option.label}
-          </button>
-        )}
-      </For>
-    </div>
+      {CYCLE[props.value].label}
+    </button>
   );
 };

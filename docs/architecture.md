@@ -56,7 +56,9 @@ local-party-console/
 ├── controller/src/                     # Phone browser SolidJS controller app
 │   ├── main.tsx / app.tsx              # QR join flow, lobby standby & match shell
 │   ├── register-games.ts               # Maps gameId to lazy per-game controller views
-│   ├── controller-stage.tsx            # Hosts the active game's controller view
+│   ├── controller-stage.tsx            # Soft-rotation stage (portrait / landscape) & orientation context
+│   ├── orientation-toggle.tsx          # Top-left 1-button layout cycle & saved layout preference
+│   ├── quit-button.tsx                 # Lobby-only QUIT button (leave room to change name)
 │   ├── peer.ts                         # Phone WebRTC DataChannel peer & WS fallback
 │   ├── send-input.ts                   # Binary input packet transmitter
 │   └── preflight-strip.tsx             # Connection & orientation readiness strip

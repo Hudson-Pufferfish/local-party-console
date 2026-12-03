@@ -9,7 +9,9 @@ import { bindVirtualJoystick } from '../../shared/src/ui/widgets/virtual-joystic
 import { ControllerStage } from './controller-stage.tsx';
 import {
   OrientationToggle,
+  nextOrientationPref,
   readStoredOrientationPref,
+  stagePref,
   writeStoredOrientationPref,
 } from './orientation-toggle.tsx';
 
@@ -114,7 +116,7 @@ test('VirtualJoystick and SwipeZone rotate emitted axes and cap translate3d at 0
   stopSwipe();
 });
 
-test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs and lock when game mounts', () => {
+test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs, force portrait before join, and cycle with one button', () => {
   // Storage persistence + safe fallback on throwing storage
   const map = new Map<string, string>();
   const storage = {
@@ -158,21 +160,46 @@ test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs 
   // ControllerStage renders data-orientation and data-rotation attributes cleanly
   const stageHtml = renderToString(() => (
     <ControllerStage pref="landscape-left" nativePortraitOverride={true}>
-      <OrientationToggle value="landscape-left" disabled={false} onChange={() => {}} />
+      <OrientationToggle value="landscape-left" onChange={() => {}} />
     </ControllerStage>
   ));
   expect(stageHtml).toContain('data-orientation="landscape"');
   expect(stageHtml).toContain('data-rotation="90"');
   expect(stageHtml).toContain('data-pref="landscape-left"');
-  expect(stageHtml).toContain('data-active="true"');
   expect(stageHtml).not.toContain('disabled');
 
-  // When game mounts (view() !== null -> disabled={true}), all 3 toggle buttons are disabled
-  const lockedHtml = renderToString(() => (
-    <OrientationToggle value="landscape-right" disabled={true} onChange={() => {}} />
+  // Before join the stage always renders portrait; after join the saved pref returns
+  expect(stagePref(false, 'landscape-left')).toBe('portrait');
+  expect(stagePref(false, 'landscape-right')).toBe('portrait');
+  expect(stagePref(true, 'landscape-right')).toBe('landscape-right');
+  const preJoinHtml = renderToString(() => (
+    <ControllerStage pref={stagePref(false, 'landscape-left')} nativePortraitOverride={true}>
+      <span>JOIN</span>
+    </ControllerStage>
   ));
-  expect(lockedHtml.match(/\bdisabled\b/g)).toHaveLength(3);
-  expect(lockedHtml).toContain('data-pref="landscape-right"');
+  expect(preJoinHtml).toContain('data-orientation="portrait"');
+  expect(preJoinHtml).toContain('data-rotation="0"');
+
+  // One button cycles Portrait -> Land-L -> Land-R -> Portrait and names the next state
+  expect(nextOrientationPref('portrait')).toBe('landscape-left');
+  expect(nextOrientationPref('landscape-left')).toBe('landscape-right');
+  expect(nextOrientationPref('landscape-right')).toBe('portrait');
+  const cycleHtml = renderToString(() => (
+    <OrientationToggle value="portrait" onChange={() => {}} />
+  ));
+  expect(cycleHtml.match(/<button/g)).toHaveLength(1);
+  expect(cycleHtml).toContain('>PORTRAIT<');
+  expect(cycleHtml).toContain('aria-label="Switch to landscape clockwise"');
+  const landLeftHtml = renderToString(() => (
+    <OrientationToggle value="landscape-left" onChange={() => {}} />
+  ));
+  expect(landLeftHtml).toContain('>LAND ↻<');
+  expect(landLeftHtml).toContain('aria-label="Switch to landscape counter-clockwise"');
+  const landRightHtml = renderToString(() => (
+    <OrientationToggle value="landscape-right" onChange={() => {}} />
+  ));
+  expect(landRightHtml).toContain('>LAND ↺<');
+  expect(landRightHtml).toContain('aria-label="Switch to portrait"');
 });
 
 test('controller viewport, landscape name input, and in-match bars prevent iOS zoom clipping and shrink', () => {

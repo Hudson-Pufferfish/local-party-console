@@ -200,15 +200,10 @@ input {
   font-size: 12px;
 }
 
-.orient-toggle {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
 .orient-btn {
+  flex-shrink: 0;
   margin: 0;
-  padding: 7px 6px;
+  padding: 6px 8px;
   border: 2.5px solid var(--ink, #111111);
   background: #ffffff;
   color: var(--ink, #111111);
@@ -217,7 +212,7 @@ input {
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
@@ -228,23 +223,10 @@ input {
   -webkit-tap-highlight-color: transparent;
 }
 
-.orient-btn[data-active='true'] {
-  background: var(--player-color, var(--accent, var(--theme-yellow)));
-  color: var(--player-ink, var(--ink, #111111));
+.orient-btn:active {
   transform: translate3d(0, 3px, 0);
   box-shadow: 0px 0px 0px #111111;
   transition: transform 35ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.orient-btn:disabled {
-  cursor: default;
-  box-shadow: 0px 0px 0px #111111;
-  opacity: 0.55;
-}
-
-.orient-btn:disabled:not([data-active='true']) {
-  background: #f4f1ea;
-  transform: none;
 }
 
 .orient-btn:focus-visible {
@@ -407,7 +389,7 @@ input {
 
 .stage[data-orientation='landscape'] .top-bar {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 6px;
 }
@@ -438,13 +420,8 @@ input {
   letter-spacing: 0.08em;
 }
 
-.stage[data-orientation='landscape'] .orient-toggle {
-  grid-template-columns: repeat(3, auto);
-  gap: 4px;
-}
-
 .stage[data-orientation='landscape'] .orient-btn {
-  padding: 5px 6px;
+  padding: 5px 7px;
   font-size: 9.5px;
 }
 
