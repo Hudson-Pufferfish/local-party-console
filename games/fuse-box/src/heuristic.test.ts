@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import { FUSE_BOX_CONSTANTS as C, FUSE_BUTTON, FUSE_HEADER, FUSE_PHASE } from './constants.ts';
-import { writeHeuristic } from './heuristic.ts';
+import { createBotFill } from '@shared/engine/participants';
+import {
+  FUSE_BOX_CONSTANTS as C,
+  FUSE_BUTTON,
+  FUSE_FLAG,
+  FUSE_HEADER,
+  FUSE_PHASE,
+  FUSE_PLAYER_OFFSET,
+} from './constants.ts';
+import { levelsForMask, standbyBotLevel, writeHeuristic } from './heuristic.ts';
 import { createFuseBoxSimulation } from './simulation.ts';
+import { playerBase } from './state.ts';
 
 describe('fuse-box heuristic bot', () => {
   test('writes valid zeroed output during countdown or when eliminated', () => {
@@ -41,5 +50,23 @@ describe('fuse-box heuristic bot', () => {
       sim.step(dt);
     }
     expect(moved).toBe(true);
+    expect((sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.flags]! | 0) & FUSE_FLAG.alive).not.toBe(0);
+  });
+
+  test('B5: standbyBotLevel takes over AWAY human and hands back on reconnect', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], { seed: 42 });
+    const dt = 1 / C.stepHz;
+    for (let i = 0; i < C.stepHz * 3.1; i += 1) sim.step(dt);
+
+    const botFill = createBotFill(writeHeuristic, levelsForMask, standbyBotLevel);
+    botFill.arm(new Uint8Array(C.maxPlayers));
+    expect(botFill.fill(0, sim)).toBe(false);
+
+    sim.setConnectedMask(0b10);
+    expect(botFill.fill(0, sim)).toBe(true);
+
+    sim.setConnectedMask(0b11);
+    expect(botFill.fill(0, sim)).toBe(false);
   });
 });

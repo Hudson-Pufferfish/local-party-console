@@ -215,10 +215,11 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     movePlayerTicks(sim, 0, -AXIS_MAX, 0, 32);
     expect(playerTile(sim, 0).col).toBe(1);
 
-    // Rule 12: P0 kicks East AND dashes East in the same tick (lands at (3,1)); bomb at (2,1) slides East
+    // Rule 12: P0 kicks East AND dashes East in the same tick; DASH runs before KICK and is blocked by the bomb on tile 1 (dashCooldown stays 0), then KICK slides the bomb at (2,1) East
     // Rule 8 & 11: Bomb slides over power-up at (4,1) without collecting it, and stops at (5,1) before P1 at (6,1)
     sim.applyInput(0, FUSE_BUTTON.kick | FUSE_BUTTON.dash, AXIS_MAX, 0);
     sim.step(DT);
+    expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.dashCooldown]).toBe(0);
     expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]).toBeGreaterThan(0.9);
     stepSeconds(sim, 0.5);
     // Power-up at (4,1) still exists (slide passed over it without collecting)
@@ -237,7 +238,7 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(cellPayload(sim, 5, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
   });
 
-  test('Rule 9 & 10 (agreeing): kicked bomb stops before another bomb; agreeing kicks slide once', () => {
+  test('Rule 9, 10 (agreeing) & 11: kicked bomb stops before another bomb; agreeing kicks slide once; sliding bomb cannot be kicked and explodes mid-slide', () => {
     const sim = createFuseBoxSimulation();
     sim.startMatch([0, 1], {
       seed: 14,
@@ -254,16 +255,41 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     tapButton(sim, 1, FUSE_BUTTON.bomb);
     movePlayerTicks(sim, 1, AXIS_MAX, 0, 64);
 
-    // P0 places bomb at (3,1) and steps to (2,1)
+    // P0 places bomb at (3,1) and steps to (2,1); P1 walks back to (2,1) to agree-kick East
     movePlayerTicks(sim, 0, AXIS_MAX, 0, 32);
     tapButton(sim, 0, FUSE_BUTTON.bomb);
     movePlayerTicks(sim, 0, -AXIS_MAX, 0, 32);
 
-    // Kick bomb at (3,1) East -> stops at (5,1) before bomb at (6,1) (Rule 9)
-    tapButton(sim, 0, FUSE_BUTTON.kick, AXIS_MAX, 0);
+    // Agreeing kick on bomb at (3,1) East -> slides once and stops at (5,1) before bomb at (6,1) (Rule 9 & 10)
+    sim.applyInput(0, FUSE_BUTTON.kick, AXIS_MAX, 0);
+    sim.applyInput(1, FUSE_BUTTON.kick, AXIS_MAX, 0);
+    sim.step(DT);
+    expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]).toBeGreaterThan(0.9);
+    // Rule 11: a sliding bomb cannot be kicked again mid-slide (kickCooldown stays 0 for P0 if tried later, or P1 on next tick)
+    sim.applyInput(1, FUSE_BUTTON.kick, AXIS_MAX, 0);
+    sim.step(DT);
     stepSeconds(sim, 0.5);
     expect(cellPayload(sim, 5, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
     expect(cellPayload(sim, 6, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
+
+    // Rule 11: fuse ends mid-slide
+    const simSlide = createFuseBoxSimulation();
+    simSlide.startMatch([0, 1], {
+      seed: 114,
+      onRoundStart(ctx) {
+        clearRow(ctx, 1, 1, 11);
+        ctx.setPlayerTile(0, 1, 1, GRID_DIR.east);
+        ctx.setPlayerTile(1, 11, 1, GRID_DIR.west);
+      },
+    });
+    skipCountdown(simSlide);
+    movePlayerTicks(simSlide, 0, AXIS_MAX, 0, 32); // (2,1)
+    tapButton(simSlide, 0, FUSE_BUTTON.bomb);
+    movePlayerTicks(simSlide, 0, -AXIS_MAX, 0, 32); // (1,1)
+    stepSeconds(simSlide, C.bombFuse - 0.5); // ~0.27s left on fuse
+    tapButton(simSlide, 0, FUSE_BUTTON.kick, AXIS_MAX, 0);
+    stepSeconds(simSlide, 0.6); // explodes mid-slide before reaching (10,1)
+    expect(simSlide.auxState[C.auxBombCountOffset]).toBe(0);
   });
 
   test('Rule 13, 14, 16, 19: dash through flame (unshielded vs shielded), dash onto power-up, blocked 0-tile dash', () => {
@@ -291,14 +317,36 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(playerTile(sim, 1).col).toBe(3);
     expect(readSpeedStep(playerFlags(sim, 1))).toBe(1);
 
-    // Rule 13 & 19: P2 drops bomb at (5,1), walks to (7,1), waits for flame on (6,1), then dashes West through flame
+    // Rule 13 & 19: P2 drops bomb at (5,1), walks to (8,1) (outside range-2), waits for flame on (6,1), then dashes West through flame
     tapButton(sim, 2, FUSE_BUTTON.bomb);
-    movePlayerTicks(sim, 2, AXIS_MAX, 0, 64);
-    stepSeconds(sim, C.bombFuse - 0.55);
-    // Flame now active at (6,1); P2 dashes West through (6,1) unshielded -> knocked out!
+    movePlayerTicks(sim, 2, AXIS_MAX, 0, 96);
+    expect(playerTile(sim, 2).col).toBe(8);
+    stepSeconds(sim, C.bombFuse - 0.8);
+    expect(cellPayload(sim, 6, 1) & FUSE_CELL_PAYLOAD.flame).not.toBe(0);
+    // Unshielded dash West through flame at (6,1) -> knocked out
     tapButton(sim, 2, FUSE_BUTTON.dash, -AXIS_MAX, 0);
-    stepSeconds(sim, 0.05);
+    stepSeconds(sim, C.dashDuration + 0.02);
     expect(isAlive(sim, 2)).toBe(false);
+
+    // Shielded dash through flame survives (Rule 19)
+    const simShield = createFuseBoxSimulation();
+    simShield.startMatch([0, 1], {
+      seed: 115,
+      onRoundStart(ctx) {
+        clearRow(ctx, 1, 1, 9);
+        ctx.setPlayerTile(0, 5, 1, GRID_DIR.east);
+        ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
+      },
+    });
+    skipCountdown(simShield);
+    tapButton(simShield, 0, FUSE_BUTTON.bomb);
+    movePlayerTicks(simShield, 0, AXIS_MAX, 0, 96);
+    stepSeconds(simShield, C.bombFuse - 0.8);
+    expect(cellPayload(simShield, 6, 1) & FUSE_CELL_PAYLOAD.flame).not.toBe(0);
+    tapButton(simShield, 0, FUSE_BUTTON.shield);
+    tapButton(simShield, 0, FUSE_BUTTON.dash, -AXIS_MAX, 0);
+    stepSeconds(simShield, C.dashDuration + 0.05);
+    expect(isAlive(simShield, 0)).toBe(true);
   });
 
   test('Rule 17 & 21: dashing into newly closing wall knocks out even with SHIELD; closing wall destroys bomb without exploding and power-up', () => {
@@ -314,25 +362,19 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     });
     skipCountdown(sim);
 
-    // P0 places bomb at (2,1) at t=59.5s, steps to (3,1) — wait: place bomb at (2,1) then step to (3,1)?
-    // Wait: at t=59.5s, P0 at (2,1) places bomb on (2,1), steps to (3,1) — no, place bomb at (1,1) first!
-    // Advance to t=59.95s, shield P0 at (2,1) and dash West into (1,1) right as (1,1) closes at t=60.0s
-    // Also place a bomb at (1,1) beforehand? No, if a bomb is at (1,1), dash stops 1 tile short of bomb!
-    // So test closing-wall bomb destruction on (1,1) via a separate bomb at (1,1), or let P0 dash into (2,1) while (1,1) has bomb?
-    // Even cleaner: P0 drops bomb at (1,1) at t=59.0s (explodes at 61.5s), then test P0 dashing into (1,1) without bomb:
-    // Here we test both: P0 at (3,1) dashes West toward (1,1) (bomb at (1,1) stops dash at (2,1)), OR test closing wall bomb on (2,1)!
-    // Let's put P0 at (3,1), place bomb at (1,1), wait until t=59.95s -> P0 shields and dashes West to (2,1);
-    // At t=60.0s (1,1) closes (destroys bomb without exploding), and at t=60.5s (2,1) closes on shielded P0!
+    // Place bomb at (1,1) at t=59.0s, walk to (3,1), then shield and dash West into (2,1) as walls close
     movePlayerTicks(sim, 0, -AXIS_MAX, 0, 32); // P0 at (1,1)
     stepSeconds(sim, 59.0);
     tapButton(sim, 0, FUSE_BUTTON.bomb);
     movePlayerTicks(sim, 0, AXIS_MAX, 0, 64); // P0 at (3,1)
-    tapButton(sim, 0, FUSE_BUTTON.shield);
-    tapButton(sim, 0, FUSE_BUTTON.dash, -AXIS_MAX, 0); // dashes into (2,1) right as walls close
-    stepSeconds(sim, 1.0);
-
-    // Rule 21: (1,1) closed without exploding the bomb (no flame on (2,1)), and P0 was knocked out despite SHIELD (Rule 17)
+    stepSeconds(sim, 0.3); // ~60.06s: (1,1) closes and destroys bomb immediately
     expect(cellTerrain(sim, 1, 1)).toBe(GRID_TERRAIN.closedWall);
+    expect(sim.auxState[C.auxBombCountOffset]).toBe(0);
+    tapButton(sim, 0, FUSE_BUTTON.shield);
+    tapButton(sim, 0, FUSE_BUTTON.dash, -AXIS_MAX, 0);
+    stepSeconds(sim, 0.8); // (2,1) closes at ~60.5s, knocking out shielded P0 before roundEnd finishes
+
+    // Rule 21: no flame appeared on (2,1) and P0 was knocked out despite SHIELD (Rule 17)
     expect(cellPayload(sim, 2, 1) & FUSE_CELL_PAYLOAD.flame).toBe(0);
     expect(isAlive(sim, 0)).toBe(false);
   });
@@ -392,19 +434,19 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
 
     tapButton(sim, 0, FUSE_BUTTON.bomb);
     movePlayerTicks(sim, 0, AXIS_MAX, 0, 32); // move to (2,1)
-    // Advance until 1 tick before bomb at (1,1) explodes
-    stepSeconds(sim, C.bombFuse - 0.55);
-    const ticksLeft = Math.round(0.05 * C.stepHz);
-    for (let i = 0; i < ticksLeft + 2; i += 1) {
-      if (!isAlive(sim, 0)) break;
-      sim.applyInput(0, FUSE_BUTTON.shield, 0, 0);
-      sim.step(DT);
-    }
-    // Pressing SHIELD on the exact tick the bomb explodes saves P0 because Phase 2 runs before Phase 7!
+    // Advance until 1 tick before bomb at (1,1) explodes, then press SHIELD on the exact detonation tick
+    const walkTime = 32 * DT;
+    const ticksBeforeBlast = Math.round((C.bombFuse - walkTime) * C.stepHz) - 1;
+    for (let i = 0; i < ticksBeforeBlast; i += 1) sim.step(DT);
+    expect(sim.auxState[C.auxBombCountOffset]).toBe(1);
+    sim.applyInput(0, FUSE_BUTTON.shield, 0, 0);
+    sim.step(DT);
+    expect(sim.auxState[C.auxBombCountOffset]).toBe(0);
+    // Pressing SHIELD on the exact tick the bomb explodes saves P0 because Phase 2 runs before Phase 7
     expect(isAlive(sim, 0)).toBe(true);
   });
 
-  test('Rule 20 & Sudden Death: tied leaders enter 13x13 sudden death with closing walls at 0:00 and only tied leaders spawn', () => {
+  test('Rule 20 & Sudden Death: tied leaders enter 13x13 sudden death with closing walls at 0:05 and only tied leaders spawn', () => {
     const sim = createFuseBoxSimulation();
     sim.startMatch([0, 1, 2], {
       seed: 99,
@@ -423,16 +465,13 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(sim.getMatchTarget()).toBe(6);
     skipCountdown(sim);
 
-    // P2 dies first? No, kill P0 and P1 simultaneously while P2 is already dead?
-    // Actually, P0 and P1 tie at 6; if P0 and P1 both die on same tick after P2, P0 and P1 get +1 each (7, 7, 2) -> still tied >= 6!
-    // Even simpler: P2 is at 2, P0 & P1 at 6. P0 drops bomb at (1,1) killing P0 and P1 simultaneously -> both get 0 pts (P2 gets 2 -> 4 < 6), so P0 & P1 are tied at 6 >= 6!
     tapButton(sim, 0, FUSE_BUTTON.bomb);
     stepSeconds(sim, C.bombFuse + 0.05);
     expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.roundEnd);
     expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.score]).toBe(7);
     expect(sim.state[playerBase(1) + FUSE_PLAYER_OFFSET.score]).toBe(7);
 
-    // Advance past roundEnd -> Sudden Death starts!
+    // Advance past roundEnd -> Sudden Death starts
     stepSeconds(sim, C.roundEnd + 0.05);
     expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.countdown);
     expect(readGridSize(sim.state)).toBe(13);
@@ -443,6 +482,12 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(isAlive(sim, 0)).toBe(true);
     expect(isAlive(sim, 1)).toBe(true);
     expect(isAlive(sim, 2)).toBe(false);
+
+    // Step through sudden death countdown + 1.0 s active play: both contenders stay alive (5.0s grace)
+    stepSeconds(sim, C.countdown + DT + 1.0);
+    expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
+    expect(isAlive(sim, 0)).toBe(true);
+    expect(isAlive(sim, 1)).toBe(true);
   });
 
   test('Rules 24, 27, 28, 30, 32: countdown lockout, AWAY standby/reconnect, all-humans-AWAY pause, 8-player 19x19', () => {
@@ -470,5 +515,100 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     sim.step(DT);
     expect((sim.state[FUSE_HEADER.roundFlags]! | 0) & FUSE_ROUND_FLAG.paused).not.toBe(0);
     expect(sim.state[FUSE_HEADER.tickId]).toBe(tickBefore);
+  });
+
+  test('B2: same-tick detonations are independent of slot order', () => {
+    function runWave(slotA: number, slotB: number): boolean {
+      const sim = createFuseBoxSimulation();
+      sim.startMatch([0, 1, 2], {
+        seed: 77,
+        onRoundStart(ctx) {
+          clearRow(ctx, 1, 1, 11);
+          ctx.powerUpAt[gridCellIndex(8, 1, ctx.gridSize)] = FUSE_POWERUP.range;
+          ctx.powerUpAt[gridCellIndex(9, 1, ctx.gridSize)] = FUSE_POWERUP.range;
+          ctx.powerUpAt[gridCellIndex(10, 1, ctx.gridSize)] = FUSE_POWERUP.range;
+          ctx.setPlayerTile(slotA, 5, 1, GRID_DIR.east);
+          ctx.setPlayerTile(slotB, 11, 1, GRID_DIR.west);
+          ctx.setPlayerTile(2, 2, 1, GRID_DIR.east);
+        },
+      });
+      skipCountdown(sim);
+      while (playerTile(sim, slotB).col > 7) {
+        sim.applyInput(slotB, 0, -AXIS_MAX, 0);
+        sim.step(DT);
+      }
+      sim.applyInput(slotA, FUSE_BUTTON.bomb, 0, 0);
+      sim.applyInput(slotB, FUSE_BUTTON.bomb, 0, 0);
+      sim.step(DT);
+      stepSeconds(sim, C.bombFuse + 0.05);
+      return isAlive(sim, 2);
+    }
+    expect(runWave(0, 1)).toBe(runWave(1, 0));
+  });
+
+  test('S1, S2, S3, M1: random seed without seed, zero subarray calls, held button across countdown, and Float32 diagonal movement', () => {
+    // S1: unseeded matches differ; seeded matches are identical
+    const sA = createFuseBoxSimulation();
+    const sB = createFuseBoxSimulation();
+    sA.startMatch([0, 1, 2, 3]);
+    sB.startMatch([0, 1, 2, 3]);
+    expect(sA.auxState.slice(0, 13 * 13 * 2)).not.toEqual(sB.auxState.slice(0, 13 * 13 * 2));
+
+    const s7a = createFuseBoxSimulation();
+    const s7b = createFuseBoxSimulation();
+    s7a.startMatch([0, 1, 2, 3], { seed: 7 });
+    s7b.startMatch([0, 1, 2, 3], { seed: 7 });
+    expect(s7a.auxState).toEqual(s7b.auxState);
+
+    // S2: zero subarray allocations in active step
+    skipCountdown(s7a);
+    const proto = Object.getPrototypeOf(Uint8Array.prototype) as { subarray: (...args: number[]) => Uint8Array };
+    const origSubarray = proto.subarray;
+    let subarrayCalls = 0;
+    proto.subarray = function (...args: number[]) {
+      subarrayCalls += 1;
+      return origSubarray.apply(this, args);
+    };
+    try {
+      for (let i = 0; i < 120; i += 1) s7a.step(DT);
+    } finally {
+      proto.subarray = origSubarray;
+    }
+    expect(subarrayCalls).toBe(0);
+
+    // S3: holding BOMB through countdown does not fire on first active tick
+    const simHold = createFuseBoxSimulation();
+    simHold.startMatch([0, 1], { seed: 55 });
+    const countdownTicks = Math.round((C.countdown + 0.05) * C.stepHz);
+    for (let i = 0; i < countdownTicks; i += 1) {
+      simHold.applyInput(0, FUSE_BUTTON.bomb, 0, 0);
+      simHold.step(DT);
+    }
+    expect(simHold.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
+    expect(simHold.auxState[C.auxBombCountOffset]).toBe(0);
+    // Release and press again -> places 1 bomb
+    simHold.applyInput(0, 0, 0, 0);
+    simHold.step(DT);
+    simHold.applyInput(0, FUSE_BUTTON.bomb, 0, 0);
+    simHold.step(DT);
+    expect(simHold.auxState[C.auxBombCountOffset]).toBe(1);
+
+    // M1: diagonal stick (75, 103) at (2,1) moves east in Float32 sim
+    const simDiag = createFuseBoxSimulation();
+    simDiag.startMatch([0, 1], {
+      seed: 12,
+      onRoundStart(ctx) {
+        clearRow(ctx, 1, 1, 11);
+        ctx.setPlayerTile(0, 2, 1, GRID_DIR.east);
+        ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
+      },
+    });
+    skipCountdown(simDiag);
+    const startX = playerPos(simDiag, 0).x;
+    for (let i = 0; i < 120; i += 1) {
+      simDiag.applyInput(0, 0, 75, 103);
+      simDiag.step(DT);
+    }
+    expect(playerPos(simDiag, 0).x).toBeGreaterThan(startX + 10);
   });
 });

@@ -28,6 +28,8 @@ const BOMB_FALLBACK = '#E10600';
 const SPARK_FALLBACK = '#FFE14D';
 const READY_FALLBACK = '#00C853';
 
+const PLAYER_HEX = PLAYER_COLORS.map((c) => Number.parseInt(c.slice(1), 16));
+
 function parseColor(hex: string): number {
   return Number.parseInt(hex.replace('#', ''), 16) || 0x111111;
 }
@@ -155,12 +157,12 @@ export function createFuseBoxRenderer(
     if (aux !== null) {
       const bombCount = Math.min(C.maxBombs, aux[C.auxBombCountOffset] ?? 0);
       for (let i = 0; i < bombCount; i += 1) {
-        const bBase = C.auxBombListOffset + i * 4;
+        const bBase = C.auxBombListOffset + i * C.auxBombStride;
         const owner = aux[bBase] ?? 0;
         const fuseByte = aux[bBase + 1] ?? 255;
         const bx = ((aux[bBase + 2] ?? 128) / 255) * C.arenaSize;
         const by = ((aux[bBase + 3] ?? 128) / 255) * C.arenaSize;
-        const ownerColor = parseColor(PLAYER_COLORS[owner % PLAYER_COLORS.length] ?? '#E10600');
+        const ownerColor = PLAYER_HEX[owner % PLAYER_HEX.length] ?? 0xe10600;
         const pulse = 1 + 0.16 * Math.sin((1 - fuseByte / 255) * Math.PI * 10);
         const r = cellSize * 0.3 * pulse;
 
@@ -183,7 +185,7 @@ export function createFuseBoxRenderer(
       const sx = (state[base + FUSE_PLAYER_OFFSET.x] ?? 0) + C.halfArena;
       const sy = (state[base + FUSE_PLAYER_OFFSET.y] ?? 0) + C.halfArena;
       const facing = ((state[base + FUSE_PLAYER_OFFSET.facing] ?? 0) | 0) & 3;
-      const color = parseColor(PLAYER_COLORS[slot % PLAYER_COLORS.length] ?? '#111111');
+      const color = PLAYER_HEX[slot % PLAYER_HEX.length] ?? 0x111111;
       const r = cellSize * 0.34;
 
       // Dash streak

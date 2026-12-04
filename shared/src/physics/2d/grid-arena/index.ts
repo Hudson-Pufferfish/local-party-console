@@ -1,13 +1,13 @@
-export {
-  GRID_DIR,
-  GRID_TERRAIN,
-  type GridArenaConfig,
-  type GridCardinalDir,
-  type GridCellCoord,
-  type GridLaneMoveOut,
-  type GridRayHitReason,
-  type GridSpawnPocket,
-  type GridTerrain,
+export { GRID_DIR, GRID_TERRAIN } from './types.ts';
+export type {
+  GridArenaConfig,
+  GridBoardOptions,
+  GridCardinalDir,
+  GridCellCoord,
+  GridLaneMoveOut,
+  GridRayHitReason,
+  GridSpawnPocket,
+  GridTerrain,
 } from './types.ts';
 export {
   gridCellIndex,
@@ -34,4 +34,9 @@ export {
   gridGenerateBoard,
   gridShuffle,
 } from './spawns.ts';
-export { gridPackAux, gridReadAuxPayload, gridReadAuxTerrain } from './aux-pack.ts';
+export {
+  gridPackAux,
+  gridReadAuxPayload,
+  gridReadAuxTerrain,
+  gridUnpackAux,
+} from './aux-pack.ts';

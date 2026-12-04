@@ -7,7 +7,7 @@ export function gridWorldToCell(
   cellCount: number,
 ): number {
   const raw = Math.floor((worldCoord + halfArena) / cellSize);
-  if (raw <= 0) return 0;
+  if (!(raw > 0)) return 0;
   if (raw >= cellCount - 1) return cellCount - 1;
   return raw;
 }

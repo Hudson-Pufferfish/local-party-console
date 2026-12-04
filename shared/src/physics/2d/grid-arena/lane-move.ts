@@ -12,6 +12,8 @@ export const GRID_DIR_DY = new Int8Array([-1, 0, 1, 0]);
 
 const DEFAULT_CORNER_ASSIST = 0.45;
 const LANE_ALIGN_THRESHOLD = 0.35;
+const SECONDARY_AXIS_RATIO = 0.3;
+const MOVE_EPSILON = 1e-3;
 
 export function gridCardinalNeighbour(
   col: number,
@@ -49,33 +51,18 @@ function moveToward(current: number, target: number, maxDelta: number): number {
   return current + Math.sign(diff) * maxDelta;
 }
 
-/**
- * Advance a player along grid lanes with smooth corner assist around pillars.
- * Mutates `out` in place with zero heap allocations.
- */
-export function gridMoveAlongLane(
+function laneStep(
   x: number,
   y: number,
-  axisX: number,
-  axisY: number,
-  speed: number,
-  dt: number,
+  dir: GridCardinalDir,
+  stepDist: number,
   config: GridArenaConfig,
   isBlocked: (col: number, row: number, fromCol: number, fromRow: number) => boolean,
   out: GridLaneMoveOut,
-  cornerAssistTolerance = DEFAULT_CORNER_ASSIST,
+  cornerAssistTolerance: number,
 ): void {
-  const dir = gridDominantAxisDir(axisX, axisY);
-  if (dir === GRID_DIR.none) {
-    out.x = x;
-    out.y = y;
-    out.moved = false;
-    return;
-  }
-
   out.facing = dir;
   const { cols, rows, cellSize, halfArena } = config;
-  const stepDist = speed * dt;
   const curCol = gridWorldToCell(x, halfArena, cellSize, cols);
   const curRow = gridWorldToCell(y, halfArena, cellSize, rows);
   const centerX = gridCellToWorld(curCol, halfArena, cellSize);
@@ -120,11 +107,11 @@ export function gridMoveAlongLane(
           nextY = moveToward(y, adjY, stepDist);
         }
       }
-      // Clamp against the blocked tile boundary at centerX
-      if ((dx > 0 && nextX < centerX) || (dx < 0 && nextX > centerX)) {
+      // Clamp against the blocked tile boundary at centerX; keep x if already past center
+      if ((dx > 0 && x < centerX) || (dx < 0 && x > centerX)) {
         nextX = moveToward(x, centerX, stepDist);
       } else {
-        nextX = dx > 0 ? Math.min(x, centerX) : Math.max(x, centerX);
+        nextX = x;
       }
     }
   } else {
@@ -162,10 +149,10 @@ export function gridMoveAlongLane(
           nextX = moveToward(x, adjX, stepDist);
         }
       }
-      if ((dy > 0 && nextY < centerY) || (dy < 0 && nextY > centerY)) {
+      if ((dy > 0 && y < centerY) || (dy < 0 && y > centerY)) {
         nextY = moveToward(y, centerY, stepDist);
       } else {
-        nextY = dy > 0 ? Math.min(y, centerY) : Math.max(y, centerY);
+        nextY = y;
       }
     }
   }
@@ -177,7 +164,49 @@ export function gridMoveAlongLane(
   if (nextY < minBound) nextY = minBound;
   if (nextY > maxBound) nextY = maxBound;
 
-  out.moved = nextX !== x || nextY !== y;
+  out.moved = Math.abs(nextX - x) > MOVE_EPSILON || Math.abs(nextY - y) > MOVE_EPSILON;
   out.x = nextX;
   out.y = nextY;
+}
+
+/**
+ * Advance a player along grid lanes with smooth corner assist around pillars.
+ * Mutates `out` in place with zero heap allocations.
+ */
+export function gridMoveAlongLane(
+  x: number,
+  y: number,
+  axisX: number,
+  axisY: number,
+  speed: number,
+  dt: number,
+  config: GridArenaConfig,
+  isBlocked: (col: number, row: number, fromCol: number, fromRow: number) => boolean,
+  out: GridLaneMoveOut,
+  cornerAssistTolerance = DEFAULT_CORNER_ASSIST,
+): void {
+  const dir = gridDominantAxisDir(axisX, axisY);
+  if (dir === GRID_DIR.none) {
+    out.x = x;
+    out.y = y;
+    out.moved = false;
+    return;
+  }
+
+  const stepDist = speed * dt;
+  laneStep(x, y, dir, stepDist, config, isBlocked, out, cornerAssistTolerance);
+  if (out.moved) return;
+
+  // Dominant direction blocked and no corner assist: a diagonal stick still means the minor direction.
+  const ax = Math.abs(axisX);
+  const ay = Math.abs(axisY);
+  const major = ax >= ay ? ax : ay;
+  const minor = ax >= ay ? ay : ax;
+  if (minor < major * SECONDARY_AXIS_RATIO) return;
+
+  const facing = out.facing;
+  const secondary: GridCardinalDir =
+    ax >= ay ? (axisY > 0 ? GRID_DIR.south : GRID_DIR.north) : (axisX > 0 ? GRID_DIR.east : GRID_DIR.west);
+  laneStep(x, y, secondary, stepDist, config, isBlocked, out, cornerAssistTolerance);
+  if (!out.moved) out.facing = facing;
 }

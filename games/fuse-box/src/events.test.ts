@@ -28,4 +28,30 @@ describe('fuse-box events', () => {
     expect(rehydrate.some((e) => e.type === PAD_STATE_TYPE)).toBe(true);
     expect(rehydrate.some((e) => e.type === 'fuse:hud')).toBe(true);
   });
+
+  test('B4: paused simulation does not spam events or reset roundNumber', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2, 3], { seed: 9 });
+    const diff = createFuseBoxEventsDiff();
+    const prev = new Float32Array(sim.state);
+    const dt = 1 / C.stepHz;
+    for (let i = 0; i < 400; i += 1) {
+      sim.step(dt);
+      diff(prev, sim.state, sim.getMatchTarget());
+      prev.set(sim.state);
+    }
+
+    sim.setConnectedMask(0);
+    sim.step(dt);
+    diff(prev, sim.state, sim.getMatchTarget());
+    prev.set(sim.state);
+
+    let pausedEvents = 0;
+    for (let i = 0; i < 60; i += 1) {
+      sim.step(dt);
+      pausedEvents += diff(prev, sim.state, sim.getMatchTarget()).length;
+      prev.set(sim.state);
+    }
+    expect(pausedEvents).toBe(0);
+  });
 });

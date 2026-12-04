@@ -78,6 +78,7 @@ export function buildFuseRehydrateEvents(
       range: readFlameRange(flags),
       speed: readSpeedStep(flags),
       alive: (flags & FUSE_FLAG.alive) !== 0,
+      watching: (flags & FUSE_FLAG.contender) === 0,
       score: Math.round(state[base + FUSE_PLAYER_OFFSET.score] ?? 0),
     }),
     buildFuseStateEnvelope(state),
@@ -100,7 +101,7 @@ export function createFuseBoxEventsDiff(): (
   ): Envelope[] {
     const prevTick = prev[FUSE_HEADER.tickId] ?? 0;
     const nextTick = next[FUSE_HEADER.tickId] ?? 0;
-    if (prevTick === 0 || nextTick <= prevTick) {
+    if (prevTick === 0 || nextTick < prevTick) {
       roundNumber = 0;
       lastDisabled.fill(-1);
       lastHudHash.fill(-1);
@@ -147,7 +148,13 @@ export function createFuseBoxEventsDiff(): (
       const maxBombs = readBombMax(nf);
       const range = readFlameRange(nf);
       const speed = readSpeedStep(nf);
-      const hudHash = carry | (maxBombs << 4) | (range << 8) | (speed << 12) | ((nf & FUSE_FLAG.alive) << 16);
+      const hudHash =
+        carry
+        | (maxBombs << 4)
+        | (range << 8)
+        | (speed << 12)
+        | ((nf & FUSE_FLAG.alive) << 16)
+        | ((nf & FUSE_FLAG.contender) << 12);
       if (hudHash !== lastHudHash[slot]) {
         lastHudHash[slot] = hudHash;
         events.push(
@@ -158,6 +165,7 @@ export function createFuseBoxEventsDiff(): (
             range,
             speed,
             alive: (nf & FUSE_FLAG.alive) !== 0,
+            watching: (nf & FUSE_FLAG.contender) === 0,
             score: Math.round(next[base + FUSE_PLAYER_OFFSET.score] ?? 0),
           }),
         );

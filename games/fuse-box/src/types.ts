@@ -19,6 +19,7 @@ export interface FuseStartRoster {
   readonly botMask?: Uint8Array;
   readonly botLevels?: Uint8Array;
   readonly seed?: number;
+  /** @internal test seam */
   readonly onRoundStart?: (ctx: FuseRoundSetupContext) => void;
 }
 

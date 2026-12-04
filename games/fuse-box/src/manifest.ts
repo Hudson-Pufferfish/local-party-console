@@ -18,8 +18,8 @@ export const FUSE_BOX_MANIFEST: GameManifest = {
     preset: 'stick-diamond',
     buttons: [
       { bit: 0, glyph: 'A', label: 'BOMB', kind: 'tap', hapticMs: 15 },
-      { bit: 1, glyph: 'B', label: 'KICK', kind: 'tap', cooldownMs: 1000, hapticMs: 15 },
-      { bit: 2, glyph: 'X', label: 'DASH', kind: 'tap', cooldownMs: 4000, hapticMs: 20 },
+      { bit: 1, glyph: 'B', label: 'KICK', kind: 'tap', hapticMs: 15 },
+      { bit: 2, glyph: 'X', label: 'DASH', kind: 'tap', hapticMs: 20 },
       { bit: 3, glyph: 'Y', label: 'SHIELD', kind: 'tap', cooldownMs: 10000, hapticMs: 25 },
     ],
   },

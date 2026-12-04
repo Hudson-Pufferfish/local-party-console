@@ -16,6 +16,7 @@ import {
   gridReadAuxTerrain,
   gridWalkCrossRays,
   gridWorldToCell,
+  type GridTerrain,
 } from '@shared/physics/2d';
 import {
   FUSE_BOX_CONSTANTS as C,
@@ -45,6 +46,32 @@ const payloadBuf = new Uint8Array(MAX_CELLS);
 const bfsDist = new Int16Array(MAX_CELLS);
 const bfsFirstDir = new Int8Array(MAX_CELLS);
 const bfsQueue = new Uint16Array(MAX_CELLS);
+
+let rayN = 13;
+let rayFuseByte = 255;
+let rayMyCol = 0;
+let rayMyRow = 0;
+let rayMinFuse = 255;
+
+const rayTerrain = (c: number, r: number): GridTerrain =>
+  terrainBuf[gridCellIndex(c, r, rayN)] as GridTerrain;
+
+const rayOnTile = (c: number, r: number): void => {
+  const idx = gridCellIndex(c, r, rayN);
+  if (dangerMap[idx]! < 2) dangerMap[idx] = rayFuseByte < 80 ? 2 : 1;
+  if (c === rayMyCol && r === rayMyRow && rayFuseByte < rayMinFuse) {
+    rayMinFuse = rayFuseByte;
+  }
+};
+
+export function standbyBotLevel(state: Float32Array, slot: number): number {
+  if (slot !== (slot | 0) || slot < 0 || slot >= C.maxPlayers) return 0;
+  const flags = (state[playerBase(slot) + FUSE_PLAYER_OFFSET.flags] ?? 0) | 0;
+  const away = (flags & FUSE_FLAG.joined) !== 0
+    && (flags & FUSE_FLAG.isBot) === 0
+    && (flags & FUSE_FLAG.disconnected) !== 0;
+  return away ? C.standbyBotLevel : 0;
+}
 
 function steerDir(dir: number, slot: number, axisX: Int8Array, axisY: Int8Array): void {
   if (dir < 0 || dir > 3) {
@@ -146,12 +173,16 @@ export function writeHeuristic(
   const myCol = gridWorldToCell(myX, C.halfArena, cellSize, n);
   const myRow = gridWorldToCell(myY, C.halfArena, cellSize, n);
 
+  rayN = n;
+  rayMyCol = myCol;
+  rayMyRow = myRow;
   const bombCount = Math.min(C.maxBombs, auxState[C.auxBombCountOffset] ?? 0);
   for (let i = 0; i < bombCount; i += 1) {
-    const bBase = C.auxBombListOffset + i * 4;
+    const bBase = C.auxBombListOffset + i * C.auxBombStride;
     const fuseByte = auxState[bBase + 1] ?? 255;
     const bx = ((auxState[bBase + 2] ?? 128) / 255) * C.arenaSize - C.halfArena;
     const by = ((auxState[bBase + 3] ?? 128) / 255) * C.arenaSize - C.halfArena;
+    const bombRange = auxState[bBase + 4] || C.startRange;
     const bc = gridWorldToCell(bx, C.halfArena, cellSize, n);
     const br = gridWorldToCell(by, C.halfArena, cellSize, n);
     const bIdx = gridCellIndex(bc, br, n);
@@ -159,22 +190,10 @@ export function writeHeuristic(
     if (bc === myCol && br === myRow && fuseByte < minFuseOnMyTile) {
       minFuseOnMyTile = fuseByte;
     }
-    gridWalkCrossRays(
-      bc,
-      br,
-      4,
-      n,
-      n,
-      (c, r) => terrainBuf[gridCellIndex(c, r, n)] as 0 | 1 | 2 | 3,
-      null,
-      (c, r) => {
-        const idx = gridCellIndex(c, r, n);
-        if (dangerMap[idx]! < 2) dangerMap[idx] = fuseByte < 80 ? 2 : 1;
-        if (c === myCol && r === myRow && fuseByte < minFuseOnMyTile) {
-          minFuseOnMyTile = fuseByte;
-        }
-      },
-    );
+    rayFuseByte = fuseByte;
+    rayMinFuse = minFuseOnMyTile;
+    gridWalkCrossRays(bc, br, bombRange, n, n, rayTerrain, null, rayOnTile);
+    minFuseOnMyTile = rayMinFuse;
   }
 
   runBfsFrom(myCol, myRow, n);

@@ -17,7 +17,9 @@ import {
   gridWorldToCell,
   type GridCardinalDir,
   type GridLaneMoveOut,
+  type GridRayHitReason,
   type GridSpawnPocket,
+  type GridTerrain,
 } from '@shared/physics/2d';
 import {
   FUSE_BOX_CONSTANTS as C,
@@ -87,6 +89,13 @@ const LAYOUT: ArbiterSlotLayout = {
   scoreAt: (state, slot) => state[playerBase(slot) + FUSE_PLAYER_OFFSET.score] ?? 0,
 };
 
+function randomMatchSeed(): number {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    return crypto.getRandomValues(new Uint32Array(1))[0]!;
+  }
+  return C.defaultSeed;
+}
+
 export function createFuseBoxSimulation(): FuseSimulation {
   const state = new Float32Array(C.stateFloats);
   const auxState = new Uint8Array(C.auxBytes);
@@ -125,10 +134,37 @@ export function createFuseBoxSimulation(): FuseSimulation {
 
   const kickBombIdx = new Int16Array(C.maxPlayers);
   const kickDirs = new Int8Array(C.maxPlayers);
+  const waveIdx = new Int16Array(C.maxBombs);
+  const inWave = new Uint8Array(C.maxBombs);
 
   const scratchStick = createStickVec2();
   const moveOut: GridLaneMoveOut = { x: 0, y: 0, facing: GRID_DIR.south, moved: false };
   const gridCfg = { cols: 13, rows: 13, cellSize: C.arenaSize / 13, halfArena: C.halfArena };
+
+  let waveCount = 0;
+  let anyDetonated = false;
+  let rayN = 13;
+
+  const rayTerrain = (c: number, r: number): GridTerrain =>
+    terrain[gridCellIndex(c, r, rayN)] as GridTerrain;
+
+  const rayIsBomb = (c: number, r: number): boolean =>
+    bombAtCell[gridCellIndex(c, r, rayN)]! >= 0;
+
+  const rayOnTile = (col: number, row: number, reason: GridRayHitReason): void => {
+    const idx = gridCellIndex(col, row, rayN);
+    flameTimer[idx] = C.flameDuration;
+    powerUpAt[idx] = FUSE_POWERUP.none;
+    if (reason === 'soft') {
+      softBreakThisTick[idx] = 1;
+    } else if (reason === 'stopper') {
+      const hitBomb = bombAtCell[idx]!;
+      if (hitBomb >= 0 && bombs[hitBomb]!.active && inWave[hitBomb] === 0 && !bombs[hitBomb]!.ignited) {
+        bombs[hitBomb]!.ignited = true;
+        anyDetonated = true;
+      }
+    }
+  };
 
   let joinedCount = 0;
   let joinedHumanMask = 0;
@@ -218,11 +254,16 @@ export function createFuseBoxSimulation(): FuseSimulation {
       cellPayload[i] = p;
     }
 
-    // Telegraph next 3 closing wall tiles when active or within 2s of closing
+    // Telegraph closing wall tiles that close within the next 1.0 s (when within 2 s of closing)
     const roundElapsed = state[FUSE_HEADER.roundElapsed] ?? 0;
-    const warnStart = suddenDeathActive ? 0 : C.closingWallStart - 2.0;
+    const wallStart = suddenDeathActive ? C.suddenDeathWallStart : C.closingWallStart;
+    const warnStart = wallStart - 2.0;
+    const wallSpan = C.closingWallEnd - C.closingWallStart;
     if (roundElapsed >= warnStart) {
-      const limit = Math.min(spiralLength, spiralCursor + 3);
+      const limit = Math.min(
+        spiralLength,
+        Math.floor(((roundElapsed + 1.0 - wallStart) / wallSpan) * spiralLength) + 1,
+      );
       for (let k = spiralCursor; k < limit; k += 1) {
         const idx = gridCellIndex(spiralCols[k]!, spiralRows[k]!, n);
         cellPayload[idx] = (cellPayload[idx] ?? 0) | FUSE_CELL_PAYLOAD.telegraph;
@@ -239,15 +280,16 @@ export function createFuseBoxSimulation(): FuseSimulation {
         | FUSE_CELL_PAYLOAD.hasBomb
         | ((b.owner & 0x07) << FUSE_CELL_PAYLOAD.bombOwnerShift);
 
-      const outBase = C.auxBombListOffset + activeBombs * 4;
+      const outBase = C.auxBombListOffset + activeBombs * C.auxBombStride;
       auxState[outBase] = b.owner & 0x07;
       auxState[outBase + 1] = Math.max(0, Math.min(255, Math.round((b.fuse / C.bombFuse) * 255)));
       auxState[outBase + 2] = Math.max(0, Math.min(255, Math.round(((b.x + C.halfArena) / C.arenaSize) * 255)));
       auxState[outBase + 3] = Math.max(0, Math.min(255, Math.round(((b.y + C.halfArena) / C.arenaSize) * 255)));
+      auxState[outBase + 4] = b.range;
       activeBombs += 1;
     }
     auxState[C.auxBombCountOffset] = activeBombs;
-    gridPackAux(terrain.subarray(0, cells), cellPayload.subarray(0, cells), auxState, 2, 0);
+    gridPackAux(terrain, cellPayload, auxState, 2, 0, cells);
   }
 
   function isCellWalkBlocked(col: number, row: number, fromCol: number, fromRow: number): boolean {
@@ -282,6 +324,13 @@ export function createFuseBoxSimulation(): FuseSimulation {
     ch.axisX = 0;
     ch.axisY = 0;
     ch.buttons = 0;
+    ch.edge = 0;
+  }
+
+  function clearMotion(slot: number): void {
+    const ch = inputs[slot]!;
+    ch.axisX = 0;
+    ch.axisY = 0;
     ch.edge = 0;
   }
 
@@ -425,7 +474,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
     joinedCount = 0;
     joinedHumanMask = 0;
     roundIndex = 0;
-    matchSeed = roster?.seed ?? C.defaultSeed;
+    matchSeed = (roster?.seed ?? randomMatchSeed()) >>> 0;
     onRoundStartHook = roster?.onRoundStart;
 
     for (const slot of slots) {
@@ -459,7 +508,11 @@ export function createFuseBoxSimulation(): FuseSimulation {
 
     const phase = state[FUSE_HEADER.phaseEnum] ?? FUSE_PHASE.countdown;
     if (phase !== FUSE_PHASE.active || alive[playerIndex] === 0) {
-      clearChannel(playerIndex);
+      const ch = inputs[playerIndex]!;
+      ch.axisX = 0;
+      ch.axisY = 0;
+      ch.edge = 0;
+      ch.buttons = buttons;
       return;
     }
 
@@ -737,8 +790,8 @@ export function createFuseBoxSimulation(): FuseSimulation {
       }
     }
 
-    // Phase 5 & 6: Fuse countdown + same-tick chain explosions
-    let anyDetonated = false;
+    // Phase 5 & 6: Fuse countdown + order-independent same-tick chain waves
+    anyDetonated = false;
     for (let i = 0; i < C.maxBombs; i += 1) {
       const b = bombs[i]!;
       if (!b.active) continue;
@@ -751,47 +804,32 @@ export function createFuseBoxSimulation(): FuseSimulation {
 
     while (anyDetonated) {
       anyDetonated = false;
+      waveCount = 0;
       for (let i = 0; i < C.maxBombs; i += 1) {
         const b = bombs[i]!;
         if (!b.active || !b.ignited) continue;
         b.ignited = false;
-        const originCol = b.col;
-        const originRow = b.row;
-        const range = b.range;
-        destroyBombAtIndex(i);
-
-        const originIdx = gridCellIndex(originCol, originRow, n);
+        inWave[i] = 1;
+        waveIdx[waveCount++] = i;
+      }
+      rayN = n;
+      for (let k = 0; k < waveCount; k += 1) {
+        const b = bombs[waveIdx[k]!]!;
+        gridWalkCrossRays(b.col, b.row, b.range, n, n, rayTerrain, rayIsBomb, rayOnTile);
+      }
+      for (let k = 0; k < waveCount; k += 1) {
+        const i = waveIdx[k]!;
+        const b = bombs[i]!;
+        const originIdx = gridCellIndex(b.col, b.row, n);
         flameTimer[originIdx] = C.flameDuration;
         // Rule 22: flames destroy power-ups already on the floor
         powerUpAt[originIdx] = FUSE_POWERUP.none;
-
-        gridWalkCrossRays(
-          originCol,
-          originRow,
-          range,
-          n,
-          n,
-          (c, r) => terrain[gridCellIndex(c, r, n)] as 0 | 1 | 2 | 3,
-          (c, r) => bombAtCell[gridCellIndex(c, r, n)]! >= 0,
-          (col, row, reason) => {
-            const idx = gridCellIndex(col, row, n);
-            flameTimer[idx] = C.flameDuration;
-            powerUpAt[idx] = FUSE_POWERUP.none;
-            if (reason === 'soft') {
-              softBreakThisTick[idx] = 1;
-            } else if (reason === 'stopper') {
-              const hitBomb = bombAtCell[idx]!;
-              if (hitBomb >= 0 && bombs[hitBomb]!.active) {
-                bombs[hitBomb]!.ignited = true;
-                anyDetonated = true;
-              }
-            }
-          },
-        );
+        inWave[i] = 0;
+        destroyBombAtIndex(i);
       }
     }
 
-    // Phase 7: Damage (flames vs unshielded living players, including dash path)
+    // Phase 7: Damage (flames vs unshielded living players, including tick-start dash tile)
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
       if (alive[slot] !== 1) continue;
       if (shieldTimer[slot]! > 0) continue; // Rule 19: SHIELD blocks all flames
@@ -800,19 +838,11 @@ export function createFuseBoxSimulation(): FuseSimulation {
       const curRow = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.y]!, C.halfArena, cellSize, n);
       let hit = flameTimer[gridCellIndex(curCol, curRow, n)]! > 0;
 
-      // Rule 13: check intermediate tiles if player moved across >1 tile (dash)
       if (!hit) {
         const pCol = gridWorldToCell(prevX[slot]!, C.halfArena, cellSize, n);
         const pRow = gridWorldToCell(prevY[slot]!, C.halfArena, cellSize, n);
-        if (pCol !== curCol || pRow !== curRow) {
-          const midCol = Math.round((pCol + curCol) * 0.5);
-          const midRow = Math.round((pRow + curRow) * 0.5);
-          if (
-            flameTimer[gridCellIndex(pCol, pRow, n)]! > 0
-            || flameTimer[gridCellIndex(midCol, midRow, n)]! > 0
-          ) {
-            hit = true;
-          }
+        if ((pCol !== curCol || pRow !== curRow) && flameTimer[gridCellIndex(pCol, pRow, n)]! > 0) {
+          hit = true;
         }
       }
 
@@ -861,10 +891,10 @@ export function createFuseBoxSimulation(): FuseSimulation {
       powerUpAt[gridCellIndex(col, row, n)] = FUSE_POWERUP.none;
     }
 
-    // Phase 10: Closing walls (1:00 -> 2:00, or 0:00 -> 1:00 in sudden death)
+    // Phase 10: Closing walls (1:00 -> 2:00, or 0:05 -> 1:05 in sudden death)
     const roundElapsed = (state[FUSE_HEADER.roundElapsed] ?? 0) + dt;
     state[FUSE_HEADER.roundElapsed] = roundElapsed;
-    const wallStart = suddenDeathActive ? 0 : C.closingWallStart;
+    const wallStart = suddenDeathActive ? C.suddenDeathWallStart : C.closingWallStart;
     const wallSpan = C.closingWallEnd - C.closingWallStart;
     if (roundElapsed >= wallStart) {
       state[FUSE_HEADER.roundFlags] = (state[FUSE_HEADER.roundFlags] ?? 0) | FUSE_ROUND_FLAG.closingWallsActive;
@@ -970,7 +1000,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
     state[FUSE_HEADER.tickId] = (state[FUSE_HEADER.tickId] ?? 0) + 1;
 
     if (phase === FUSE_PHASE.countdown) {
-      for (let slot = 0; slot < C.maxPlayers; slot += 1) clearChannel(slot);
+      for (let slot = 0; slot < C.maxPlayers; slot += 1) clearMotion(slot);
       const nextTimer = (state[FUSE_HEADER.phaseTimer] ?? 0) - safeDt;
       if (nextTimer <= 0) {
         state[FUSE_HEADER.phaseEnum] = FUSE_PHASE.active;
@@ -987,7 +1017,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
     }
 
     if (phase === FUSE_PHASE.roundEnd) {
-      for (let slot = 0; slot < C.maxPlayers; slot += 1) clearChannel(slot);
+      for (let slot = 0; slot < C.maxPlayers; slot += 1) clearMotion(slot);
       const nextTimer = (state[FUSE_HEADER.phaseTimer] ?? 0) - safeDt;
       if (nextTimer > 0) {
         state[FUSE_HEADER.phaseTimer] = nextTimer;

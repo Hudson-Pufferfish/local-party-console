@@ -17,11 +17,20 @@ export const GRID_DIR = {
 
 export type GridCardinalDir = 0 | 1 | 2 | 3;
 
+/**
+ * Square grid arena geometry. `halfArena` is half of both width and height,
+ * so `cols` and `rows` must form a square board (`cols === rows`).
+ */
 export interface GridArenaConfig {
   readonly cols: number;
   readonly rows: number;
   readonly cellSize: number;
   readonly halfArena: number;
+}
+
+export interface GridBoardOptions {
+  readonly border?: boolean;
+  readonly isPillar?: (col: number, row: number) => boolean;
 }
 
 export interface GridCellCoord {

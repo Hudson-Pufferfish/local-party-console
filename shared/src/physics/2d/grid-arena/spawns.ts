@@ -1,5 +1,11 @@
 import { gridCellIndex } from './coords.ts';
-import { GRID_DIR, GRID_TERRAIN, type GridCellCoord, type GridSpawnPocket } from './types.ts';
+import {
+  GRID_DIR,
+  GRID_TERRAIN,
+  type GridBoardOptions,
+  type GridCellCoord,
+  type GridSpawnPocket,
+} from './types.ts';
 
 export function gridCreateRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -22,8 +28,13 @@ export function gridShuffle<T>(items: T[], rng: () => number): T[] {
   return items;
 }
 
+function oddMid(cells: number): number {
+  const mid = (cells - 1) >> 1;
+  return (mid & 1) === 1 ? mid : mid + 1;
+}
+
 /**
- * Return up to 8 corner + edge-midpoint spawn pockets, each with a 3-tile clear pocket.
+ * Return up to 8 corner + edge-midpoint spawn pockets, each with a 3-tile clear L-pocket.
  */
 export function gridBuildSpawnPockets(
   cols: number,
@@ -32,8 +43,8 @@ export function gridBuildSpawnPockets(
 ): GridSpawnPocket[] {
   const maxCol = cols - 2;
   const maxRow = rows - 2;
-  const midCol = (cols - 1) >> 1;
-  const midRow = (rows - 1) >> 1;
+  const midCol = oddMid(cols);
+  const midRow = oddMid(rows);
 
   const topLeft: GridSpawnPocket = {
     col: 1,
@@ -63,25 +74,25 @@ export function gridBuildSpawnPockets(
     col: midCol,
     row: 1,
     facing: GRID_DIR.south,
-    clearTiles: [{ col: midCol, row: 1 }, { col: midCol - 1, row: 1 }, { col: midCol + 1, row: 1 }],
+    clearTiles: [{ col: midCol, row: 1 }, { col: midCol + 1, row: 1 }, { col: midCol, row: 2 }],
   };
   const bottomMid: GridSpawnPocket = {
     col: midCol,
     row: maxRow,
     facing: GRID_DIR.north,
-    clearTiles: [{ col: midCol, row: maxRow }, { col: midCol - 1, row: maxRow }, { col: midCol + 1, row: maxRow }],
+    clearTiles: [{ col: midCol, row: maxRow }, { col: midCol - 1, row: maxRow }, { col: midCol, row: maxRow - 1 }],
   };
   const leftMid: GridSpawnPocket = {
     col: 1,
     row: midRow,
     facing: GRID_DIR.east,
-    clearTiles: [{ col: 1, row: midRow }, { col: 1, row: midRow - 1 }, { col: 1, row: midRow + 1 }],
+    clearTiles: [{ col: 1, row: midRow }, { col: 1, row: midRow + 1 }, { col: 2, row: midRow }],
   };
   const rightMid: GridSpawnPocket = {
     col: maxCol,
     row: midRow,
     facing: GRID_DIR.west,
-    clearTiles: [{ col: maxCol, row: midRow }, { col: maxCol, row: midRow - 1 }, { col: maxCol, row: midRow + 1 }],
+    clearTiles: [{ col: maxCol, row: midRow }, { col: maxCol, row: midRow - 1 }, { col: maxCol - 1, row: midRow }],
   };
 
   if (playerCount <= 2) return [topLeft, bottomRight];
@@ -104,8 +115,10 @@ export function gridGenerateBoard(
   pockets: readonly GridSpawnPocket[],
   seed: number,
   outTerrain: Uint8Array,
-  isPillar: (col: number, row: number) => boolean = gridDefaultIsPillar,
+  options?: GridBoardOptions,
 ): void {
+  const border = options?.border ?? true;
+  const isPillar = options?.isPillar ?? gridDefaultIsPillar;
   const rng = gridCreateRng(seed);
   const protectedMask = new Uint8Array(cols * rows);
   for (const pocket of pockets) {
@@ -119,7 +132,7 @@ export function gridGenerateBoard(
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const idx = gridCellIndex(col, row, cols);
-      if (col === 0 || col === cols - 1 || row === 0 || row === rows - 1) {
+      if (border && (col === 0 || col === cols - 1 || row === 0 || row === rows - 1)) {
         outTerrain[idx] = GRID_TERRAIN.hard;
       } else if (isPillar(col, row)) {
         outTerrain[idx] = GRID_TERRAIN.hard;

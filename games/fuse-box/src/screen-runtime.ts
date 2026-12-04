@@ -2,7 +2,7 @@ import './screen.css';
 import type { PlayerSlot, ScreenGameRuntime } from '@shared/engine/contracts';
 import { bannerCopy } from './banner.ts';
 import { buildFuseStateEnvelope, buildFuseRehydrateEvents, createFuseBoxEventsDiff } from './events.ts';
-import { levelsForMask, writeHeuristic } from './heuristic.ts';
+import { levelsForMask, standbyBotLevel, writeHeuristic } from './heuristic.ts';
 import { createFuseBoxRenderer } from './renderer.ts';
 import { createFuseBoxRoundRanking } from './round-ranking.ts';
 import { scoreboardHeader, scoreboardRows, scoreRules } from './scoreboard.ts';
@@ -18,6 +18,7 @@ export function createFuseBoxScreenRuntime(): ScreenGameRuntime {
     createRenderer: createFuseBoxRenderer,
     writeBotInput: writeHeuristic,
     botLevels: levelsForMask,
+    standbyBotLevel,
     scoreboardHeader: (state: Float32Array) => scoreboardHeader(state),
     scoreboardRows: (
       state: Float32Array,
