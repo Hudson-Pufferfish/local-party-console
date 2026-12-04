@@ -184,3 +184,36 @@ Protect the central **Core** through 8 enemy waves. The whole squad wins by clea
 - Revive first when Y offers `REVIVE`. A living squad is more valuable than an early EMP.
 - Save the once-per-wave EMP for a packed arena or an active boss laser.
 - The Core cannot be destroyed by a respawn cost, but repeated respawns leave almost no room for the next enemy hit.
+
+## Fuse Box
+
+**Players:** **1 to 8 people.** A solo player must add at least one bot because each match needs 2 to 8 total competitors. Bots can fill open places or be turned off.
+
+### Goal
+
+Be the last player standing on the brick grid. Players who survive longer earn more points each round. The match target is at least 3 points and grows with the number of competitors.
+
+### Controls
+
+| Control | What it does |
+| --- | --- |
+| **Move joystick** | Moves your player along grid lanes at one steady speed. |
+| **A — BOMB** | Drops a bomb on your current tile. Bombs recharge as soon as they explode. |
+| **B — KICK** | Kicks an adjacent bomb down the lane in the direction you face. Cooldown: 1 second. |
+| **X — DASH** | Dashes 2 tiles forward in the direction you face. Cooldown: 4 seconds. |
+| **Y — SHIELD** | Raises a 1-second bubble that blocks bomb blasts. Cooldown: 10 seconds. |
+
+### How a round works
+
+- After the `3, 2, 1` countdown, players start in clear corner pockets surrounded by hard pillars and breakable soft blocks.
+- One hit from a blast or a closing wall knocks you out. There is no health bar and no respawn during a round.
+- Breaking soft blocks can reveal power-ups for extra bombs, longer blast range, or faster movement.
+- Each round lasts at most 2 minutes. Starting at 1 minute, the outer walls spiral inward with warning markers on the TV. Touching a closing wall knocks you out, even with a shield active.
+- If tied match leaders reach the score target together, only those leaders play a sudden-death round on the smallest grid with walls closing from the start.
+
+### Tips
+
+- Watch your facing direction before pressing **DASH** or **KICK**.
+- Save **SHIELD** for emergencies when a bomb traps you in a dead end.
+- **DASH** moves you quickly out of blast lanes, but it does not protect you from flames.
+- Move toward the centre before the 1-minute mark so the closing walls do not trap you.

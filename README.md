@@ -11,6 +11,7 @@ The main screen (your laptop, TV, or monitor) runs the games in Chrome. Players 
 - **Color Clash — 1 to 8 players:** Paint the floor, steal rival territory, and race for the golden tile when a round ends in a tie. Solo players can add bots, or fill open slots with bots.
 - **Last Light — 1 to 8 players:** Lock in as late as you dare before a lamp blows out at a secret moment. Solo players can add bots, or fill open slots with bots.
 - **Citadel Defense — 1 to 8 players:** Work together through eight waves to defend the Core with lasers, dashes, walls, revives, and a squad EMP. Play solo, add bots, or play with a human squad.
+- **Fuse Box — 1 to 8 players:** Drop bombs, kick them down lanes, dash, and ride out blasts in a shield on a brick grid that closes in. Solo players can add bots, or fill open slots with bots.
 
 **[Read the full Games Guide (docs/games.md)](docs/games.md)**
 
