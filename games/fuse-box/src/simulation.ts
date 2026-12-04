@@ -134,6 +134,8 @@ export function createFuseBoxSimulation(): FuseSimulation {
 
   const kickBombIdx = new Int16Array(C.maxPlayers);
   const kickDirs = new Int8Array(C.maxPlayers);
+  // Seconds left on a buffered KICK press that found no bomb yet (retried each tick).
+  const kickBuffer = new Float32Array(C.maxPlayers);
   const waveIdx = new Int16Array(C.maxBombs);
   const inWave = new Uint8Array(C.maxBombs);
 
@@ -325,6 +327,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
     ch.axisY = 0;
     ch.buttons = 0;
     ch.edge = 0;
+    kickBuffer[slot] = 0;
   }
 
   function clearMotion(slot: number): void {
@@ -332,6 +335,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
     ch.axisX = 0;
     ch.axisY = 0;
     ch.edge = 0;
+    kickBuffer[slot] = 0;
   }
 
   function beginRound(suddenDeath: boolean): void {
@@ -594,6 +598,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
       if (sc > 0) state[base + FUSE_PLAYER_OFFSET.shieldCooldown] = Math.max(0, sc - dt);
       const kc = state[base + FUSE_PLAYER_OFFSET.kickCooldown]!;
       if (kc > 0) state[base + FUSE_PLAYER_OFFSET.kickCooldown] = Math.max(0, kc - dt);
+      if (kickBuffer[slot]! > 0) kickBuffer[slot] = Math.max(0, kickBuffer[slot]! - dt);
       if (shieldTimer[slot]! > 0) {
         shieldTimer[slot] = Math.max(0, shieldTimer[slot]! - dt);
       }
@@ -659,17 +664,40 @@ export function createFuseBoxSimulation(): FuseSimulation {
       }
 
       // 2.3 KICK (judged from tick-start position; rejected if mid-dash at tick start)
-      if (!midDash && (edge & FUSE_BUTTON.kick) !== 0 && state[base + FUSE_PLAYER_OFFSET.kickCooldown]! <= 0) {
+      //     A press that finds no bomb stays buffered for C.kickBuffer seconds and is retried,
+      //     so pressing B just before reaching the bomb still kicks it.
+      //     The bomb on the player's own tile is kicked first, then the adjacent facing tile.
+      //     A still-sliding bomb can be kicked. A blocked destination starts no cooldown;
+      //     the buffered press retries on a later tick.
+      const kickPressed = (edge & FUSE_BUTTON.kick) !== 0;
+      if (!midDash && (kickPressed || kickBuffer[slot]! > 0) && state[base + FUSE_PLAYER_OFFSET.kickCooldown]! <= 0) {
+        let kicked = false;
+        const ownIdx = gridCellIndex(startCol, startRow, n);
+        let bIdx = bombAtCell[ownIdx]!;
         const adjCol = startCol + GRID_DIR_DX[facing]!;
         const adjRow = startRow + GRID_DIR_DY[facing]!;
-        if (adjCol >= 0 && adjCol < n && adjRow >= 0 && adjRow < n) {
-          const bIdx = bombAtCell[gridCellIndex(adjCol, adjRow, n)]!;
-          if (bIdx >= 0 && !bombs[bIdx]!.sliding) {
+        if (bIdx < 0 && adjCol >= 0 && adjCol < n && adjRow >= 0 && adjRow < n) {
+          bIdx = bombAtCell[gridCellIndex(adjCol, adjRow, n)]!;
+        }
+        if (bIdx >= 0) {
+          const bomb = bombs[bIdx]!;
+          const destCol = bomb.col + GRID_DIR_DX[facing]!;
+          const destRow = bomb.row + GRID_DIR_DY[facing]!;
+          const blocked =
+            destCol < 0
+            || destCol >= n
+            || destRow < 0
+            || destRow >= n
+            || isCellSolidOrBomb(destCol, destRow);
+          if (!blocked) {
             kickBombIdx[slot] = bIdx;
             kickDirs[slot] = facing;
             state[base + FUSE_PLAYER_OFFSET.kickCooldown] = C.kickCooldown;
+            kicked = true;
           }
         }
+        if (kicked) kickBuffer[slot] = 0;
+        else if (kickPressed) kickBuffer[slot] = C.kickBuffer;
       }
 
       // 2.4 BOMB (rejected if mid-dash or tile already has a bomb)
@@ -718,14 +746,17 @@ export function createFuseBoxSimulation(): FuseSimulation {
       }
     }
 
-    // Phase 4: Bomb slides (resolve simultaneous kicks first - Rule 10)
+    // Phase 4: Bomb slides (resolve simultaneous kicks first - Rule 10).
+    // A kick may start a slide or redirect a bomb that is already sliding.
     for (let i = 0; i < C.maxBombs; i += 1) {
       const b = bombs[i]!;
-      if (!b.active || b.sliding) continue;
+      if (!b.active) continue;
       let agreedDir = -1;
       let conflict = false;
+      let anyKick = false;
       for (let slot = 0; slot < C.maxPlayers; slot += 1) {
         if (kickBombIdx[slot] !== i) continue;
+        anyKick = true;
         const d = kickDirs[slot]!;
         if (agreedDir === -1) {
           agreedDir = d;
@@ -734,7 +765,10 @@ export function createFuseBoxSimulation(): FuseSimulation {
           break;
         }
       }
-      if (!conflict && agreedDir !== -1) {
+      if (!anyKick) continue;
+      if (conflict) {
+        b.sliding = false;
+      } else {
         b.sliding = true;
         b.slideDir = agreedDir as GridCardinalDir;
       }

@@ -238,7 +238,7 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(cellPayload(sim, 5, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
   });
 
-  test('Rule 9, 10 (agreeing) & 11: kicked bomb stops before another bomb; agreeing kicks slide once; sliding bomb cannot be kicked and explodes mid-slide', () => {
+  test('Rule 9, 10 (agreeing) & 11: kicked bomb stops before another bomb; agreeing kicks slide once; a sliding bomb can be kicked again; fuse explodes mid-slide', () => {
     const sim = createFuseBoxSimulation();
     sim.startMatch([0, 1], {
       seed: 14,
@@ -265,7 +265,8 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     sim.applyInput(1, FUSE_BUTTON.kick, AXIS_MAX, 0);
     sim.step(DT);
     expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]).toBeGreaterThan(0.9);
-    // Rule 11: a sliding bomb cannot be kicked again mid-slide (kickCooldown stays 0 for P0 if tried later, or P1 on next tick)
+    // A press from P1 at (8,1) is not adjacent to the sliding bomb, so nothing changes;
+    // mid-slide kicks themselves are covered by the dedicated kick-back test below.
     sim.applyInput(1, FUSE_BUTTON.kick, AXIS_MAX, 0);
     sim.step(DT);
     stepSeconds(sim, 0.5);
@@ -610,5 +611,130 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
       simDiag.step(DT);
     }
     expect(playerPos(simDiag, 0).x).toBeGreaterThan(startX + 10);
+  });
+
+  test('KICK pressed shortly before reaching the bomb is buffered; an old press expires', () => {
+    function run(waitTicks: number): number {
+      const sim = createFuseBoxSimulation();
+      sim.startMatch([0, 1], {
+        seed: 1,
+        onRoundStart(ctx) {
+          clearRow(ctx, 1, 1, 11);
+          ctx.setPlayerTile(0, 2, 1, GRID_DIR.east);
+          ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
+        },
+      });
+      skipCountdown(sim);
+      // Drop a bomb on (3,1), then walk back to (1,1)
+      movePlayerTicks(sim, 0, AXIS_MAX, 0, 15);
+      tapButton(sim, 0, FUSE_BUTTON.bomb);
+      movePlayerTicks(sim, 0, -AXIS_MAX, 0, 46);
+      expect(playerTile(sim, 0)).toEqual({ col: 1, row: 1 });
+      // Press KICK while still on (1,1), optionally wait, then walk toward the bomb
+      tapButton(sim, 0, FUSE_BUTTON.kick);
+      stepSeconds(sim, waitTicks / C.stepHz);
+      movePlayerTicks(sim, 0, AXIS_MAX, 0, 40);
+      return sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]!;
+    }
+    expect(run(0)).toBeGreaterThan(0);
+    expect(run(36)).toBe(0);
+  });
+
+  test('KICK kicks the bomb under the player; a blocked direction starts no cooldown and the buffered press retries after turning', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], {
+      seed: 21,
+      onRoundStart(ctx) {
+        clearRow(ctx, 1, 1, 11);
+        ctx.setPlayerTile(0, 1, 1, GRID_DIR.west);
+        ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
+      },
+    });
+    skipCountdown(sim);
+
+    // Drop a bomb under P0 at (1,1), then press KICK facing the hard border at (0,1)
+    tapButton(sim, 0, FUSE_BUTTON.bomb);
+    expect(cellPayload(sim, 1, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
+    tapButton(sim, 0, FUSE_BUTTON.kick);
+    // Blocked: no cooldown starts and the bomb stays on (1,1)
+    expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]).toBe(0);
+    expect(cellPayload(sim, 1, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
+
+    // Within the 0.15 s buffer window, turn East: the buffered press kicks the bomb East
+    movePlayerTicks(sim, 0, AXIS_MAX, 0, 1);
+    expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]).toBeGreaterThan(0.9);
+    stepSeconds(sim, 0.3);
+    expect(cellPayload(sim, 1, 1) & FUSE_CELL_PAYLOAD.hasBomb).toBe(0);
+  });
+
+  test('KICK kicks a bomb placed by another player on the shared tile, in the stored facing, without resetting the fuse', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], {
+      seed: 22,
+      onRoundStart(ctx) {
+        clearRow(ctx, 1, 1, 11);
+        ctx.setPlayerTile(0, 2, 1, GRID_DIR.east);
+        ctx.setPlayerTile(1, 2, 1, GRID_DIR.west);
+      },
+    });
+    skipCountdown(sim);
+
+    // P1 places the bomb on the shared tile (2,1); let the fuse burn down a little
+    tapButton(sim, 1, FUSE_BUTTON.bomb);
+    expect(cellPayload(sim, 2, 1) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
+    stepSeconds(sim, 0.2);
+    const fuseByteBefore = sim.auxState[C.auxBombListOffset + 1]!;
+    expect(fuseByteBefore).toBeLessThan(255);
+
+    // P0 kicks with the stick released: the bomb slides East in P0's stored facing
+    tapButton(sim, 0, FUSE_BUTTON.kick);
+    expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.kickCooldown]).toBeGreaterThan(0.9);
+    stepSeconds(sim, 0.3);
+    expect(cellPayload(sim, 2, 1) & FUSE_CELL_PAYLOAD.hasBomb).toBe(0);
+    expect(sim.auxState[C.auxBombCountOffset]).toBe(1);
+    // The packed fuse byte kept counting down; the kick did not reset it toward 255
+    expect(sim.auxState[C.auxBombListOffset + 1]!).toBeLessThanOrEqual(fuseByteBefore);
+  });
+
+  test('KICK kicks a still-sliding bomb back toward the kicker', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], {
+      seed: 24,
+      onRoundStart(ctx) {
+        clearRow(ctx, 1, 1, 11);
+        ctx.setPlayerTile(0, 1, 1, GRID_DIR.east);
+        ctx.setPlayerTile(1, 8, 1, GRID_DIR.west);
+      },
+    });
+    skipCountdown(sim);
+
+    // P0 places a bomb at (2,1), steps back to (1,1), and kicks it East toward P1
+    movePlayerTicks(sim, 0, AXIS_MAX, 0, 32);
+    tapButton(sim, 0, FUSE_BUTTON.bomb);
+    movePlayerTicks(sim, 0, -AXIS_MAX, 0, 32);
+    tapButton(sim, 0, FUSE_BUTTON.kick, AXIS_MAX, 0);
+
+    // On the first tick the sliding bomb occupies (7,1), P1 kicks it back West (stick released)
+    let kickedBack = false;
+    for (let i = 0; i < C.stepHz * 2 && !kickedBack; i += 1) {
+      sim.step(DT);
+      if ((cellPayload(sim, 7, 1) & FUSE_CELL_PAYLOAD.hasBomb) !== 0) {
+        sim.applyInput(1, FUSE_BUTTON.kick, 0, 0);
+        sim.step(DT);
+        sim.applyInput(1, 0, 0, 0);
+        kickedBack = true;
+      }
+    }
+    expect(kickedBack).toBe(true);
+    expect(sim.state[playerBase(1) + FUSE_PLAYER_OFFSET.kickCooldown]).toBeGreaterThan(0.9);
+
+    // After 0.5 s the bomb has left (7,1) and is at or West of (6,1)
+    stepSeconds(sim, 0.5);
+    expect(cellPayload(sim, 7, 1) & FUSE_CELL_PAYLOAD.hasBomb).toBe(0);
+    let foundWest = false;
+    for (let c = 0; c <= 6; c += 1) {
+      if ((cellPayload(sim, c, 1) & FUSE_CELL_PAYLOAD.hasBomb) !== 0) foundWest = true;
+    }
+    expect(foundWest).toBe(true);
   });
 });

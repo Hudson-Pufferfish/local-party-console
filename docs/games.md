@@ -199,7 +199,7 @@ Be the last player standing on the brick grid. Players who survive longer earn m
 | --- | --- |
 | **Move joystick** | Moves your player along grid lanes at one steady speed. |
 | **A — BOMB** | Drops a bomb on your current tile. Bombs recharge as soon as they explode. |
-| **B — KICK** | Kicks an adjacent bomb down the lane in the direction you face. Cooldown: 1 second. |
+| **B — KICK** | Kicks an adjacent bomb down the lane in the direction you face. KICK also kicks the bomb you are standing on, and a still-sliding bomb can be kicked back. A press up to 0.15 seconds before you reach the bomb still counts. Cooldown: 1 second. |
 | **X — DASH** | Dashes 2 tiles forward in the direction you face. Cooldown: 4 seconds. |
 | **Y — SHIELD** | Raises a 1-second bubble that blocks bomb blasts. Cooldown: 10 seconds. |
 
