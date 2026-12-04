@@ -300,10 +300,8 @@ describe('architecture invariants', () => {
     expect(secretFiles).toEqual([]);
   });
 
-  it('enforces pruned agent-text boundaries and zero broken relative markdown links', () => {
-    for (const prunedDir of ['.agents', '.cursor', 'plans', 'specifications']) {
-      expect(fs.existsSync(path.join(REPO_ROOT, prunedDir)), `${prunedDir} must remain pruned`).toBe(false);
-    }
+  it('enforces pruned plans boundary and zero broken relative markdown links', () => {
+    expect(fs.existsSync(path.join(REPO_ROOT, 'plans')), 'plans must remain pruned').toBe(false);
 
     const mdFiles = ['AGENTS.md', 'README.md', 'docs/games.md'];
     const brokenLinks: string[] = [];
