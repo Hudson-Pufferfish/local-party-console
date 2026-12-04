@@ -42,6 +42,7 @@ import {
 import { JoinButton } from './join-button.tsx';
 import { PreflightStrip } from './preflight-strip.tsx';
 import { QuitButton, canQuitController } from './quit-button.tsx';
+import { attachWakeLock } from './wake-lock.ts';
 import {
   controllerSupportedOrientations,
   controllerView,
@@ -135,68 +136,6 @@ function resetViewportScroll(): void {
   if (window.scrollX !== 0 || window.scrollY !== 0) {
     window.scrollTo(0, 0);
   }
-}
-
-export interface WakeLockSentinelLike {
-  readonly released: boolean;
-  release: () => Promise<void>;
-}
-
-export interface WakeLockApi {
-  request: (type: 'screen') => Promise<WakeLockSentinelLike>;
-}
-
-export interface WakeLockDocument {
-  readonly visibilityState: DocumentVisibilityState;
-  addEventListener: (
-    type: 'pointerdown',
-    listener: () => void,
-    options?: AddEventListenerOptions,
-  ) => void;
-  removeEventListener: (type: 'pointerdown', listener: () => void) => void;
-}
-
-/**
- * Acquires a screen wake lock on pointerdown and reacquires it after the browser
- * releases it on page hide, cleaning up the listener and sentinel on unmount.
- */
-export function attachWakeLock(
-  doc: WakeLockDocument = document,
-  getWakeLock: () => WakeLockApi | undefined = () => navigator.wakeLock,
-): () => void {
-  let wakeSentinel: WakeLockSentinelLike | null = null;
-  let wakePending = false;
-  let disposed = false;
-
-  const wake = (): void => {
-    if (disposed || doc.visibilityState !== 'visible') return;
-    const locks = getWakeLock();
-    if (locks === undefined) return;
-    if (wakePending || (wakeSentinel !== null && !wakeSentinel.released)) return;
-    wakePending = true;
-    void locks.request('screen').then(
-      (sentinel) => {
-        wakePending = false;
-        if (disposed) {
-          void sentinel.release().catch(() => undefined);
-          return;
-        }
-        wakeSentinel = sentinel;
-      },
-      () => {
-        wakePending = false;
-      },
-    );
-  };
-
-  doc.addEventListener('pointerdown', wake, { passive: true });
-  return () => {
-    disposed = true;
-    doc.removeEventListener('pointerdown', wake);
-    const held = wakeSentinel;
-    wakeSentinel = null;
-    void held?.release().catch(() => undefined);
-  };
 }
 
 export const App: VoidComponent = () => {
