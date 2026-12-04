@@ -54,13 +54,42 @@ test('frames above MAX_FRAME_MS are clamped before accumulating', () => {
   expect(clock.alpha).toBe(0);
 });
 
-test('hitting MAX_SUBSTEPS zeroes the leftover even when one would remain', () => {
+test('hitting MAX_SUBSTEPS drops the backlog when a whole extra step is still waiting', () => {
+  const clock = createFixedStepClock();
+  const overCapByAStep = (MAX_SUBSTEPS + 1) * STEP_MS + 1;
+  expect(overCapByAStep).toBeLessThan(MAX_FRAME_MS);
+  expect(clock.advance(overCapByAStep)).toBe(MAX_SUBSTEPS);
+  expect(clock.accumulator).toBe(0);
+  expect(clock.alpha).toBe(0);
+});
+
+test('a huge frame delta clamps accumulator to 0 instead of carrying over full extra steps', () => {
+  const clock = createFixedStepClock();
+  const hugeDelta = (MAX_SUBSTEPS + 3) * STEP_MS;
+  expect(hugeDelta).toBeLessThan(MAX_FRAME_MS);
+  expect(clock.advance(hugeDelta)).toBe(MAX_SUBSTEPS);
+  expect(clock.accumulator).toBe(0);
+  expect(clock.alpha).toBe(0);
+  expect(clock.advance(0)).toBe(0);
+});
+
+test('hitting MAX_SUBSTEPS keeps a sub-step remainder', () => {
   const clock = createFixedStepClock();
   const justOverCap = MAX_SUBSTEPS * STEP_MS + 1;
   expect(justOverCap).toBeLessThan(MAX_FRAME_MS);
   expect(clock.advance(justOverCap)).toBe(MAX_SUBSTEPS);
-  expect(clock.accumulator).toBe(0);
-  expect(clock.alpha).toBe(0);
+  expect(clock.accumulator).toBeGreaterThan(0);
+  expect(clock.accumulator).toBeLessThan(STEP_MS);
+});
+
+test('a steady 30 Hz frame rate keeps the simulation at real time', () => {
+  const clock = createFixedStepClock();
+  let steps = 0;
+  for (let i = 0; i < 30 * 60; i += 1) {
+    steps += clock.advance(1000 / 30);
+  }
+  expect(steps).toBeGreaterThanOrEqual(7199);
+  expect(steps).toBeLessThanOrEqual(7200);
 });
 
 test('three steps plus a remainder are kept when the cap is not hit', () => {
