@@ -3,6 +3,7 @@ import type { VoidComponent } from 'solid-js';
 import { BOMB_PASS_MANIFEST } from '../../games/bomb-pass/src/manifest.ts';
 import { COLOR_CLASH_MANIFEST } from '../../games/color-clash/src/manifest.ts';
 import { CYBER_CITADEL_MANIFEST } from '../../games/cyber-citadel/src/manifest.ts';
+import { FUSE_BOX_MANIFEST } from '../../games/fuse-box/src/manifest.ts';
 import { LAST_LIGHT_MANIFEST } from '../../games/last-light/src/manifest.ts';
 import { SUMO_DASH_MANIFEST } from '../../games/sumo-dash/src/manifest.ts';
 import {
@@ -76,6 +77,13 @@ export const controllerGameLoader = createControllerGameLoader([
     load: async () => {
       const mod = await import('../../games/cyber-citadel/src/controller-view.tsx');
       return mod.CyberCitadelController;
+    },
+  },
+  {
+    manifest: FUSE_BOX_MANIFEST,
+    load: async () => {
+      const mod = await import('../../games/fuse-box/src/controller-view.tsx');
+      return mod.FuseBoxController;
     },
   },
 ]);

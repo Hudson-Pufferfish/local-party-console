@@ -1,6 +1,6 @@
 # Fuse Box (`fuse-box`) — Grid Arena Bomb Deathmatch Spec
 
-> **AI Agent Instruction:** Read `../SPEC.md` and `./README.md` before implementing this module. **Status: Design** *(spec only, not implemented)*. Implement **Fuse Box** strictly as a self-contained plugin under `/games/fuse-box` conforming to `GameDefinition`. Zero game-specific logic may leak into `/server`, `/screen`, or `/controller` shells. When implementing Fuse Box later, also create the shared `shared/src/physics/2d/grid-arena/` module, add the `'fuse'` prefix to `ALLOWED_GAME_PREFIXES` in `shared/src/engine/net/game-control.ts`, and register the manifest and lazy loaders in `screen/src/register-games.ts` and `controller/src/register-games.ts`. Do not migrate Color Clash in the Fuse Box implementation PR; that migration is a separate follow-up issue.
+> **AI Agent Instruction:** Read `../SPEC.md` and `./README.md` before implementing this module. **Status: Live** *(heuristic bots)*. Implement **Fuse Box** strictly as a self-contained plugin under `/games/fuse-box` conforming to `GameDefinition`. Zero game-specific logic may leak into `/server`, `/screen`, or `/controller` shells. Do not migrate Color Clash in the Fuse Box implementation PR; that migration is a separate follow-up issue.
 
 ---
 
