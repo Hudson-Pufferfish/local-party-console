@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { WebSocket, type RawData } from 'ws';
 import { startRelay } from './index.ts';
 
@@ -36,7 +36,7 @@ function waitForText(socket: WebSocket, type: string): Promise<TextFrame> {
     const timer = setTimeout(() => {
       socket.off('message', onMessage);
       reject(new Error(`timed out waiting for ${type}`));
-    }, 2000);
+    }, 4000);
     const onMessage = (data: RawData, isBinary: boolean) => {
       if (isBinary) return;
       const frame = JSON.parse(data.toString()) as TextFrame;
@@ -53,7 +53,7 @@ function waitForClose(socket: WebSocket): Promise<{ code: number; reason: string
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error('timed out waiting for socket close'));
-    }, 2000);
+    }, 4000);
     socket.once('close', (code, reason) => {
       clearTimeout(timer);
       resolve({ code, reason: reason.toString() });
@@ -81,6 +81,14 @@ test('resuming a slot while the old socket is still open emits an AWAY -> LIVE e
     const token = joinedFrame.payload?.sessionToken;
     expect(typeof token).toBe('string');
 
+    const otherPhone = await connect(relay.port, `room=${created.roomId}&role=controller`);
+    sockets.push(otherPhone);
+    const otherJoined = waitForText(otherPhone, 'room:joined');
+    const screenSawOther = waitForText(screen, 'room:players');
+    otherPhone.send(JSON.stringify({ type: 'room:join', payload: { name: 'Bea' } }));
+    await otherJoined;
+    await screenSawOther;
+
     const states: boolean[] = [];
     screen.on('message', (data, isBinary) => {
       if (isBinary) return;
@@ -88,6 +96,15 @@ test('resuming a slot while the old socket is still open emits an AWAY -> LIVE e
       if (frame.type !== 'room:players') return;
       const slot0 = frame.payload?.players?.find((p) => p.index === 0);
       if (slot0 !== undefined) states.push(slot0.connected);
+    });
+
+    const otherStates: boolean[] = [];
+    otherPhone.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      const frame = JSON.parse(data.toString()) as TextFrame;
+      if (frame.type !== 'room:players') return;
+      const slot0 = frame.payload?.players?.find((p) => p.index === 0);
+      if (slot0 !== undefined) otherStates.push(slot0.connected);
     });
 
     const oldClosed = waitForClose(oldPhone);
@@ -103,8 +120,12 @@ test('resuming a slot while the old socket is still open emits an AWAY -> LIVE e
     expect(closed.code).toBe(4001);
     expect(closed.reason).toBe('replaced');
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => {
+      expect(states.length).toBeGreaterThanOrEqual(2);
+      expect(otherStates.length).toBeGreaterThanOrEqual(1);
+    }, { timeout: 4000 });
     expect(states).toEqual([false, true]);
+    expect(otherStates).toEqual([true]);
   } finally {
     for (const socket of sockets) socket.close();
     await relay.close();
@@ -145,7 +166,7 @@ test('resuming a slot mid-match while the old socket is open routes binary input
     await oldClosed;
 
     const receivedBinary = new Promise<Buffer>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('timed out waiting for binary')), 2000);
+      const timer = setTimeout(() => reject(new Error('timed out waiting for binary')), 4000);
       screen.on('message', (data, isBinary) => {
         if (!isBinary) return;
         clearTimeout(timer);

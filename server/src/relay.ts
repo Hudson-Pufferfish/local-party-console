@@ -302,7 +302,7 @@ function handleJoin(
     // Show the screen a LIVE -> AWAY -> LIVE edge so it clears the input seq,
     // offers WebRTC to the new socket, and resends rehydrate events.
     const dropped = result.players.map((p) => (p.index === result.index ? { ...p, connected: false } : p));
-    fanOut(clients, room, client, JSON.stringify({
+    fanOutToScreens(clients, room, JSON.stringify({
       type: 'room:players',
       payload: { players: dropped },
     }));
