@@ -88,14 +88,18 @@ export function bindVirtualJoystick(
     cap.style.transform = `translate3d(${Math.round(x * 28)}px, ${Math.round(y * 28)}px, 0)`;
   }
 
+  function resetStick(timeStamp: number): void {
+    tracking = false;
+    activePointer = -1;
+    options.onAxes(0, 0, timeStamp);
+    const cap = resolveCap();
+    if (cap !== undefined) cap.style.transform = 'translate3d(0px, 0px, 0)';
+  }
+
   function onUp(event: Event): void {
     const pointer = event as PointerEvent;
     if (!tracking || pointer.pointerId !== activePointer) return;
-    tracking = false;
-    activePointer = -1;
-    options.onAxes(0, 0, pointer.timeStamp);
-    const cap = resolveCap();
-    if (cap !== undefined) cap.style.transform = 'translate3d(0px, 0px, 0)';
+    resetStick(pointer.timeStamp);
   }
 
   root.draggable = false;
@@ -110,6 +114,9 @@ export function bindVirtualJoystick(
   root.addEventListener('lostpointercapture', onUp);
 
   return () => {
+    if (tracking) {
+      resetStick(performance.now());
+    }
     root.removeEventListener('pointerdown', onDown);
     root.removeEventListener('pointermove', onMove);
     root.removeEventListener('touchstart', blockNativeDrag);
