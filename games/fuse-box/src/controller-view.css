@@ -1,0 +1,38 @@
+.fuse-board {
+  background: var(--bg-surface, #eae6df);
+}
+
+.fuse-hud-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary, #111111);
+}
+
+.fuse-bomb-dots {
+  letter-spacing: 0.1em;
+  color: var(--accent-bomb, #e10600);
+}
+
+.fuse-alert-pill {
+  padding: 0.25rem 0.6rem;
+  border: 2px solid var(--ink-primary, #111111);
+  background: var(--accent-bomb, #e10600);
+  color: #ffffff;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+
+.fuse-haptic-switch {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}

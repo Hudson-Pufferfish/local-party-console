@@ -97,3 +97,34 @@ test.each<FastInputRoute>(['drop', 'wait', 'ws'])(
     expect(ctx.wsPackets[0]!.byteLength).toBe(8);
   },
 );
+
+test('M4: keeps resending held stick when initial scheduleInput hits delay=0', () => {
+  const prevBase = baseNow;
+  baseNow = 16998.4;
+  try {
+    const ctx = setupRoute('dc', true);
+    const sendTimes: number[] = [];
+    bindTransport({
+      readRoute: () => 'dc',
+      sendDc: (buffer) => {
+        ctx.dcPackets.push(new Uint8Array(buffer.slice(0)));
+        sendTimes.push(ctx.now());
+        return true;
+      },
+      sendWs: () => true,
+    });
+    sendAxes(0.8, 0.3, ctx.now());
+    for (let ms = 0; ms < 2000; ms += 1) {
+      ctx.advance(1);
+    }
+    expect(sendTimes.length).toBeGreaterThan(100);
+    let maxGap = 0;
+    for (let i = 1; i < sendTimes.length; i += 1) {
+      const gap = sendTimes[i]! - sendTimes[i - 1]!;
+      if (gap > maxGap) maxGap = gap;
+    }
+    expect(maxGap).toBeLessThanOrEqual(20);
+  } finally {
+    baseNow = prevBase;
+  }
+});

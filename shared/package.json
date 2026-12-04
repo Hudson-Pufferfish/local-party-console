@@ -69,6 +69,7 @@
     "./physics/2d/raycast-2d": "./src/physics/2d/raycast-2d.ts",
     "./physics/2d/steering": "./src/physics/2d/steering/index.ts",
     "./physics/2d/steering/steer-seek-2d": "./src/physics/2d/steering/steer-seek-2d.ts",
+    "./physics/2d/grid-arena": "./src/physics/2d/grid-arena/index.ts",
     "./ui/player-colors": "./src/ui/player-colors.ts",
     "./ui/theme-provider": "./src/ui/theme-provider.ts",
     "./codec/input-packet": "./src/engine/net/codec/input-packet.ts",

@@ -348,6 +348,30 @@ describe('ControllerShell', () => {
     pressControllerButton(true, 12, 0, true, 20, onButton, true, 1500, arm, taptic);
     expect(order).toEqual([]);
   });
+
+  test('button without cooldownMs does not arm a local sweep on press', () => {
+    const noCooldownLayout: ControllerLayout = {
+      preset: 'stick-single',
+      buttons: [{ bit: 0, glyph: 'X', label: 'DASH', kind: 'tap', hapticMs: 20 }],
+    };
+    const html = renderToString(() => (
+      <ControllerShell
+        color="#FF4D00"
+        name="Ada"
+        slot={0}
+        layout={noCooldownLayout}
+        onAxes={() => {}}
+        onButton={() => {}}
+      />
+    ));
+    expect(html).not.toContain('button-cooldown-meter');
+
+    let armed = false;
+    pressControllerButton(true, 10, 0, false, 20, () => {}, false, 0, () => {
+      armed = true;
+    }, undefined);
+    expect(armed).toBe(false);
+  });
 });
 
 afterEach(() => {

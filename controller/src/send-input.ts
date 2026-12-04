@@ -143,7 +143,9 @@ function scheduleInput(): void {
   }
   cancelPending();
   const result = flushSend();
-  if (result === 'wait' || result === 'drop') arm(sendIntervalMs(tier));
+  if (result === 'wait' || result === 'drop' || (result === 'sent' && stickHeld())) {
+    arm(sendIntervalMs(tier));
+  }
 }
 
 function flushSend(): 'sent' | 'wait' | 'drop' | 'closed' {

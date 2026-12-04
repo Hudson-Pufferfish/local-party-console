@@ -1,6 +1,6 @@
 # Fuse Box (`fuse-box`) — Grid Arena Bomb Deathmatch Spec
 
-> **AI Agent Instruction:** Read `../SPEC.md` and `./README.md` before implementing this module. **Status: Design** *(spec only, not implemented)*. Implement **Fuse Box** strictly as a self-contained plugin under `/games/fuse-box` conforming to `GameDefinition`. Zero game-specific logic may leak into `/server`, `/screen`, or `/controller` shells. When implementing Fuse Box later, also create the shared `shared/src/physics/2d/grid-arena/` module, add the `'fuse'` prefix to `ALLOWED_GAME_PREFIXES` in `shared/src/engine/net/game-control.ts`, and register the manifest and lazy loaders in `screen/src/register-games.ts` and `controller/src/register-games.ts`. Do not migrate Color Clash in the Fuse Box implementation PR; that migration is a separate follow-up issue.
+> **AI Agent Instruction:** Read `../SPEC.md` and `./README.md` before implementing this module. **Status: Live** *(heuristic bots)*. Implement **Fuse Box** strictly as a self-contained plugin under `/games/fuse-box` conforming to `GameDefinition`. Zero game-specific logic may leak into `/server`, `/screen`, or `/controller` shells. Do not migrate Color Clash in the Fuse Box implementation PR; that migration is a separate follow-up issue.
 
 ---
 
@@ -31,8 +31,8 @@ export const FUSE_BOX_MANIFEST: GameManifest = {
     preset: 'stick-diamond',
     buttons: [
       { bit: 0, glyph: 'A', label: 'BOMB', kind: 'tap', hapticMs: 15 },
-      { bit: 1, glyph: 'B', label: 'KICK', kind: 'tap', cooldownMs: 1000, hapticMs: 15 },
-      { bit: 2, glyph: 'X', label: 'DASH', kind: 'tap', cooldownMs: 4000, hapticMs: 20 },
+      { bit: 1, glyph: 'B', label: 'KICK', kind: 'tap', hapticMs: 15 },
+      { bit: 2, glyph: 'X', label: 'DASH', kind: 'tap', hapticMs: 20 },
       { bit: 3, glyph: 'Y', label: 'SHIELD', kind: 'tap', cooldownMs: 10000, hapticMs: 25 },
     ],
   },
@@ -49,7 +49,7 @@ export const FUSE_BOX_MANIFEST: GameManifest = {
 ```
 
 * **Controller layout contract:** `stick-diamond` with four single-function `'tap'` buttons (`A/B/X/Y`). No tap/hold splits.
-* **Required implementation registrations (later PR):**
+* **Required implementation registrations:**
   * Add `'fuse'` to `ALLOWED_GAME_PREFIXES` in `shared/src/engine/net/game-control.ts`.
   * Register `FUSE_BOX_MANIFEST` and the lazy game loader in `screen/src/register-games.ts` (`screenGames` array).
   * Register `FUSE_BOX_MANIFEST` and `FuseBoxController` in `controller/src/register-games.ts` (`controllerGames` map).
@@ -108,9 +108,9 @@ The host canvas is fixed at `800x800` (`ArenaRenderer` in `shared/src/engine/con
 | Button | Action | Cost / Cooldown | Counterplay | TV Readability |
 | :--- | :--- | :--- | :--- | :--- |
 | **A — BOMB** | Drops a bomb on the tile under the player's centre | Uses `1` bomb carry count (refills on detonation) | Read the fuse or trap | Bomb in player colour with visible fuse ring |
-| **B — KICK** | Kicks an adjacent bomb in the player's facing direction | `1.0 s` cooldown | Dodge or block the slide | Bomb slides down the lane with motion trail |
-| **X — DASH** | Moves `2` tiles in `0.2 s` along facing | `4.0 s` cooldown | Cut to a side lane or wall | Short colour streak behind player |
-| **Y — SHIELD** | Raises a `1.0 s` protective bubble | `10.0 s` cooldown | Wait out the bubble or pressure with closing wall | Big bubble in player colour |
+| **B — KICK** | Kicks an adjacent bomb in the player's facing direction | `1.0 s` cooldown (only when a bomb is kicked) | Dodge or block the slide | Bomb slides down the lane with motion trail |
+| **X — DASH** | Moves `2` tiles in `0.2 s` along facing (path checked at dash start) | `4.0 s` cooldown (only on successful dash) | Cut to a side lane or wall | Short colour streak behind player |
+| **Y — SHIELD** | Raises a `1.0 s` protective bubble | `10.0 s` cooldown (starts on press; `9.0 s` after bubble ends) | Wait out the bubble or pressure with closing wall | Big bubble in player colour |
 
 ### Locked Dash Rules
 
@@ -137,10 +137,10 @@ Within a single `120 Hz` tick, events in the same phase are simultaneous. No rul
 
 1. **Apply inputs:** Latch decoded stick axes and rising-edge button presses for each active slot (zeroed if `COUNTDOWN` or `ELIMINATED`).
 2. **Ability activations:** Resolve in strict sub-order:
-   1. `SHIELD` start (allowed even mid-dash).
-   2. `DASH` start (rejected if mid-dash or blocked before tile `1`).
-   3. `KICK` (judged from the player's position at tick start; rejected if mid-dash).
-   4. `BOMB` place on the tile containing the player's centre (rejected if mid-dash or tile already has a bomb).
+   1. `SHIELD` start (allowed even mid-dash; starts `10.0 s` cooldown on press).
+   2. `DASH` start (rejected if mid-dash at tick start or blocked before tile `1` at dash start).
+   3. `KICK` (judged from the player's position at tick start; rejected if mid-dash at tick start; no cooldown if no stationary adjacent bomb).
+   4. `BOMB` place on the tile containing the player's centre (rejected if mid-dash at tick start or tile already has a bomb; `BOMB` and `DASH` pressed in the same tick both execute because `midDash` is read at tick start).
 3. **Movement:** Advance walking players and active dash travel.
 4. **Bomb slides:** Advance bombs sliding from kicks this tick or earlier ticks.
 5. **Fuse countdown:** Decrement active bomb fuses by `dt`.
@@ -159,14 +159,14 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 2. **Flame stops on bomb:** A flame ray reaching a bomb stops on that bomb's tile and ignites that bomb.
 3. **Flame stops on soft block:** A flame ray reaching a soft block stops on that tile and breaks that one block.
 4. **One bomb per tile:** Placing a second bomb on a tile that already holds a bomb fails and consumes no bomb carry count.
-5. **Shared-tile bomb placement & walk-off:** A player may place a bomb on a tile shared with another living player. Players already on that tile may walk off, but no player may walk back onto an occupied bomb tile.
+5. **Shared-tile bomb placement & walk-off:** A player may place a bomb on a tile shared with another living player. Players already on that tile may walk off, but no player may walk back onto an occupied bomb tile. Bombs placed on or kicked into an already-burning tile do not ignite from lingering flames; only detonation rays trigger chain explosions.
 6. **Self-trap has no auto-save:** Being trapped by your own bomb has no automatic rescue; `SHIELD` is the intended escape.
 7. **Pass-through players:** Players never collide with or shove one another.
 8. **Kicked bomb vs player:** A sliding bomb meeting a player stops on the tile before that player with no damage and no push.
 9. **Kicked bomb vs bomb:** A sliding bomb meeting another bomb stops on the tile before it with no chain push.
 10. **Simultaneous opposing/agreeing kicks:** Two kicks on the same bomb in the same tick move the bomb once if both kicks agree on direction, or leave it stationary if they disagree.
 11. **Sliding bomb restrictions:** A sliding bomb cannot be kicked; if its fuse expires mid-slide, it explodes on its nearest tile; a slide passes over power-ups without collecting them.
-12. **Same-tick DASH and KICK:** Because `KICK` is judged from the tick-start position, a player can kick an adjacent bomb and start a dash in the same tick.
+12. **Same-tick DASH and KICK:** Because `DASH` resolves before `KICK` and both use the player's facing, pressing both into an adjacent bomb rejects the `DASH` on tile 1 (with no cooldown) and executes the `KICK`.
 13. **Dash through flame:** Dashing through a flame tile knocks the dasher out unless `SHIELD` is active during the damage phase.
 14. **Dash onto power-up:** Dashing onto a power-up collects it during the pickup phase if the pickup still exists.
 15. **Shared dash/walk destination:** Two players dashing or walking onto the same tile in the same tick are both allowed because players pass through each other.
@@ -196,17 +196,17 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 ### Flat Simulation Buffer & `auxState`
 
 * **Header + Per-Player Buffer (`Float32Array`, `88` floats = `352` bytes):** Uses the platform snapshot size (`shared/src/platform/memory/flat-buffer.ts`) with an `8`-float global header (`tickId`, `phaseEnum`, `phaseTimer`, `gridSize`, `closingRingStep`, `roundElapsed`, `roundFlags`, `suddenDeathMask`) and `8` slots $\times$ `10` floats (`x`, `y`, `vx`, `vy`, `facing`, `dashCooldown`, `shieldCooldown`, `kickCooldown`, `flags`, `score`).
-* **Grid Payload (`SimInstance.auxState` `Uint8Array`):** Packs the `gridSize x gridSize` board via the shared `grid-arena` pack/unpack helpers: terrain type (`empty`, `hard`, `soft`, `closed-wall`), plus per-cell flags/data for bomb occupant, flame active, power-up type, and closing-wall telegraph.
+* **Grid Payload (`SimInstance.auxState` `Uint8Array`, `964` bytes):** Packs the `gridSize x gridSize` board (`19 * 19 * 2 = 722` bytes) via the shared `grid-arena` pack/unpack helpers: terrain type (`empty`, `hard`, `soft`, `closed-wall`), plus per-cell flags/data for bomb occupant, flame active, power-up type, and closing-wall telegraph. Followed by a `2`-byte active bomb count (`offset 722`) and up to `48` bomb records of `5` bytes each (`owner, fuse, x, y, range`, `offset 724..963`), totaling `19 * 19 * 2 + 2 + 48 * 5 = 964` bytes.
 
 ### Scoring & Sudden Death
 
 * **Elimination placement points:** Each round awards `N - 1 - better` points (`games/sumo-dash/src/simulation.ts` pattern), where `better` is the count of players still alive or eliminated on a strictly later tick. Same-tick deaths share a placement.
 * **Match target:** `scaledTargetScore(playerCount, 3, 3)` (`max(3, 3 * (N - 1))` from `shared/src/engine/arbiter/podium.ts`), using the live human+bot count locked at match start.
-* **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, closing walls active from `0:00`, only tied leaders spawn. Fuse Box always produces one match winner.
+* **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, closing walls start at `0:05` (telegraph from `0:04`), only tied leaders spawn. Fuse Box always produces one match winner.
 
 ---
 
-## 6. Shared `grid-arena` Module (Design) & Color Clash Follow-Up
+## 6. Shared `grid-arena` Module & Color Clash Follow-Up
 
 ### Why a New Shared Module
 
@@ -216,9 +216,9 @@ Color Clash (`games/color-clash/`) stores a `40x40` paint-ownership byte array i
 
 * **Folder:** `shared/src/physics/2d/grid-arena/` with its own `index.ts` barrel, re-exported from `shared/src/physics/2d/index.ts`.
 
-### Required Capabilities (Design Level)
+### Required Capabilities
 
-1. **Configurable dimensions:** Square or rectangular grids (Fuse Box: `13x13`, `15x15`, `17x17`, `19x19`; Color Clash follow-up: `40x40`, `cellSize = 20`, `halfArena = 400`).
+1. **Configurable dimensions:** Square grids (`cols === rows`; Fuse Box: `13x13`, `15x15`, `17x17`, `19x19`; Color Clash follow-up: `40x40`, `cellSize = 20`, `halfArena = 400`).
 2. **Pluggable cell types & payloads:** Optional built-in terrain (`empty`, `hard`, `soft`) plus game-defined per-cell byte/nibble payload (Color Clash: paint owner `0..8`; Fuse Box: bomb/flame/power-up/telegraph/closing-wall).
 3. **World-to-tile & tile-to-world converters:** Arena-centre origin matching `flowWorldToCell` / `flowCellCenter` (`shared/src/physics/2d/flow-field-2d.ts`):
    * `colOrRow = floor((world + halfArena) / cellSize)` (with bounds clamp)
@@ -249,7 +249,7 @@ When a follow-up issue migrates Color Clash onto `shared/src/physics/2d/grid-are
 | :--- | :--- |
 | **Controller & Input** | `ButtonSpec` / `stick-diamond` (`shared/src/engine/contracts/manifest.ts`), `pad:state` (`shared/src/engine/net/game-control.ts`; pattern in `games/cyber-citadel/src/events.ts`), `decodeStick` / `STICK_AXIS_SCALE` / `STICK_DEADZONE` (`shared/src/engine/input/action-map.ts`), `Int8` input packet (`shared/src/engine/net/codec/input-packet.ts`), `100 ms` silence zeroing (`shared/src/engine/input/input-buffer.ts`), controller HUD/alert slots (`shared/src/ui/widgets/controller-shell.tsx`), haptics (`shared/src/ui/haptics/haptic-engine.ts`). |
 | **Scoring & HUD** | `scaledTargetScore` (`shared/src/engine/arbiter/podium.ts`), `isLeaderTie` / `hasSoleLeader` (`shared/src/engine/arbiter/match-arbiter.ts`), placement scoring pattern (`games/sumo-dash/src/simulation.ts`, `games/color-clash/src/simulation.ts`), `banner-copy.ts`, `scoreboard.ts` (`LIVE` / `AWAY`), `RoundRankingAdapter` (`shared/src/engine/contracts/game-contract.ts`). |
-| **Bots** | `createBotFill`, `WriteBotInput`, `standbyLevelFor` (`shared/src/engine/participants/bot-fill.ts`), `bot-difficulty.ts`, `flow-field-2d.ts` for safe-tile pathing. |
+| **Bots** | `createBotFill`, `WriteBotInput`, `standbyLevelFor` (`shared/src/engine/participants/bot-fill.ts`), `bot-difficulty.ts`, 4-way BFS in `heuristic.ts` for safe-tile pathing. |
 | **Simulation Plumbing** | `fixed-step-clock.ts` (`120 Hz`), `flat-buffer.ts` (`88` floats), `SimInstance` & `setConnectedMask` (`game-contract.ts`), `PLAYER_COLORS` (`shared/src/ui/player-colors.ts`). |
 | **Rendering** | `phaser-shell.ts` (`CANVAS` renderer inside `<HolisticMatchShell>`). |
 
@@ -260,14 +260,14 @@ When a follow-up issue migrates Color Clash onto `shared/src/physics/2d/grid-are
 ### Heuristic Bot Contract
 
 * Uses `createBotFill` / `WriteBotInput` and `bot-difficulty.ts` (`1..100` scale).
-* Reads full `state` and `auxState` (nothing is hidden) and uses `flow-field-2d.ts` to path toward safe tiles away from fuses and closing walls.
+* Reads full `state` and `auxState` (nothing is hidden) and uses a 4-way BFS to path toward safe tiles away from fuses and closing walls.
 * Difficulty tunes reaction delay, danger-map accuracy, and aggression—never fuse time, blast range, walk speed, or cooldowns.
 * Standby `AWAY` takeover uses `standbyLevelFor` so a mid-round Wi-Fi drop does not eliminate a human slot.
 
 ### Screen & Phone Presentation
 
 * **TV (`<HolisticMatchShell>`):** Procedural Neo-Brutalist Phaser 4 rendering (zero art assets). Left column shows `ScoreRulesPanel` + `RoundRanking`; right column shows `MatchRejoinQr`, `THRESHOLD` / `SUDDEN DEATH`, and `ScoreboardPanel` (`LIVE` / `AWAY`). Top-right `[x]` uses `MatchExitControl`.
-* **Phone (`ControllerView`):** `stick-diamond` with `MOVE` joystick and `A/B/X/Y` buttons showing `cooldownMs` sweeps. Uses `pad:state` to disable `A (BOMB)` when carry count is `0` and disable `X (DASH)` while dashing.
+* **Phone (`ControllerView`):** `stick-diamond` with `MOVE` joystick and `A/B/X/Y` buttons (`SHIELD` uses `cooldownMs`; `KICK` and `DASH` sweeps are driven by `pad:state.cooldownEndsAt`). Uses `pad:state` to disable `A (BOMB)` when carry count is `0` and disable `X (DASH)` while dashing.
 * **Phone HUD & Alerts:** Top HUD strip (`props.hud` in `controller-shell.tsx`) displays current bomb dots, blast range, and speed level. Alert slot shows elimination rank (for example, `OUT, 3RD`).
 * **Haptics:** Trigger `vibrate` / `pulseHaptic` (`shared/src/ui/haptics/haptic-engine.ts`) on knockout and when `SHIELD` activates.
 

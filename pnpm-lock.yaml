@@ -137,6 +137,31 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.10)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0))
 
+  games/fuse-box:
+    dependencies:
+      '@solidjs/web':
+        specifier: 2.0.4
+        version: 2.0.4(solid-js@2.0.4)
+      phaser:
+        specifier: 4.2.1
+        version: 4.2.1
+      solid-js:
+        specifier: 2.0.4
+        version: 2.0.4
+    devDependencies:
+      '@solidjs/vite-plugin':
+        specifier: 3.0.1
+        version: 3.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0))
+      '@types/node':
+        specifier: 26.6.10
+        version: 26.6.10
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@types/node@26.6.10)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0))
+
   games/last-light:
     dependencies:
       '@solidjs/web':

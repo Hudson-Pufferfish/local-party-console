@@ -1,0 +1,3 @@
+.match[data-game="fuse-box"] canvas {
+  background: var(--bg-surface, #eae6df);
+}
