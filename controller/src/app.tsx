@@ -20,6 +20,7 @@ import {
   VirtualJoystick,
 } from '@shared/ui';
 import { ControllerStage } from './controller-stage.tsx';
+import { shouldOpenStatusModalOnRelease } from './modal-press.ts';
 import {
   OrientationToggle,
   canCycleOrientation,
@@ -526,7 +527,7 @@ export const App: VoidComponent = () => {
                 <ArcadeButton
                   label="STATUS"
                   onPressedChange={(pressed) => {
-                    if (!pressed && view() === null) setModal(true);
+                    if (shouldOpenStatusModalOnRelease(pressed, view())) setModal(true);
                   }}
                 />
               </div>

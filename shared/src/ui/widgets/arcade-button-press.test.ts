@@ -97,3 +97,52 @@ test('disabled release, stray pointerup, and keyboard click transitions stay cle
   binding.unbind();
   expect(calls).toHaveLength(2);
 });
+
+test('pointerup with mismatched pointerId, pointercancel, duplicate pointerdown, and click while pressed', () => {
+  const calls: Array<[boolean, number]> = [];
+  const button = createFakeButton();
+  const binding = bindArcadeButton(button, {
+    isDisabled: () => false,
+    onPressedChange: (pressed, ts) => calls.push([pressed, ts]),
+    now: () => 900,
+  });
+
+  // Second pointerdown while already pressed is ignored.
+  button.dispatchEvent(pointerEvent('pointerdown', 1, 100));
+  button.dispatchEvent(pointerEvent('pointerdown', 2, 110));
+  expect(calls).toEqual([[true, 100]]);
+
+  // Mismatched pointerup is ignored.
+  button.dispatchEvent(pointerEvent('pointerup', 2, 120));
+  expect(button.attributes['data-pressed']).toBe('true');
+  expect(calls).toEqual([[true, 100]]);
+
+  // First click clears fromPointer; second click while still pressed is a no-op.
+  const click1 = new Event('click');
+  Object.defineProperty(click1, 'timeStamp', { value: 130 });
+  button.dispatchEvent(click1);
+  const click2 = new Event('click');
+  Object.defineProperty(click2, 'timeStamp', { value: 140 });
+  button.dispatchEvent(click2);
+  expect(calls).toEqual([[true, 100]]);
+
+  // pointercancel releases the button and clears fromPointer so a later click still fires.
+  button.dispatchEvent(pointerEvent('pointercancel', 1, 150));
+  expect(button.attributes['data-pressed']).toBe('false');
+  expect(calls).toEqual([
+    [true, 100],
+    [false, 150],
+  ]);
+
+  const click3 = new Event('click');
+  Object.defineProperty(click3, 'timeStamp', { value: 160 });
+  button.dispatchEvent(click3);
+  expect(calls).toEqual([
+    [true, 100],
+    [false, 150],
+    [true, 160],
+    [false, 160],
+  ]);
+
+  binding.unbind();
+});

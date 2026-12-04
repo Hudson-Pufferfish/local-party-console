@@ -4,6 +4,7 @@ export interface ArcadeButtonElementLike extends EventTarget {
 }
 
 export interface ArcadeButtonBinding {
+  /** Releases a held press without tearing down listeners (used by the `disabled` effect in `arcade-button.tsx`). */
   release: (timeStamp?: number) => void;
   unbind: () => void;
 }
@@ -64,7 +65,11 @@ export function bindArcadeButton(
   function onUp(event: Event): void {
     if (!pressed) return;
     const pointer = event as PointerEvent;
-    if (activePointer !== undefined && pointer.pointerId !== undefined && pointer.pointerId !== activePointer) {
+    if (
+      activePointer !== undefined &&
+      pointer.pointerId !== undefined &&
+      pointer.pointerId !== activePointer
+    ) {
       return;
     }
     if (event.type === 'pointercancel') {
