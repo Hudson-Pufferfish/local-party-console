@@ -174,7 +174,7 @@ Empty bot slots call `applyInput(botIndex, buttons, axisX, axisY)` at 60Hz (on e
 
 1. **Dead / Inactive Guard:** If the bot is not `ALIVE`, write `axisX = 0`, `axisY = 0`, `buttons = 0`.
 2. **Holding the Bomb (`bombHolder === botIndex`) — CHASE:**
-   * Select the nearest `ALIVE` opponent `j` (tie-break: lowest slot index).
+   * Select the lowest-scoring `ALIVE` opponent `j` (tie-break: lowest slot index), scoring `dist - (wallPinned ? nerf(25, 25, share) : 0) - (dashOnCooldown ? nerf(20, 20, share) : 0)` where `wallPinned` is `r > 0.75 * R_arena` and `dashOnCooldown` is `dashCooldown > 0`.
    * Predict target position $\vec{p}_{\text{aim}} = \vec{p}_j + \text{nerf}(0.06, 0.14, \text{share}) \cdot \vec{v}_j$, clamped inside $0.92 \cdot R_{\text{arena}}$.
    * Rotate the aim direction by small slot-sided error $\max(0,\ \text{nerf}(0.22, -0.314, \text{share}))$ radians (zero wobble at Hard) and apply stick pace $\min(1.0,\ \text{nerf}(0.51, 0.70, \text{share}))$ (`0.587..0.650` easy, `0.720..0.860` medium, `0.860..1.000` hard).
    * Fire `DASH` (`Bit 0 = 1`) when `transferCooldown <= 0`, opponent distance $< \text{nerf}(90, 220, \text{share})$, and dot-product alignment $> \text{nerf}(0.94, -0.10, \text{share})$.
@@ -182,7 +182,7 @@ Empty bot slots call `applyInput(botIndex, buttons, axisX, axisY)` at 60Hz (on e
    * Compute unit flee vector $\hat{f}$ directly away from the bomb holder.
    * **Wall-Slide Avoidance:** When $\|\vec{p}_{\text{bot}}\| > 0.72 \cdot R_{\text{arena}}$, blend $\hat{f}$ with a tangent vector around the circular wall (choosing the tangent side moving away from the holder's lateral position; tie-break by `botIndex % 2 === 0 ? 1 : -1`) plus an inward pull past $0.85 \cdot R_{\text{arena}}$ so the bot orbits away instead of trapping itself in corners.
    * Apply stick pace $\min(1.0,\ \text{nerf}(0.44, 0.80, \text{share}))$ (`0.528..0.600` easy, `0.680..0.840` medium, `0.840..1.000` hard).
-   * **Evade Dash:** Fire `DASH` when the holder is within panic distance $\text{nerf}(85, 135, \text{share})$ (or `bombTimer <= 3.0` and holder within $190$), provided the projected dash point stays inside $0.92 \cdot R_{\text{arena}}$.
+   * **Evade Dash:** Fire `DASH` when the holder is within panic distance $\text{nerf}(85, 135, \text{share})$ (or `bombTimer <= 3.0` and holder within $240$), provided the projected dash point stays inside $0.92 \cdot R_{\text{arena}}$.
 4. **No Active Bomb (`bombHolder < 0`):**
    * Gently spread away from the closest `ALIVE` puck while staying inside $0.65 \cdot R_{\text{arena}}$, with `DASH = 0`.
 

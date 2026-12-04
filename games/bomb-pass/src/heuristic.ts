@@ -63,16 +63,27 @@ export function writeHeuristic(
   const arena = arenaRaw > 0 ? arenaRaw : C.arenaRadius;
   const holder = Math.round(state[H.bombHolder] ?? -1);
 
-  // 1. Holding the bomb -> CHASE nearest alive opponent
+  // 1. Holding the bomb -> CHASE best-scoring alive opponent
   if (holder === botIndex) {
     let bestSlot = -1;
+    let bestScore = Infinity;
     let bestDist = Infinity;
     for (let j = 0; j < SLOTS; j += 1) {
       if (j === botIndex) continue;
       const other = PLAYER + j * STRIDE;
       if ((state[other + 8] & BOMB_FLAG_ALIVE) === 0) continue;
-      const dist = Math.hypot(state[other] - x, state[other + 1] - y);
-      if (dist < bestDist) {
+      const ox = state[other];
+      const oy = state[other + 1];
+      const dist = Math.hypot(ox - x, oy - y);
+      const r = Math.hypot(ox, oy);
+      const wallPinned = r > 0.75 * arena;
+      const dashOnCooldown = state[other + 5] > 0;
+      const score =
+        dist -
+        (wallPinned ? nerf(25, 25, share) : 0) -
+        (dashOnCooldown ? nerf(20, 20, share) : 0);
+      if (score < bestScore) {
+        bestScore = score;
         bestDist = dist;
         bestSlot = j;
       }
@@ -184,7 +195,7 @@ export function writeHeuristic(
     axisY[botIndex] = clampAxis(uy * 127 * pace);
 
     const panicDist = nerf(85, 135, share);
-    const urgent = state[H.bombTimer] <= 3.0 && fDist < 190;
+    const urgent = state[H.bombTimer] <= 3.0 && fDist < 240;
     let dash = 0;
     if (fDist < panicDist || urgent) {
       const landR = Math.hypot(x + ux * TRAVEL, y + uy * TRAVEL);

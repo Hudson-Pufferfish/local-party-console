@@ -150,3 +150,46 @@ test('chase and flee pace scale monotonically, reach 1.0 at max Hard (70), and c
   expect(hardChase).toBeGreaterThanOrEqual(127);
   expect(overChase).toBeGreaterThanOrEqual(127);
 });
+
+test('non-holder bot triggers urgent flee dash when bombTimer <= 3.0 and 190 <= fDist < 240', () => {
+  const state = makeState();
+  state[H.bombHolder] = 1;
+  setPuck(state, 0, 0, 0, true, false);
+  setPuck(state, 1, 210, 0, true, true);
+
+  const ax = new Int8Array(8);
+  const ay = new Int8Array(8);
+  const btn = new Uint8Array(8);
+
+  state[H.bombTimer] = 4.0;
+  writeHeuristic(state, 0, ax, ay, btn, 50);
+  expect(btn[0]).toBe(0);
+
+  state[H.bombTimer] = 3.0;
+  writeHeuristic(state, 0, ax, ay, btn, 50);
+  expect(btn[0]).toBe(1);
+});
+
+test('holder bot target selection prefers wall-pinned and dash-on-cooldown opponents', () => {
+  const state = makeState();
+  state[H.bombHolder] = 0;
+  state[H.bombTimer] = 8.0;
+  setPuck(state, 0, 0, 0, true, true);
+
+  // P1 is closer (dist 290, r = 290 <= 300) than P2 (dist 310, r = 310 > 300 wall-pinned)
+  setPuck(state, 1, 0, -290, true, false);
+  setPuck(state, 2, 0, 310, true, false);
+
+  const ax = new Int8Array(8);
+  const ay = new Int8Array(8);
+  const btn = new Uint8Array(8);
+  writeHeuristic(state, 0, ax, ay, btn, 70);
+  expect(ay[0]).toBeGreaterThan(0);
+
+  // P1 is closer (dist 200, dash ready) than P2 (dist 220, dash on cooldown)
+  setPuck(state, 1, 0, -200, true, false);
+  setPuck(state, 2, 0, 220, true, false);
+  state[PLAYER + 2 * STRIDE + 5] = 0.8;
+  writeHeuristic(state, 0, ax, ay, btn, 70);
+  expect(ay[0]).toBeGreaterThan(0);
+});
