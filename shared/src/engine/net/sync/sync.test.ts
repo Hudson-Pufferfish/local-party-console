@@ -13,7 +13,8 @@ test('ntp offset, tdma phase, tier, and heartbeat bytes', () => {
   expect(phaseWaitMs(7, 3)).toBeCloseTo(15.6, 3);
   expect(nextDelayMs(0, 0, 10, 16.6)).toBeCloseTo(6.6, 3);
   expect(tierFor({ power: 'low-power', cores: 8 })).toBe('30');
-  expect(tierFor({ power: 'ok', cores: 4 })).toBe('30');
+  expect(tierFor({ power: 'ok', cores: 4 })).toBe('60');
+  expect(tierFor({ power: 'ok', cores: 2 })).toBe('30');
   expect(tierFor({ power: 'ok', cores: 8 })).toBe('60');
   expect(tierFor({ power: 'ok', cores: 0 })).toBe('60');
   expect(sendIntervalMs('60')).toBe(16.6);

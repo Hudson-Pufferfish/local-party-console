@@ -154,7 +154,7 @@ Before comparing options, it is essential to understand how input flows from the
 The controller does **not** send event messages like `"Button Pressed"` or `"Button Released"`. That would require reliable TCP queues with ACKs and retransmissions, which add lag and cause buffering.
 
 Instead, the phone runs in **event-driven ULP (Ultra-Low-Power) mode** with **zero `requestAnimationFrame` loop** (`controller/src/send-input.ts`):
-- **While active** (joystick deflected or any button held, i.e., `stickHeld()` is true): the phone streams complete 8-byte instantaneous control snapshots at up to **60Hz** (`16.6ms`, TDMA-aligned per slot), or capped at **30Hz** (`33.3ms`) on Low-Power-Mode or `<= 4`-core phones (`shared/src/sync/tier.ts`).
+- **While active** (joystick deflected or any button held, i.e., `stickHeld()` is true): the phone streams complete 8-byte instantaneous control snapshots at up to **60Hz** (`16.6ms`, TDMA-aligned per slot), or capped at **30Hz** (`33.3ms`) on Low-Power-Mode or `<= 2`-core phones (`shared/src/sync/tier.ts`).
 - **When idle** (stick centered and all buttons released): 8-byte input streaming **stops** to keep idle GPU load at 0% and save Wi-Fi airtime. A 4-byte **anti-PSM heartbeat** (`HEARTBEAT_MS = 40ms`, `shared/src/sync/heartbeat.ts`) keeps the phone's Wi-Fi radio awake instead.
 
 ```
@@ -245,7 +245,7 @@ Even though the actual packets during the touch were dropped, Packet #4 arrived 
 #### Why this is impossible in practice:
 Human biomechanics establish that the fastest professional gamers in the world can tap a touchscreen at most **10 to 12 times per second**.
 - Time between distinct physical taps: **~80ms to 100ms minimum**.
-- Controller active transmission rate: **16.6ms per packet (60Hz)**, or **33.3ms (30Hz)** on low-power / `<= 4`-core phones.
+- Controller active transmission rate: **16.6ms per packet (60Hz)**, or **33.3ms (30Hz)** on low-power / `<= 2`-core phones.
 - For two distinct taps to be lost, the Wi-Fi would have to completely black out for **more than 5 to 6 consecutive packets (>80ms)** without a single packet sneaking through.
 - If Wi-Fi is dead for >80ms, the game has much larger network disconnection issues. For all typical Wi-Fi jitter and burst drops (1 to 4 packets dropped, ~16ms–60ms), **every single tap is guaranteed to be detected**.
 

@@ -5,7 +5,7 @@ export const CAP_MS = 1000 / 30;
 export function tierFor(input: { power: 'ok' | 'low-power'; cores: number }): '60' | '30' {
   if (input.power === 'low-power') return '30';
   const cores = input.cores;
-  if (cores === (cores | 0) && cores >= 1 && cores <= 4) return '30';
+  if (cores === (cores | 0) && cores >= 1 && cores <= 2) return '30';
   return '60';
 }
 
