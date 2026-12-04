@@ -40,7 +40,7 @@ Priority P1. Status pending. Depends on Phase 1. File set is disjoint from Phase
 - Heartbeat period is 40ms (25Hz), inside the SPEC 20–30Hz band, on the same slot phase.
 - If an input packet was sent less than 40ms ago, skip that heartbeat. Active play must not emit a second stream on top of input.
 - Idle play still emits 4-byte frames at 25Hz on the active route only. That route is the DataChannel, or binary `ws` after the 3 second fallback. Do not send the same heartbeat on both. Use `routeFastInput`, including `bufferedAmount > 64`.
-- A low-power result or `hardwareConcurrency` of 1..4 sets the input interval to `1000 / 30`. Otherwise the interval stays `16.6`.
+- A low-power result or `hardwareConcurrency` of 1..2 sets the input interval to `1000 / 30`. Otherwise the interval stays `16.6`.
 - Joining is never blocked.
 - No `requestAnimationFrame` loop. The probe that already exists may stay. Heartbeat and NTP use `setTimeout` only.
 - Pre-allocate one `Uint8Array(4)` next to the existing 8-byte scratch. Do not allocate inside `sendAxes`, `sendButton`, or `flushHeartbeat`.
