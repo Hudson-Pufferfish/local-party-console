@@ -7,7 +7,8 @@ import type { Envelope } from '@shared/engine/net';
 const HEADER_PHASE = 1;
 const PHASE_MATCH_OVER = 3;
 
-let lastEpoch = 0;
+// Seed from wall-clock time so a reloaded primary tab's epoch exceeds any open mirror's seenEpoch (#206 follow-up).
+let lastEpoch = Date.now();
 
 export interface HostLoop {
   readonly epoch: number;
