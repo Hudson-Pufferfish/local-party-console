@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { attachRelay } from './relay.ts';
+import { attachRelay, type RelayOptions } from './relay.ts';
 import { createRoom, createRoomStore, type RoomStore } from './rooms.ts';
 import { screenLinkLines } from './screen-links.ts';
 
@@ -148,11 +148,11 @@ function buildHttpsApp(store: RoomStore): FastifyInstance<HttpsServer> {
   return app;
 }
 
-export async function startRelay(): Promise<RelayHandle> {
+export async function startRelay(options?: RelayOptions): Promise<RelayHandle> {
   const store = createRoomStore();
   const app = buildApp(store);
   await app.listen({ port: 0, host: '127.0.0.1' });
-  const relay = attachRelay(app.server, store);
+  const relay = attachRelay(app.server, store, options);
   const address = app.server.address();
   if (address === null || typeof address === 'string') {
     throw new Error('relay did not bind a TCP port');
