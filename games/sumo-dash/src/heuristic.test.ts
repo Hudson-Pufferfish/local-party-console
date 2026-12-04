@@ -195,3 +195,20 @@ test('two stacked bots of different levels do not share a zero steer', () => {
   expect(axisX[1] !== 0 || axisY[1] !== 0).toBe(true);
   expect(weakX === axisX[1] && weakY === axisY[1]).toBe(false);
 });
+
+test('pace uses nerf(0.35, 0.85, share) and clamps at 1 for high skill', () => {
+  const state = new Float32Array(88);
+  state[3] = 400;
+  state[8] = 340;
+  state[9] = 0;
+  state[16] = 1;
+  const axisX = new Int8Array(8);
+  const axisY = new Int8Array(8);
+  const buttons = new Uint8Array(8);
+
+  writeHeuristic(state, 0, axisX, axisY, buttons, 70);
+  expect(axisX[0]).toBe(-Math.round(127 * 0.945));
+
+  writeHeuristic(state, 0, axisX, axisY, buttons, 100);
+  expect(axisX[0]).toBe(-127);
+});

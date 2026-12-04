@@ -45,7 +45,7 @@ export function writeHeuristic(
 
   const skill = clampLevel(level);
   const share = skill / LEVEL_SCALE;
-  const pace = nerf(0.32, 0.58, share);
+  const pace = Math.min(1, nerf(0.35, 0.85, share));
   const safe = nerf(0.74, 0.09, share);
   const x = state[base];
   const y = state[base + 1];
