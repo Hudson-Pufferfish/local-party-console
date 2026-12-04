@@ -1,5 +1,6 @@
-import { onCleanup, type VoidComponent } from 'solid-js';
+import { createEffect, onCleanup, type VoidComponent } from 'solid-js';
 import { parseCssColorToHex, pickContrastInk } from '../theme-provider.ts';
+import { bindArcadeButton, type ArcadeButtonBinding } from './arcade-button-press.ts';
 
 export const ArcadeButton: VoidComponent<{
   label: string;
@@ -8,49 +9,18 @@ export const ArcadeButton: VoidComponent<{
   disabled?: boolean;
   onPressedChange: (pressed: boolean, timeStamp: number) => void;
 }> = (props) => {
-  let button: HTMLButtonElement | undefined;
-  let fromPointer = false;
+  let binding: ArcadeButtonBinding | undefined;
 
-  function onDown(event: PointerEvent): void {
-    if (props.disabled) return;
-    const el = event.currentTarget;
-    if (!(el instanceof HTMLButtonElement)) return;
-    event.preventDefault();
-    try {
-      el.setPointerCapture(event.pointerId);
-    } catch {
-      // A cancelled pointer does not block the send.
-    }
-    fromPointer = true;
-    props.onPressedChange(true, event.timeStamp);
-    el.setAttribute('data-pressed', 'true');
-  }
-
-  function onClick(event: MouseEvent): void {
-    if (props.disabled) return;
-    if (fromPointer) {
-      fromPointer = false;
-      return;
-    }
-    const el = event.currentTarget;
-    if (!(el instanceof HTMLButtonElement)) return;
-    props.onPressedChange(true, event.timeStamp);
-    props.onPressedChange(false, event.timeStamp);
-  }
-
-  function onUp(event: PointerEvent): void {
-    const el = event.currentTarget;
-    if (!(el instanceof HTMLButtonElement)) return;
-    props.onPressedChange(false, event.timeStamp);
-    el.setAttribute('data-pressed', 'false');
-  }
+  createEffect(
+    () => Boolean(props.disabled),
+    (disabled) => {
+      if (disabled) binding?.release();
+    },
+  );
 
   onCleanup(() => {
-    if (button === undefined) return;
-    button.removeEventListener('pointerdown', onDown);
-    button.removeEventListener('pointerup', onUp);
-    button.removeEventListener('pointercancel', onUp);
-    button.removeEventListener('click', onClick);
+    binding?.unbind();
+    binding = undefined;
   });
 
   const buttonStyle = () => {
@@ -65,11 +35,11 @@ export const ArcadeButton: VoidComponent<{
   return (
     <button
       ref={(el) => {
-        button = el;
-        el.addEventListener('pointerdown', onDown);
-        el.addEventListener('pointerup', onUp);
-        el.addEventListener('pointercancel', onUp);
-        el.addEventListener('click', onClick);
+        binding?.unbind();
+        binding = bindArcadeButton(el, {
+          isDisabled: () => Boolean(props.disabled),
+          onPressedChange: (pressed, timeStamp) => props.onPressedChange(pressed, timeStamp),
+        });
       }}
       type="button"
       class="arcade-button"
