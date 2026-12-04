@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { CONTROLLER_REV } from '../../shared/src/engine/net/sdp/index.ts';
+import { CONTROLLER_REV } from '@shared/engine/net/sdp';
 import { startSession } from './session.ts';
 import { resetTabLocksForTest } from './sim-lock.ts';
 

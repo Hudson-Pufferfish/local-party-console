@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { encodeInto } from '../../shared/src/engine/net/codec/index.ts';
+import { encodeInto } from '@shared/engine/net/codec';
 import { createSumoSimulation } from '../../games/sumo-dash/src/simulation.ts';
 import { startRelay } from '../../server/src/index.ts';
 import { applyHostFrame } from './apply-host-frame.ts';
