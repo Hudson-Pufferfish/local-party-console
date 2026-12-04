@@ -92,6 +92,11 @@ export function attachRelay(httpServer: Server, store: RoomStore): Relay {
       return;
     }
     counts.set(address, open + 1);
+    // Release the slot when the TCP socket closes. ws destroys the socket
+    // without calling the handleUpgrade callback when the handshake is bad.
+    socket.once('close', () => {
+      counts.set(address, Math.max(0, (counts.get(address) ?? 1) - 1));
+    });
     socket.setNoDelay(true);
 
     wss.handleUpgrade(request, socket, head, (ws) => {
@@ -117,7 +122,6 @@ export function attachRelay(httpServer: Server, store: RoomStore): Relay {
             if (other.ws.readyState === WebSocket.OPEN) other.ws.send(notice);
           }
         }
-        counts.set(address, Math.max(0, (counts.get(address) ?? 1) - 1));
       });
       ws.on('message', (data, isBinary) => {
         if (isBinary) {

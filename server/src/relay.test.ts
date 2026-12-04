@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { WebSocket, type RawData } from 'ws';
@@ -1406,6 +1407,38 @@ test('a slot owner re-sending room:join with its own token keeps the same slot',
     expect(secondFrame.payload?.index).toBe(firstFrame.payload?.index);
   } finally {
     for (const socket of sockets) socket.close();
+    await relay.close();
+  }
+});
+
+test('malformed WebSocket upgrades do not use up the per-address socket limit', async () => {
+  const relay = await startRelay();
+  try {
+    const created = await postRoom(relay.port);
+    const badUpgrade = (): Promise<string> =>
+      new Promise((resolve) => {
+        const raw = createConnection(relay.port, '127.0.0.1', () => {
+          // No Sec-WebSocket-Key header, so ws answers 400 and never calls the upgrade callback.
+          raw.write(
+            `GET /ws?room=${created.roomId}&role=controller HTTP/1.1\r\n`
+            + 'Host: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+            + 'Sec-WebSocket-Version: 13\r\n\r\n',
+          );
+        });
+        let reply = '';
+        raw.on('data', (chunk) => {
+          reply += chunk.toString();
+        });
+        raw.on('error', () => {});
+        raw.on('close', () => resolve(reply.split('\r\n')[0] ?? ''));
+      });
+
+    for (let i = 0; i < 12; i += 1) {
+      expect(await badUpgrade()).toBe('HTTP/1.1 400 Bad Request');
+    }
+    const phone = await connect(relay.port, `room=${created.roomId}&role=controller`);
+    phone.close();
+  } finally {
     await relay.close();
   }
 });
