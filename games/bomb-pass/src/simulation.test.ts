@@ -350,6 +350,22 @@ test('away (disconnected) player holding bomb keeps bomb and explodes when fuse 
   expect(sim.state[BOMB_HEADER.phase]).toBe(BOMB_PHASE.roundEnd);
 });
 
+test('player who went AWAY before arming keeps bomb when drawn on ROUND_ACTIVE', () => {
+  const sim = createBombPassSimulation();
+  sim.startMatch([0, 1, 2], 7);
+  sim.step(DT);
+  expect(sim.state[BOMB_HEADER.phase]).toBe(BOMB_PHASE.practice);
+
+  // Slot 0 goes AWAY during PRACTICE, before countdown and armBomb().
+  sim.setConnectedMask(0b110);
+  advanceToActive(sim);
+  expect(sim.state[BOMB_HEADER.bombHolder]).toBe(0);
+
+  // Slot 0 was already AWAY before arming, so the first active tick must not auto-pass.
+  sim.step(DT);
+  expect(sim.state[BOMB_HEADER.bombHolder]).toBe(0);
+});
+
 test('10,000-tick 8-player fuzz preserves INV-1..INV-7 and replays bit-exact (INV-9)', () => {
   function runFuzz(seed: number, ticks: number): Float32Array {
     const sim = createBombPassSimulation();
