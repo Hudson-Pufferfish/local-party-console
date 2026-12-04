@@ -71,9 +71,56 @@ function listenPort(): number {
   return port;
 }
 
+const ROOM_RATE_WINDOW_MS = 5 * 60 * 1000;
+const ROOM_RATE_LIMIT = 10;
+const MAX_RATE_LIMIT_IPS = 1024;
+
+function isLoopbackIp(ip: string): boolean {
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
 function addRoutes(app: FastifyInstance, store: RoomStore): void {
+  const ipHits = new Map<string, number[]>();
+
   app.get('/favicon.ico', async (_request, reply) => reply.code(204).send());
-  app.post('/api/rooms', async () => createRoom(store));
+  app.post('/api/rooms', async (request, reply) => {
+    const ip = request.ip;
+    const loopback = isLoopbackIp(ip);
+    const now = Date.now();
+    let recent: number[] = [];
+
+    if (!loopback) {
+      const cutoff = now - ROOM_RATE_WINDOW_MS;
+      const existing = ipHits.get(ip);
+      recent = existing ? existing.filter((t) => t > cutoff) : [];
+      if (recent.length === 0) {
+        ipHits.delete(ip);
+      } else {
+        ipHits.set(ip, recent);
+      }
+      if (recent.length >= ROOM_RATE_LIMIT) {
+        return reply.code(429).send({ error: 'RATE_LIMITED' });
+      }
+    }
+
+    let created: { roomId: string; hostToken: string };
+    try {
+      created = createRoom(store);
+    } catch {
+      return reply.code(503).send({ error: 'ROOM_LIMIT' });
+    }
+
+    if (!loopback) {
+      if (!ipHits.has(ip) && ipHits.size >= MAX_RATE_LIMIT_IPS) {
+        const oldest = ipHits.keys().next().value;
+        if (oldest !== undefined) ipHits.delete(oldest);
+      }
+      recent.push(now);
+      ipHits.set(ip, recent);
+    }
+
+    return created;
+  });
   app.get('/api/host', async (request) => {
     const lanIp = isRfc1918(request.hostname) ? request.hostname : firstNonInternalIpv4();
     const publicHost = resolvePublicHost(process.env, () => lanIp);
@@ -83,7 +130,7 @@ function addRoutes(app: FastifyInstance, store: RoomStore): void {
   });
 }
 
-function buildApp(store: RoomStore): FastifyInstance {
+export function buildApp(store: RoomStore): FastifyInstance {
   const app = Fastify({ logger: false });
   addRoutes(app, store);
   return app;
