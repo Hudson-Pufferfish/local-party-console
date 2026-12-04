@@ -135,10 +135,6 @@ Your certificate links and `.env.local` stay saved across restarts. Run the Wi-F
 
 ## Developer Guide
 
-- **Folder Architecture:** Repository layout, module boundaries, and runtime responsibilities are in [docs/architecture.md](docs/architecture.md).
-- **Telemetry HUD:** On-screen FPS and phone transport diagnostics are in [docs/telemetry.md](docs/telemetry.md).
-- **Architecture Decisions:** Platform choices, network protocols, and trade-offs are in [docs/architecture-decision.md](docs/architecture-decision.md). Server runtime details live in [server/README.md](server/README.md).
-- **Game Terminology:** General game-design, UX, simulation, and networking glossary is in [docs/game-terminology.md](docs/game-terminology.md).
 - **CI & Security Verification:**
   - **GitHub Actions CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): Runs on pushes to `main` and every pull request. Installs with the frozen lockfile, typechecks and tests every workspace package, and builds the `controller` and `screen` apps with Vite. It does not start the HTTPS relay, so it does not need `certs/*.pem`.
   - **CodeQL** ([`.github/workflows/codeql.yml`](.github/workflows/codeql.yml), [`.github/codeql/codeql-config.yml`](.github/codeql/codeql-config.yml)): Runs automated `security-extended` scans across `server`, `screen`, `controller`, `shared`, and `games` on pushes to `main`, pull requests to `main`, and every Monday.

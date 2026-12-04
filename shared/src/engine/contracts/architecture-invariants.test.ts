@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isGameControlPrefix } from '../net/game-control.ts';
+import { createInputBuffer } from '../input/input-buffer.ts';
 import { CONTROLLER_REV } from '../net/sdp/qr-target.ts';
 import { PLAYER_COLORS } from '../../ui/player-colors.ts';
 import type { GameManifest } from './manifest.ts';
@@ -297,5 +298,72 @@ describe('architecture invariants', () => {
         /\.(pem|key)$/.test(f),
     );
     expect(secretFiles).toEqual([]);
+  });
+
+  it('enforces pruned agent-text boundaries and zero broken relative markdown links', () => {
+    for (const prunedDir of ['.agents', '.cursor', 'plans', 'specifications']) {
+      expect(fs.existsSync(path.join(REPO_ROOT, prunedDir)), `${prunedDir} must remain pruned`).toBe(false);
+    }
+
+    const mdFiles = ['AGENTS.md', 'README.md', 'docs/games.md'];
+    const brokenLinks: string[] = [];
+    const linkRe = /\[[^\]]+\]\(([^)]+)\)/g;
+    for (const rel of mdFiles) {
+      const abs = path.join(REPO_ROOT, rel);
+      expect(fs.existsSync(abs), `${rel} must exist`).toBe(true);
+      const src = fs.readFileSync(abs, 'utf8');
+      for (const match of src.matchAll(linkRe)) {
+        const target = match[1]!;
+        if (/^(https?:|mailto:|#)/.test(target)) continue;
+        const targetPath = target.split('#')[0]!;
+        if (targetPath === '') continue;
+        const resolved = path.resolve(path.dirname(abs), targetPath);
+        if (!fs.existsSync(resolved)) {
+          brokenLinks.push(`${rel} -> ${target}`);
+        }
+      }
+    }
+    expect(brokenLinks).toEqual([]);
+  });
+
+  it('enforces Number.isInteger slot guards on rehydrateEvents and InputBuffer, and forbids side-channel padState controller props', async () => {
+    const gameIds = fs
+      .readdirSync(GAMES_DIR, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+
+    const invalidSlots = [Number.NaN, 1.5, -1, 8];
+    for (const id of gameIds) {
+      const eventsPath = path.join(GAMES_DIR, id, 'src/events.ts');
+      if (fs.existsSync(eventsPath)) {
+        const eventsMod = (await import(eventsPath)) as Record<string, unknown>;
+        for (const [fnName, fn] of Object.entries(eventsMod)) {
+          if (typeof fn === 'function' && /rehydrate.*events/i.test(fnName)) {
+            const emptyState = new Float32Array(256);
+            for (const badSlot of invalidSlots) {
+              expect(
+                (fn as (state: Float32Array, slot: number) => unknown[])(emptyState, badSlot),
+                `${id} ${fnName} must return [] for invalid slot ${badSlot}`,
+              ).toEqual([]);
+            }
+          }
+        }
+      }
+
+      const ctrlPath = path.join(GAMES_DIR, id, 'src/controller-view.tsx');
+      const ctrlSrc = stripComments(fs.readFileSync(ctrlPath, 'utf8'));
+      if (/\bprops\.padState\b|\bpadState\s*\??:/.test(ctrlSrc)) {
+        expect(ctrlSrc, `${id} controller-view.tsx declares padState prop without forwarding it to ControllerShell`).toMatch(
+          /padState=\{props\.padState\}/,
+        );
+      }
+    }
+
+    const buf = createInputBuffer();
+    for (const badSlot of invalidSlots) {
+      expect(buf.accept(badSlot, 1, 0, 0, 0, 1000)).toBe(false);
+      expect(() => buf.clearSeq(badSlot)).not.toThrow();
+    }
   });
 });

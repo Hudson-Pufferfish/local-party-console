@@ -190,3 +190,12 @@ test('slots are independent: latch and sequence state do not leak across slots',
   expect(buffer.accept(1, 2, 0, 0, 0, 1032)).toBe(true);
   expect(buffer.accept(0, 1, 0, 0, 0, 1032)).toBe(false);
 });
+
+test('accept rejects out-of-order older sequences (seq < lastSeq) as well as duplicates', () => {
+  const buffer = createInputBuffer();
+  expect(buffer.accept(0, 10, 0, 0, 0, 1000)).toBe(true);
+  expect(buffer.accept(0, 10, 0, 0, 0, 1005)).toBe(false); // duplicate
+  expect(buffer.accept(0, 9, 0, 0, 0, 1010)).toBe(false); // out-of-order older
+  expect(buffer.accept(0, 0, 0, 0, 0, 1015)).toBe(false); // much older (not 16-bit wraparound)
+  expect(buffer.accept(0, 11, 0, 0, 0, 1020)).toBe(true);
+});
