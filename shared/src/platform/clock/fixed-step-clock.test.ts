@@ -63,6 +63,16 @@ test('hitting MAX_SUBSTEPS drops the backlog when a whole extra step is still wa
   expect(clock.alpha).toBe(0);
 });
 
+test('a huge frame delta clamps accumulator to 0 instead of carrying over full extra steps', () => {
+  const clock = createFixedStepClock();
+  const hugeDelta = (MAX_SUBSTEPS + 3) * STEP_MS;
+  expect(hugeDelta).toBeLessThan(MAX_FRAME_MS);
+  expect(clock.advance(hugeDelta)).toBe(MAX_SUBSTEPS);
+  expect(clock.accumulator).toBe(0);
+  expect(clock.alpha).toBe(0);
+  expect(clock.advance(0)).toBe(0);
+});
+
 test('hitting MAX_SUBSTEPS keeps a sub-step remainder', () => {
   const clock = createFixedStepClock();
   const justOverCap = MAX_SUBSTEPS * STEP_MS + 1;

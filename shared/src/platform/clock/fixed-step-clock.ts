@@ -35,6 +35,9 @@ export function createFixedStepClock(): FixedStepClock {
       }
       // Drop the backlog only when a whole extra step is still waiting. A sub-step
       // remainder is normal frame jitter and must carry over (30 Hz rAF = 4 steps).
+      // Dropping `accumulator` when `accumulator >= STEP_MS` after `MAX_SUBSTEPS`
+      // is intentional spiral-of-death clamping, so sustained frame rates below ~24 Hz
+      // slow down rather than building unbounded lag.
       if (substeps === MAX_SUBSTEPS && accumulator >= STEP_MS) accumulator = 0;
       return substeps;
     },
