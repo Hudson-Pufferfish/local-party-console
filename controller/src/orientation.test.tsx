@@ -183,6 +183,43 @@ test('VirtualJoystick re-centers axes and cap when unbound while held', () => {
   expect(axes).toHaveLength(2);
 });
 
+test('VirtualJoystick re-centers once when unbound after pointerdown with no pointermove', () => {
+  const root = new FakeElement({ left: 100, top: 100, width: 100, height: 100 });
+  const cap = new FakeElement({ left: 0, top: 0, width: 44, height: 44 });
+  const axes: Array<[number, number]> = [];
+  const stop = bindVirtualJoystick(root, cap, {
+    onAxes: (x, y) => axes.push([x, y]),
+    readRotation: () => 0,
+  });
+
+  root.dispatchEvent(pointerEvent('pointerdown', 150, 150));
+  expect(axes).toEqual([]);
+
+  stop();
+  expect(axes).toEqual([[0, 0]]);
+});
+
+test('VirtualJoystick does not emit an extra (0, 0) when unbound after pointerup', () => {
+  const root = new FakeElement({ left: 100, top: 100, width: 100, height: 100 });
+  const cap = new FakeElement({ left: 0, top: 0, width: 44, height: 44 });
+  const axes: Array<[number, number]> = [];
+  const stop = bindVirtualJoystick(root, cap, {
+    onAxes: (x, y) => axes.push([x, y]),
+    readRotation: () => 0,
+  });
+
+  root.dispatchEvent(pointerEvent('pointerdown', 150, 150));
+  root.dispatchEvent(pointerEvent('pointermove', 200, 150));
+  root.dispatchEvent(pointerEvent('pointerup', 200, 150));
+  expect(axes).toEqual([
+    [1, 0],
+    [0, 0],
+  ]);
+
+  stop();
+  expect(axes).toHaveLength(2);
+});
+
 test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs, force portrait before join, and cycle with one button', () => {
   // Storage persistence + safe fallback on throwing storage
   const map = new Map<string, string>();
