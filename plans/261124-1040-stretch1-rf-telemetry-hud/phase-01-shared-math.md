@@ -74,7 +74,7 @@ Locked formulas:
 - `ntpOffset` is `((t2 - t1) + (t3 - t4)) / 2`. `ntpDelay` is `(t4 - t1) - (t3 - t2)`.
 - Phase for slot `s` is `(s * 2) ms` inside each `16.6ms` window. Slot `7` lands at `14ms`. `phaseWaitMs` returns the wait until the next matching phase. An exact hit returns `0`.
 - `nextDelayMs` returns the larger of `phaseWaitMs(hostNow, slot)` and the remaining min interval. `sinceLastMs >= minIntervalMs` contributes `0`.
-- `tierFor` returns `'30'` when `power === 'low-power'` or when `cores` is an integer from 1 to 4. Every other input, including `cores <= 0`, returns `'60'`.
+- `tierFor` returns `'30'` when `power === 'low-power'` or when `cores` is an integer from 1 to 2. Every other input, including `cores <= 0`, returns `'60'`.
 - `sendIntervalMs('60')` is `16.6`. `sendIntervalMs('30')` is `CAP_MS`.
 - Heartbeat bytes: `[0xA5, slot, phoneTs lo, phoneTs hi]`. `heartbeatSlot` returns `null` when the magic byte is wrong or the slot is outside `0..7`.
 - `oneWayMs` unwraps `phoneTsMod` to the value nearest `hostNow - offsetMs`, then returns `hostNow - (unwrapped + offsetMs)`.
@@ -104,7 +104,7 @@ Write `shared/src/stretch1/stretch1.test.ts` first. Run `pnpm --filter @shared t
    - `phaseWaitMs(7, 3)` is within `0.001` of `15.6`.
    - `nextDelayMs(0, 0, 10, 16.6)` is `6.6`.
    - `tierFor({ power: 'low-power', cores: 8 })` is `'30'`.
-   - `tierFor({ power: 'ok', cores: 4 })` is `'30'`.
+   - `tierFor({ power: 'ok', cores: 4 })` is `'60'`.
    - `tierFor({ power: 'ok', cores: 8 })` is `'60'`.
    - `tierFor({ power: 'ok', cores: 0 })` is `'60'`.
    - `sendIntervalMs('60')` is `16.6`. `sendIntervalMs('30')` equals `1000 / 30`.

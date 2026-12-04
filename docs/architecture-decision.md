@@ -154,8 +154,8 @@ Before comparing options, it is essential to understand how input flows from the
 The controller does **not** send event messages like `"Button Pressed"` or `"Button Released"`. That would require reliable TCP queues with ACKs and retransmissions, which add lag and cause buffering.
 
 Instead, the phone runs in **event-driven ULP (Ultra-Low-Power) mode** with **zero `requestAnimationFrame` loop** (`controller/src/send-input.ts`):
-- **While active** (joystick deflected or any button held, i.e., `stickHeld()` is true): the phone streams complete 8-byte instantaneous control snapshots at up to **60Hz** (`16.6ms`, TDMA-aligned per slot), or capped at **30Hz** (`33.3ms`) on Low-Power-Mode or `<= 2`-core phones (`shared/src/sync/tier.ts`).
-- **When idle** (stick centered and all buttons released): 8-byte input streaming **stops** to keep idle GPU load at 0% and save Wi-Fi airtime. A 4-byte **anti-PSM heartbeat** (`HEARTBEAT_MS = 40ms`, `shared/src/sync/heartbeat.ts`) keeps the phone's Wi-Fi radio awake instead.
+- **While active** (joystick deflected or any button held, i.e., `stickHeld()` is true): the phone streams complete 8-byte instantaneous control snapshots at up to **60Hz** (`16.6ms`, TDMA-aligned per slot), or capped at **30Hz** (`33.3ms`) on Low-Power-Mode or `<= 2`-core phones (`shared/src/engine/net/sync/tier.ts`).
+- **When idle** (stick centered and all buttons released): 8-byte input streaming **stops** to keep idle GPU load at 0% and save Wi-Fi airtime. A 4-byte **anti-PSM heartbeat** (`HEARTBEAT_MS = 40ms`, `shared/src/engine/net/sync/heartbeat.ts`) keeps the phone's Wi-Fi radio awake instead.
 
 ```
 While active (16.6ms @ 60Hz, or 33.3ms @ 30Hz ULP): [Seq u16] + [PhoneTs u16] + [TouchLag u8] + [Buttons u8] + [AxisX/Y i8x2]
