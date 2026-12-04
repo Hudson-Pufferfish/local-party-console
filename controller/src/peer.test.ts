@@ -583,3 +583,133 @@ test('onControl forwards game messages for sumo, bomb, color, and future games',
     globalThis.RTCPeerConnection = previousPeer;
   }
 });
+
+test('a second signal:offer after a finished handshake closes the old peer and DataChannel and answers on a fresh peer', async () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  openSockets.length = 0;
+
+  class FakeChannel {
+    binaryType = 'blob';
+    readyState: RTCDataChannelState = 'open';
+    bufferedAmount = 0;
+    closed = false;
+    close(): void {
+      this.closed = true;
+      this.readyState = 'closed';
+    }
+    send(): void {}
+  }
+
+  class FakePeer {
+    static made: FakePeer[] = [];
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    closed = false;
+    channel = new FakeChannel();
+
+    constructor() {
+      FakePeer.made.push(this);
+    }
+
+    createDataChannel(): FakeChannel {
+      return this.channel;
+    }
+
+    async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.remoteDescription = desc as RTCSessionDescription;
+    }
+
+    async createAnswer(): Promise<RTCSessionDescriptionInit> {
+      return {
+        type: 'answer',
+        sdp: `answer-for-${this.remoteDescription?.sdp ?? ''}`,
+      };
+    }
+
+    async setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.localDescription = desc as RTCSessionDescription;
+    }
+
+    async addIceCandidate(): Promise<void> {}
+
+    close(): void {
+      this.closed = true;
+      this.signalingState = 'closed';
+    }
+  }
+
+  const previousSocket = globalThis.WebSocket;
+  const previousPeer = globalThis.RTCPeerConnection;
+  globalThis.WebSocket = OpenSocket as unknown as typeof WebSocket;
+  globalThis.RTCPeerConnection = FakePeer as unknown as typeof RTCPeerConnection;
+
+  const sent: string[] = [];
+  try {
+    const link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+
+    const socket = openSockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    socket.send = (data: string | ArrayBuffer) => {
+      if (typeof data === 'string') sent.push(data);
+    };
+
+    socket.dispatchEvent(new Event('open'));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+
+    const offer = (sdp: string) => socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:offer', payload: { toSlot: 0, sdp } }),
+    }));
+    const answers = () => sent.filter((frame) => frame.includes('"signal:answer"'));
+
+    offer('offer-from-first-host-tab');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answers()).toHaveLength(1);
+    expect(FakePeer.made).toHaveLength(1);
+    expect(FakePeer.made[0]!.remoteDescription?.sdp).toBe('offer-from-first-host-tab');
+
+    // Host tab reloads: old channel closes and a new host RTCPeerConnection sends a fresh offer.
+    FakePeer.made[0]!.channel.readyState = 'closed';
+    offer('offer-from-reloaded-host-tab');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(answers()).toHaveLength(2);
+    expect(FakePeer.made).toHaveLength(2);
+    expect(FakePeer.made[0]!.closed).toBe(true);
+    expect(FakePeer.made[0]!.channel.closed).toBe(true);
+    expect(FakePeer.made[0]!.onicecandidate).toBeNull();
+    expect(FakePeer.made[1]!.remoteDescription?.sdp).toBe('offer-from-reloaded-host-tab');
+    expect(FakePeer.made[1]!.channel.readyState).toBe('open');
+    link.close();
+  } finally {
+    globalThis.WebSocket = previousSocket;
+    globalThis.RTCPeerConnection = previousPeer;
+  }
+});
