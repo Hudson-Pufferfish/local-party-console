@@ -526,7 +526,7 @@ export const App: VoidComponent = () => {
                 <ArcadeButton
                   label="STATUS"
                   onPressedChange={(pressed) => {
-                    if (!pressed) setModal(true);
+                    if (!pressed && view() === null) setModal(true);
                   }}
                 />
               </div>
