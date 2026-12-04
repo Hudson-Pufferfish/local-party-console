@@ -24,7 +24,7 @@ describe('color-clash heuristic bot', () => {
     state[1] = PHASE_ROUND_ACTIVE;
     const base = PLAYER + 0 * STRIDE;
     state[base] = 80; // near unpainted quadrant to the right
-    state[base + 1] = 0;
+    state[base + 1] = -50;
     state[base + 4] = 0; // facing +X directly toward unpainted cluster
     state[base + 5] = 0; // boost ready
     state[base + 8] = FLAG_ACTIVE;
@@ -135,5 +135,71 @@ describe('color-clash heuristic bot', () => {
     expect(medMag).toBeLessThan(hardMag);
     expect(hardMag).toBe(127);
     expect(overMag).toBe(127);
+  });
+
+  test('Hard bot (level 70) steers straight with zero wobble and triggers BOOST at 11 non-owned cells', () => {
+    const state = new Float32Array(88);
+    const aux = new Uint8Array(1600);
+    const axisX = new Int8Array(8);
+    const axisY = new Int8Array(8);
+    const buttons = new Uint8Array(8);
+
+    // Paint entire grid as bot 0 (owner = 1), except 11 cells in the 5x5 window
+    // 80 units ahead of (80, 50) -> centered at (160, 50) -> col 28, row 22.
+    // Sector (sr=4, sc=5) covers rows 20..24, cols 25..29, center (150, 50).
+    aux.fill(1);
+    let cleared = 0;
+    for (let r = 20; r <= 24 && cleared < 11; r += 1) {
+      for (let c = 26; c <= 29 && cleared < 11; c += 1) {
+        aux[r * 40 + c] = 0;
+        cleared += 1;
+      }
+    }
+
+    state[1] = PHASE_ROUND_ACTIVE;
+    const b0 = PLAYER;
+    state[b0] = 80;
+    state[b0 + 1] = 50; // exact sector center Y so dy === 0
+    state[b0 + 4] = 0;
+    state[b0 + 5] = 0;
+    state[b0 + 8] = FLAG_ACTIVE;
+
+    writeHeuristic(state, 0, axisX, axisY, buttons, 70, aux);
+    expect(axisX[0]).toBe(127);
+    expect(axisY[0]).toBe(0);
+    expect(buttons[0] & 1).toBe(1);
+  });
+
+  test('Hard bot prioritizes stealing opponent tiles over equal-distance unpainted tiles', () => {
+    const state = new Float32Array(88);
+    const aux = new Uint8Array(1600);
+    const axisX = new Int8Array(8);
+    const axisY = new Int8Array(8);
+    const buttons = new Uint8Array(8);
+
+    aux.fill(1);
+    // Sector (sr=4, sc=2) at (-150, 50): 10 unpainted cells (owner 0)
+    for (let i = 0; i < 10; i += 1) {
+      const r = 20 + Math.floor(i / 5);
+      const c = 10 + (i % 5);
+      aux[r * 40 + c] = 0;
+    }
+    // Sector (sr=4, sc=5) at (+150, 50): 7 opponent cells (owner 2)
+    // At level 70, wOpp = nerf(0.85, 1.10, 0.70) = 1.62 -> 7 * 1.62 = 11.34 > 10
+    for (let i = 0; i < 7; i += 1) {
+      const r = 20 + Math.floor(i / 5);
+      const c = 25 + (i % 5);
+      aux[r * 40 + c] = 2;
+    }
+
+    state[1] = PHASE_ROUND_ACTIVE;
+    const b0 = PLAYER;
+    state[b0] = 0;
+    state[b0 + 1] = 50;
+    state[b0 + 4] = 0;
+    state[b0 + 8] = FLAG_ACTIVE;
+
+    writeHeuristic(state, 0, axisX, axisY, buttons, 70, aux);
+    expect(axisX[0]).toBeGreaterThan(0);
   });
 });

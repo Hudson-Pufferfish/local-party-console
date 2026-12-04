@@ -96,7 +96,7 @@ export function writeHeuristic(
 
   // 2. Coarse 8x8 sector scan (5x5 cells each)
   const ownId = botIndex + 1;
-  const wOpp = nerf(0.85, 0.70, share);
+  const wOpp = nerf(0.85, 1.10, share);
   let bestValue = -1;
   let bestTargetX = 0;
   let bestTargetY = 0;
@@ -151,7 +151,7 @@ export function writeHeuristic(
   }
 
   const side = botIndex % 2 === 0 ? 1 : -1;
-  const wobble = nerf(0.26, -0.22, share) * side;
+  const wobble = Math.max(0, nerf(0.26, -0.37, share)) * side;
   const steerAngle = Math.atan2(dy, dx) + wobble;
   const ux = Math.cos(steerAngle);
   const uy = Math.sin(steerAngle);
@@ -183,7 +183,7 @@ export function writeHeuristic(
       }
     }
 
-    const needed = Math.round(nerf(18, -6, share));
+    const needed = Math.round(nerf(18, -10, share));
     const alignNeed = nerf(0.92, -0.12, share);
     const headingDot = Math.cos(angle) * ux + Math.sin(angle) * uy;
     if (nonOwned >= needed && headingDot >= alignNeed) {
