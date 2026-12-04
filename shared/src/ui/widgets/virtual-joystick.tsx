@@ -30,6 +30,7 @@ export function bindVirtualJoystick(
   let originY = 0;
   let radius = 1;
   let tracking = false;
+  let activePointer = -1;
   const localDelta = { x: 0, y: 0 };
 
   function resolveCap(): JoystickCapLike | undefined {
@@ -43,7 +44,9 @@ export function bindVirtualJoystick(
   function onDown(event: Event): void {
     const pointer = event as PointerEvent;
     if (pointer.cancelable) pointer.preventDefault();
+    if (tracking) return;
     tracking = true;
+    activePointer = pointer.pointerId;
     try {
       root.setPointerCapture?.(pointer.pointerId);
     } catch {
@@ -61,7 +64,7 @@ export function bindVirtualJoystick(
       getPredictedEvents?: () => PointerSample[];
     };
     if (pointer.cancelable) pointer.preventDefault();
-    if (!tracking) return;
+    if (!tracking || pointer.pointerId !== activePointer) return;
     const sample = pickPointerSample(
       pointer,
       pointer.getCoalescedEvents?.() ?? EMPTY_SAMPLES,
@@ -87,8 +90,9 @@ export function bindVirtualJoystick(
 
   function onUp(event: Event): void {
     const pointer = event as PointerEvent;
-    if (!tracking) return;
+    if (!tracking || pointer.pointerId !== activePointer) return;
     tracking = false;
+    activePointer = -1;
     options.onAxes(0, 0, pointer.timeStamp);
     const cap = resolveCap();
     if (cap !== undefined) cap.style.transform = 'translate3d(0px, 0px, 0)';
@@ -103,6 +107,7 @@ export function bindVirtualJoystick(
   root.addEventListener('dragstart', blockNativeDrag);
   root.addEventListener('pointerup', onUp);
   root.addEventListener('pointercancel', onUp);
+  root.addEventListener('lostpointercapture', onUp);
 
   return () => {
     root.removeEventListener('pointerdown', onDown);
@@ -113,6 +118,7 @@ export function bindVirtualJoystick(
     root.removeEventListener('dragstart', blockNativeDrag);
     root.removeEventListener('pointerup', onUp);
     root.removeEventListener('pointercancel', onUp);
+    root.removeEventListener('lostpointercapture', onUp);
   };
 }
 
