@@ -716,6 +716,7 @@ export function createBombPassSimulation(): BombPassSimulation {
       initialConnected |= 1 << slot;
     }
     connectedMask = initialConnected;
+    prevConnectedMask = initialConnected;
     matchTarget = targetScoreForJoined(joinedCount);
     for (let i = 0; i < C.maxPlayers; i += 1) {
       inputs[i].axisX = 0;
@@ -778,6 +779,9 @@ export function createBombPassSimulation(): BombPassSimulation {
     syncDisconnectedFlags();
 
     const phase = state[H.phase];
+    if (phase !== P.active) {
+      prevConnectedMask = connectedMask;
+    }
     if (phase === P.countdown) {
       placeSpawn(true);
       state[H.phaseTimer] -= dt;
