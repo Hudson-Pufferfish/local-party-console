@@ -745,11 +745,6 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
         if (next !== null) applyPlayers(next);
         return;
       }
-      if (message.type === 'room:joined') {
-        const index = readIndex(message.payload);
-        if (index !== null) loop?.clearSeq(index);
-        return;
-      }
       if (message.type === 'game:mount') {
         onGameMount(message.payload);
         return;
@@ -939,13 +934,6 @@ function readBotNames(payload: unknown): string[] | null {
     names[index] = typeof entry === 'string' ? normalizeName(entry) : '';
   }
   return names;
-}
-
-function readIndex(payload: unknown): number | null {
-  if (typeof payload !== 'object' || payload === null) return null;
-  const index = (payload as { index?: unknown }).index;
-  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index > 7) return null;
-  return index | 0;
 }
 
 function readAction(payload: unknown): string {
