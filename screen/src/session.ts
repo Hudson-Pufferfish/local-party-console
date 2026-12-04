@@ -1,14 +1,14 @@
 import { toCanvas } from 'qrcode';
 import type { BotDifficulty } from '@shared/engine/participants/bots';
-import { createAudioUnlock, type AudioUnlock } from '../../shared/src/engine/audio/index.ts';
+import { createAudioUnlock, type AudioUnlock } from '@shared/engine/audio';
 import {
   createSnapshotChannel,
   type SnapshotChannel,
   type SnapshotMessage,
 } from '@shared/engine/net';
-import { qrTarget } from '../../shared/src/engine/net/sdp/index.ts';
+import { qrTarget } from '@shared/engine/net/sdp';
 import { normalizeName } from '@shared/engine/participants/name-service';
-import { createFrameTicker } from '../../shared/src/platform/clock/index.ts';
+import { createFrameTicker } from '@shared/platform/clock';
 import { SNAPSHOT_BYTES, SNAPSHOT_FLOATS } from '@shared/platform/memory';
 import type { GameManifest, PlayerSlot, ScreenViewTarget } from '@shared/engine/contracts';
 import { createIngest, type TelemetryRead } from '@shared/engine/diagnostics';

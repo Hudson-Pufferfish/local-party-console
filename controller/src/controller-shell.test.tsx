@@ -4,7 +4,7 @@ import { renderToString } from '@solidjs/web';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ControllerLayout } from '@shared/engine/contracts';
 import { ControllerShell } from '@shared/ui/widgets';
-import { pressControllerButton } from '../../shared/src/ui/widgets/controller-shell.tsx';
+import { pressControllerButton } from '@shared/ui/widgets';
 
 describe('ControllerShell', () => {
   const singleLayout: ControllerLayout = {

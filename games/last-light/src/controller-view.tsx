@@ -154,7 +154,6 @@ export const LastLightController: VoidComponent<{
   name: string;
   slot: number;
   control: LightControlMessage | null;
-  padState?: PadStatePayload | null;
   onAxes: (x: number, y: number, timeStamp: number) => void;
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {

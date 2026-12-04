@@ -70,7 +70,7 @@ export function buildCyberRehydrateEvents(
   slot: number,
   nowMs: number = Date.now(),
 ): Envelope[] {
-  if (slot < 0 || slot >= C.maxPlayers) return [];
+  if (!Number.isInteger(slot) || slot < 0 || slot >= C.maxPlayers) return [];
   const base = playerBase(slot);
   const flags = state[base + CYBER_PLAYER_OFFSET.flags] ?? 0;
   if ((flags & CYBER_FLAG.JOINED) === 0) return [];
