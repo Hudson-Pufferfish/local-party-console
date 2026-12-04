@@ -42,6 +42,7 @@ import {
 import { JoinButton } from './join-button.tsx';
 import { PreflightStrip } from './preflight-strip.tsx';
 import { QuitButton, canQuitController } from './quit-button.tsx';
+import { attachWakeLock } from './wake-lock.ts';
 import {
   controllerSupportedOrientations,
   controllerView,
@@ -226,12 +227,9 @@ export const App: VoidComponent = () => {
         if (seq >= 0) storeSeq(room, seq);
       };
       document.addEventListener('visibilitychange', persist);
-      const wake = (): void => {
-        const locks = navigator.wakeLock;
-        if (locks === undefined) return;
-        void locks.request('screen').catch(() => undefined);
-      };
-      document.addEventListener('pointerdown', wake, { passive: true, once: true });
+      // The browser releases a screen wake lock whenever the page is hidden,
+      // so take it again on the next tap after the player comes back.
+      const detachWakeLock = attachWakeLock();
       link = connectPhone(room, {
         onJoined: (next) => {
           joinPending = false;
@@ -350,6 +348,7 @@ export const App: VoidComponent = () => {
         window.clearTimeout(joinTimer);
         window.cancelAnimationFrame(raf);
         document.removeEventListener('visibilitychange', persist);
+        detachWakeLock();
         const seq = lastSentSeq();
         if (seq >= 0) storeSeq(room, seq);
         link?.close();
