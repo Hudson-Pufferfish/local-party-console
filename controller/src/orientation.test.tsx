@@ -157,6 +157,32 @@ test('VirtualJoystick ignores a second finger so the first finger keeps steering
   stop();
 });
 
+test('VirtualJoystick re-centers axes and cap when unbound while held', () => {
+  const root = new FakeElement({ left: 100, top: 100, width: 100, height: 100 });
+  const cap = new FakeElement({ left: 0, top: 0, width: 44, height: 44 });
+  const axes: Array<[number, number]> = [];
+  const stop = bindVirtualJoystick(root, cap, {
+    onAxes: (x, y) => axes.push([x, y]),
+    readRotation: () => 0,
+  });
+
+  root.dispatchEvent(pointerEvent('pointerdown', 150, 150));
+  root.dispatchEvent(pointerEvent('pointermove', 200, 150));
+  expect(axes.at(-1)).toEqual([1, 0]);
+  expect(cap.style.transform).toBe('translate3d(28px, 0px, 0)');
+
+  stop();
+  expect(axes).toEqual([
+    [1, 0],
+    [0, 0],
+  ]);
+  expect(cap.style.transform).toBe('translate3d(0px, 0px, 0)');
+
+  // A second unbind after tracking was cleared must not emit another [0, 0].
+  stop();
+  expect(axes).toHaveLength(2);
+});
+
 test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs, force portrait before join, and cycle with one button', () => {
   // Storage persistence + safe fallback on throwing storage
   const map = new Map<string, string>();
