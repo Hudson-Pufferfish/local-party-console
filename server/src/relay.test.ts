@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { createConnection } from 'node:net';
+import net, { createConnection } from 'node:net';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { WebSocket, type RawData } from 'ws';
@@ -1439,6 +1439,112 @@ test('malformed WebSocket upgrades do not use up the per-address socket limit', 
     const phone = await connect(relay.port, `room=${created.roomId}&role=controller`);
     phone.close();
   } finally {
+    await relay.close();
+  }
+});
+
+function blackholeProxy(target: number): Promise<{ port: number; cut: () => void; close: () => void }> {
+  return new Promise((resolve) => {
+    let blackhole = false;
+    const sockets = new Set<net.Socket>();
+    const server = net.createServer((client) => {
+      const upstream = net.connect(target, '127.0.0.1');
+      sockets.add(client);
+      sockets.add(upstream);
+      client.on('data', (chunk) => { if (!blackhole) upstream.write(chunk); });
+      upstream.on('data', (chunk) => { if (!blackhole) client.write(chunk); });
+      const drop = () => { client.destroy(); upstream.destroy(); };
+      client.on('error', drop);
+      upstream.on('error', drop);
+      client.on('close', () => upstream.destroy());
+      upstream.on('close', () => client.destroy());
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address() as net.AddressInfo;
+      resolve({
+        port: address.port,
+        cut: () => { blackhole = true; },
+        close: () => {
+          for (const socket of sockets) socket.destroy();
+          server.close();
+        },
+      });
+    });
+  });
+}
+
+test('a half-open phone socket that stops answering pings is terminated and marked AWAY', async () => {
+  const relay = await startRelay({ keepaliveMs: 60 });
+  const proxy = await blackholeProxy(relay.port);
+  const sockets: WebSocket[] = [];
+  try {
+    const created = await postRoom(relay.port);
+    const screen = await connect(
+      relay.port,
+      `room=${created.roomId}&role=screen&hostToken=${created.hostToken}`,
+    );
+    const phone = await connect(proxy.port, `room=${created.roomId}&role=controller`);
+    sockets.push(screen, phone);
+
+    const away = new Promise<Array<{ index: number; connected: boolean }>>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timed out waiting for AWAY room:players')), 4000);
+      screen.on('message', (data, isBinary) => {
+        if (isBinary) return;
+        const frame = JSON.parse(data.toString()) as TextFrame;
+        if (frame.type !== 'room:players') return;
+        const players = frame.payload?.players as Array<{ index: number; connected: boolean }>;
+        if (players.some((player) => !player.connected)) {
+          clearTimeout(timer);
+          resolve(players);
+        }
+      });
+    });
+
+    const joined = waitForText(phone, 'room:joined');
+    phone.send(JSON.stringify({ type: 'room:join', payload: { name: 'Ada' } }));
+    await joined;
+
+    proxy.cut();
+    const players = await away;
+    expect(players).toHaveLength(1);
+    expect(players[0]?.connected).toBe(false);
+  } finally {
+    for (const socket of sockets) socket.close();
+    proxy.close();
+    await relay.close();
+  }
+});
+
+test('a live phone socket that answers pings stays connected across keepalive intervals', async () => {
+  const relay = await startRelay({ keepaliveMs: 50 });
+  const sockets: WebSocket[] = [];
+  try {
+    const created = await postRoom(relay.port);
+    const screen = await connect(
+      relay.port,
+      `room=${created.roomId}&role=screen&hostToken=${created.hostToken}`,
+    );
+    const phone = await connect(relay.port, `room=${created.roomId}&role=controller`);
+    sockets.push(screen, phone);
+
+    let sawAway = false;
+    screen.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      const frame = JSON.parse(data.toString()) as TextFrame;
+      if (frame.type !== 'room:players') return;
+      const players = frame.payload?.players as Array<{ connected: boolean }>;
+      if (players.some((player) => !player.connected)) sawAway = true;
+    });
+
+    const joined = waitForText(phone, 'room:joined');
+    phone.send(JSON.stringify({ type: 'room:join', payload: { name: 'Ada' } }));
+    await joined;
+
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    expect(phone.readyState).toBe(WebSocket.OPEN);
+    expect(sawAway).toBe(false);
+  } finally {
+    for (const socket of sockets) socket.close();
     await relay.close();
   }
 });

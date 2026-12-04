@@ -21,6 +21,7 @@ import {
 
 const MAX_PAYLOAD = 65536;
 const MAX_SOCKETS_PER_ADDRESS = 12;
+const KEEPALIVE_MS = 15_000;
 const INPUT_FRAME = 8;
 const HEARTBEAT_FRAME = 4;
 
@@ -54,11 +55,15 @@ interface Client {
   slotIndex: number | null;
 }
 
+export interface RelayOptions {
+  keepaliveMs?: number;
+}
+
 export interface Relay {
   close(): void;
 }
 
-export function attachRelay(httpServer: Server, store: RoomStore): Relay {
+export function attachRelay(httpServer: Server, store: RoomStore, options?: RelayOptions): Relay {
   const wss = new WebSocketServer({
     noServer: true,
     perMessageDeflate: false,
@@ -68,6 +73,20 @@ export function attachRelay(httpServer: Server, store: RoomStore): Relay {
   const clients = new Map<Room, Set<Client>>();
   const primaries = new WeakMap<Room, Client>();
   const mounts = new WeakMap<Room, string>();
+  const alive = new WeakMap<WebSocket, boolean>();
+  const keepaliveMs = options?.keepaliveMs ?? KEEPALIVE_MS;
+  const keepalive = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (alive.get(ws) === false) {
+        ws.terminate();
+        continue;
+      }
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      alive.set(ws, false);
+      ws.ping();
+    }
+  }, keepaliveMs);
+  keepalive.unref();
 
   const onUpgrade = (request: IncomingMessage, socket: Socket, head: Buffer): void => {
     const url = requestUrl(request);
@@ -101,6 +120,8 @@ export function attachRelay(httpServer: Server, store: RoomStore): Relay {
 
     wss.handleUpgrade(request, socket, head, (ws) => {
       const client: Client = { ws, role, room, slotIndex: null };
+      alive.set(ws, true);
+      ws.on('pong', () => alive.set(ws, true));
       const group = roomClients(clients, room);
       group.add(client);
       ws.on('error', () => {
@@ -137,6 +158,7 @@ export function attachRelay(httpServer: Server, store: RoomStore): Relay {
   return {
     close() {
       httpServer.off('upgrade', onUpgrade);
+      clearInterval(keepalive);
       wss.close();
     },
   };
