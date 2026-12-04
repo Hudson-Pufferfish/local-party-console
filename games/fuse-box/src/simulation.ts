@@ -38,7 +38,7 @@ import {
   packPlayerStats,
   playerBase,
 } from './state.ts';
-import type { FuseSimulation, FuseStartRoster } from './types.ts';
+import type { FuseRoundSetupContext, FuseSimulation, FuseStartRoster } from './types.ts';
 
 interface InputChannel {
   axisX: number;
@@ -144,6 +144,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
   let matchSeed: number = C.defaultSeed;
   let rng = gridCreateRng(matchSeed);
   let suddenDeathActive = false;
+  let onRoundStartHook: ((ctx: FuseRoundSetupContext) => void) | undefined;
 
   function buildSpiralOrder(n: number): void {
     spiralLength = 0;
@@ -296,6 +297,14 @@ export function createFuseBoxSimulation(): FuseSimulation {
     gridCfg.rows = currentGridSize;
     gridCfg.cellSize = C.arenaSize / currentGridSize;
 
+    let maxScore = 0;
+    for (let slot = 0; slot < C.maxPlayers; slot += 1) {
+      if (joined[slot] === 1) {
+        const sc = state[playerBase(slot) + FUSE_PLAYER_OFFSET.score] ?? 0;
+        if (sc > maxScore) maxScore = sc;
+      }
+    }
+
     const contenderSlots: number[] = [];
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
       if (joined[slot] === 0) {
@@ -303,7 +312,8 @@ export function createFuseBoxSimulation(): FuseSimulation {
         alive[slot] = 0;
         continue;
       }
-      if (!suddenDeath || (state[playerBase(slot) + FUSE_PLAYER_OFFSET.score] ?? 0) >= matchTarget) {
+      const sc = state[playerBase(slot) + FUSE_PLAYER_OFFSET.score] ?? 0;
+      if (!suddenDeath || (sc >= matchTarget && sc === maxScore)) {
         contender[slot] = 1;
         contenderSlots.push(slot);
       } else {
@@ -382,6 +392,26 @@ export function createFuseBoxSimulation(): FuseSimulation {
       for (const s of contenderSlots) sdMask |= 1 << s;
     }
     state[FUSE_HEADER.suddenDeathMask] = sdMask;
+    if (onRoundStartHook !== undefined) {
+      onRoundStartHook({
+        roundIndex,
+        suddenDeath,
+        gridSize: currentGridSize,
+        terrain,
+        powerUpAt,
+        setPlayerTile(slot: number, col: number, row: number, facing?: GridCardinalDir) {
+          if (slot < 0 || slot >= C.maxPlayers || joined[slot] !== 1) return;
+          const base = playerBase(slot);
+          state[base + FUSE_PLAYER_OFFSET.x] = gridCellToWorld(col, C.halfArena, gridCfg.cellSize);
+          state[base + FUSE_PLAYER_OFFSET.y] = gridCellToWorld(row, C.halfArena, gridCfg.cellSize);
+          if (facing !== undefined) state[base + FUSE_PLAYER_OFFSET.facing] = facing;
+        },
+        setScore(slot: number, score: number) {
+          if (slot < 0 || slot >= C.maxPlayers) return;
+          state[playerBase(slot) + FUSE_PLAYER_OFFSET.score] = score;
+        },
+      });
+    }
     syncAuxState();
   }
 
@@ -396,6 +426,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
     joinedHumanMask = 0;
     roundIndex = 0;
     matchSeed = roster?.seed ?? C.defaultSeed;
+    onRoundStartHook = roster?.onRoundStart;
 
     for (const slot of slots) {
       if (!Number.isInteger(slot) || slot < 0 || slot >= C.maxPlayers || joined[slot] === 1) continue;
@@ -862,6 +893,17 @@ export function createFuseBoxSimulation(): FuseSimulation {
         }
       }
       state[FUSE_HEADER.closingRingStep] = spiralCursor;
+    }
+
+    // Knock out any living player occupying a closedWall tile (covers dashing into a newly closed tile)
+    for (let slot = 0; slot < C.maxPlayers; slot += 1) {
+      if (alive[slot] !== 1) continue;
+      const base = playerBase(slot);
+      const pc = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.x]!, C.halfArena, cellSize, n);
+      const pr = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.y]!, C.halfArena, cellSize, n);
+      if (terrain[gridCellIndex(pc, pr, n)] === GRID_TERRAIN.closedWall) {
+        knockOutPlayer(slot);
+      }
     }
 
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
