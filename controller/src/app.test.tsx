@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { attemptAutoResume, submitJoinAttempt } from './app.tsx';
+import {
+  attachWakeLock,
+  attemptAutoResume,
+  submitJoinAttempt,
+  type WakeLockDocument,
+  type WakeLockSentinelLike,
+} from './app.tsx';
 import {
   INVALID_CHARACTERS_NOTICE,
   LINK_DOWN_NOTICE,
@@ -258,4 +264,137 @@ test('submitJoinAttempt accepts valid names with allowed punctuation and blocks 
   })).toBe('invalid');
   expect(sent).toEqual([]);
   expect(notices).toEqual([UNSUPPORTED_CHARACTERS_NOTICE]);
+});
+
+test('attachWakeLock reacquires after visibility hide/release, skips duplicate requests while held, and releases on cleanup', async () => {
+  const listeners = new Set<() => void>();
+  let addOptions: AddEventListenerOptions | undefined;
+  let visibilityState: DocumentVisibilityState = 'visible';
+
+  const doc: WakeLockDocument = {
+    get visibilityState() {
+      return visibilityState;
+    },
+    addEventListener(_type, listener, options) {
+      addOptions = options;
+      listeners.add(listener);
+    },
+    removeEventListener(_type, listener) {
+      listeners.delete(listener);
+    },
+  };
+
+  const sentinels: Array<{ released: boolean; releaseCalls: number }> = [];
+  let requestCalls = 0;
+  const tap = (): void => {
+    for (const listener of listeners) listener();
+  };
+
+  const detach = attachWakeLock(doc, () => ({
+    request: async () => {
+      requestCalls += 1;
+      const state = { released: false, releaseCalls: 0 };
+      sentinels.push(state);
+      const sentinel: WakeLockSentinelLike = {
+        get released() {
+          return state.released;
+        },
+        release: async () => {
+          state.releaseCalls += 1;
+          state.released = true;
+        },
+      };
+      return sentinel;
+    },
+  }));
+
+  expect(addOptions).toEqual({ passive: true });
+  expect(listeners.size).toBe(1);
+
+  // Initial tap acquires wake lock
+  tap();
+  await Promise.resolve();
+  expect(requestCalls).toBe(1);
+
+  // Second tap while sentinel is still held does not issue a duplicate request
+  tap();
+  await Promise.resolve();
+  expect(requestCalls).toBe(1);
+
+  // Simulate browser hiding page and releasing the wake lock
+  visibilityState = 'hidden';
+  sentinels[0]!.released = true;
+  tap();
+  await Promise.resolve();
+  expect(requestCalls).toBe(1);
+
+  // Returning to visible and tapping reacquires a new wake lock
+  visibilityState = 'visible';
+  tap();
+  await Promise.resolve();
+  expect(requestCalls).toBe(2);
+
+  // Cleanup removes listener and releases held sentinel
+  detach();
+  expect(listeners.size).toBe(0);
+  expect(sentinels[1]!.releaseCalls).toBe(1);
+  tap();
+  await Promise.resolve();
+  expect(requestCalls).toBe(2);
+});
+
+test('attachWakeLock deduplicates in-flight requests, recovers from rejection, and releases if cleaned up mid-request', async () => {
+  const listeners = new Set<() => void>();
+  const doc: WakeLockDocument = {
+    visibilityState: 'visible',
+    addEventListener(_type, listener) {
+      listeners.add(listener);
+    },
+    removeEventListener(_type, listener) {
+      listeners.delete(listener);
+    },
+  };
+
+  const deferred: Array<{
+    resolve: (s: WakeLockSentinelLike) => void;
+    reject: (err: unknown) => void;
+  }> = [];
+  let requestCalls = 0;
+  const tap = (): void => {
+    for (const listener of listeners) listener();
+  };
+
+  const detach = attachWakeLock(doc, () => ({
+    request: () => {
+      requestCalls += 1;
+      return new Promise<WakeLockSentinelLike>((resolve, reject) => {
+        deferred.push({ resolve, reject });
+      });
+    },
+  }));
+
+  // Two taps while request is in-flight only issue one request
+  tap();
+  tap();
+  expect(requestCalls).toBe(1);
+
+  // Rejection resets pending state so a later tap can try again
+  deferred[0]!.reject(new Error('not allowed'));
+  await Promise.resolve();
+  await Promise.resolve();
+  tap();
+  expect(requestCalls).toBe(2);
+
+  // Cleanup before the second request resolves releases the sentinel once it arrives
+  detach();
+  let releasedOnArrival = 0;
+  deferred[1]!.resolve({
+    released: false,
+    release: async () => {
+      releasedOnArrival += 1;
+    },
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(releasedOnArrival).toBe(1);
 });
