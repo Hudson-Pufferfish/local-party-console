@@ -30,10 +30,6 @@ const READY_FALLBACK = '#00C853';
 
 const PLAYER_HEX = PLAYER_COLORS.map((c) => Number.parseInt(c.slice(1), 16));
 
-function parseColor(hex: string): number {
-  return Number.parseInt(hex.replace('#', ''), 16) || 0x111111;
-}
-
 export function createFuseBoxRenderer(
   canvas: HTMLCanvasElement,
   readState: () => Float32Array,

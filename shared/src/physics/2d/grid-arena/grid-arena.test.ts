@@ -238,7 +238,8 @@ describe('grid-arena', () => {
     gridGenerateBoard(13, 13, 0, pockets, 42, terrain);
     let bombBlocked = false;
     const isBlocked = (col: number, row: number): boolean =>
-      terrain[gridCellIndex(col, row, 13)] !== GRID_TERRAIN.empty || (bombBlocked && col === 3 && row === 1);
+      terrain[gridCellIndex(col, row, 13)] !== GRID_TERRAIN.empty
+      || (bombBlocked && ((col === 3 && row === 1) || (col === 1 && row === 3) || (col === 1 && row === 1)));
 
     // Start at center of (2,1): east (3,1) is open, south (2,2) is a pillar
     const startX = gridCellToWorld(2, 400, CONFIG_13.cellSize);
@@ -267,5 +268,19 @@ describe('grid-arena', () => {
     gridMoveAlongLane(pastCenterX, startY, 1, 0, speed, 1 / 120, CONFIG_13, isBlocked, snapOut);
     expect(Math.abs(snapOut.x - pastCenterX)).toBeLessThanOrEqual(speed / 120);
     expect(snapOut.x).toBe(pastCenterX);
+
+    // Same snap-back rule on the vertical axis: south past center of (1,2), bomb on (1,3)
+    const centerCol1X = gridCellToWorld(1, 400, CONFIG_13.cellSize);
+    const centerRow2Y = gridCellToWorld(2, 400, CONFIG_13.cellSize);
+    const snapSouth: GridLaneMoveOut = { x: centerCol1X, y: centerRow2Y + 20, facing: GRID_DIR.south, moved: false };
+    gridMoveAlongLane(centerCol1X, centerRow2Y + 20, 0, 1, speed, 1 / 120, CONFIG_13, isBlocked, snapSouth);
+    expect(Math.abs(snapSouth.y - (centerRow2Y + 20))).toBeLessThanOrEqual(speed / 120);
+    expect(snapSouth.y).toBe(centerRow2Y + 20);
+
+    // And north past center of (1,2), bomb on (1,1)
+    const snapNorth: GridLaneMoveOut = { x: centerCol1X, y: centerRow2Y - 20, facing: GRID_DIR.north, moved: false };
+    gridMoveAlongLane(centerCol1X, centerRow2Y - 20, 0, -1, speed, 1 / 120, CONFIG_13, isBlocked, snapNorth);
+    expect(Math.abs(snapNorth.y - (centerRow2Y - 20))).toBeLessThanOrEqual(speed / 120);
+    expect(snapNorth.y).toBe(centerRow2Y - 20);
   });
 });

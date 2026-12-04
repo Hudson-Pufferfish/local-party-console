@@ -202,7 +202,7 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 
 * **Elimination placement points:** Each round awards `N - 1 - better` points (`games/sumo-dash/src/simulation.ts` pattern), where `better` is the count of players still alive or eliminated on a strictly later tick. Same-tick deaths share a placement.
 * **Match target:** `scaledTargetScore(playerCount, 3, 3)` (`max(3, 3 * (N - 1))` from `shared/src/engine/arbiter/podium.ts`), using the live human+bot count locked at match start.
-* **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, closing walls start at `0:05` (telegraph from `0:03`), only tied leaders spawn. Fuse Box always produces one match winner.
+* **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, closing walls start at `0:05` (telegraph from `0:04`), only tied leaders spawn. Fuse Box always produces one match winner.
 
 ---
 
@@ -218,7 +218,7 @@ Color Clash (`games/color-clash/`) stores a `40x40` paint-ownership byte array i
 
 ### Required Capabilities
 
-1. **Configurable dimensions:** Square or rectangular grids (Fuse Box: `13x13`, `15x15`, `17x17`, `19x19`; Color Clash follow-up: `40x40`, `cellSize = 20`, `halfArena = 400`).
+1. **Configurable dimensions:** Square grids (`cols === rows`; Fuse Box: `13x13`, `15x15`, `17x17`, `19x19`; Color Clash follow-up: `40x40`, `cellSize = 20`, `halfArena = 400`).
 2. **Pluggable cell types & payloads:** Optional built-in terrain (`empty`, `hard`, `soft`) plus game-defined per-cell byte/nibble payload (Color Clash: paint owner `0..8`; Fuse Box: bomb/flame/power-up/telegraph/closing-wall).
 3. **World-to-tile & tile-to-world converters:** Arena-centre origin matching `flowWorldToCell` / `flowCellCenter` (`shared/src/physics/2d/flow-field-2d.ts`):
    * `colOrRow = floor((world + halfArena) / cellSize)` (with bounds clamp)

@@ -209,7 +209,7 @@ Be the last player standing on the brick grid. Players who survive longer earn m
 - One hit from a blast or a closing wall knocks you out. There is no health bar and no respawn during a round.
 - Breaking soft blocks can reveal power-ups for extra bombs, longer blast range, or faster movement.
 - Each round lasts at most 2 minutes. Starting at 1 minute, the outer walls spiral inward with warning markers on the TV. A closing wall landing on your tile knocks you out, even with a shield active (already-closed walls just block movement).
-- If tied match leaders reach the score target together, only those leaders play a sudden-death round on the smallest grid with walls closing at `0:05` (telegraph from `0:03`).
+- If tied match leaders reach the score target together, only those leaders play a sudden-death round on the smallest grid with walls closing at `0:05` (telegraph from `0:04`).
 
 ### Tips
 
