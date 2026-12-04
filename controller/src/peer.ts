@@ -405,10 +405,7 @@ export function connectPhone(
     }
     observer?.disconnect();
     observer = null;
-    dc?.close();
-    dc = null;
-    pc?.close();
-    pc = null;
+    closePeer();
     markUnjoined();
     clearToken(room);
     clearName(room);
@@ -462,6 +459,16 @@ export function connectPhone(
     }
   }
 
+  function closePeer(): void {
+    dc?.close();
+    dc = null;
+    if (pc !== null) {
+      pc.onicecandidate = null;
+      pc.close();
+      pc = null;
+    }
+  }
+
   function startPeer(): void {
     if (pc !== null) return;
     startedAt = performance.now();
@@ -471,7 +478,7 @@ export function connectPhone(
     channel.binaryType = 'arraybuffer';
     dc = channel;
     next.onicecandidate = (event) => {
-      if (event.candidate === null || slot < 0) return;
+      if (pc !== next || event.candidate === null || slot < 0) return;
       sendText({
         type: 'signal:ice',
         payload: {
@@ -493,6 +500,16 @@ export function connectPhone(
     const sdp = readSdp(payload);
     if (sdp === null) return;
     if (pc.signalingState !== 'stable' || answering) return;
+    // Host /screen reload creates a fresh offer after the first handshake; reset the old peer so the DataChannel reopens.
+    if (pc.remoteDescription !== null) {
+      closePeer();
+      try {
+        startPeer();
+      } catch {
+        return;
+      }
+      if (pc === null) return;
+    }
     answering = true;
     void answer(sdp);
   }
@@ -505,15 +522,18 @@ export function connectPhone(
     }
     try {
       await current.setRemoteDescription({ type: 'offer', sdp });
+      if (pc !== current) return;
       const created = await current.createAnswer();
+      if (pc !== current) return;
       await current.setLocalDescription(created);
+      if (pc !== current) return;
       const local = current.localDescription?.sdp ?? created.sdp ?? '';
       sendText({ type: 'signal:answer', payload: { slot, sdp: local } });
     } catch {
-      answering = false;
       return;
+    } finally {
+      if (pc === current) answering = false;
     }
-    answering = false;
   }
 
   function onIce(payload: unknown): void {
@@ -553,10 +573,7 @@ export function connectPhone(
       }
       observer?.disconnect();
       observer = null;
-      dc?.close();
-      dc = null;
-      pc?.close();
-      pc = null;
+      closePeer();
       disconnectSocket();
     },
   };
