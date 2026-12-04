@@ -289,10 +289,23 @@ function handleJoin(
     return;
   }
   const group = clients.get(room);
+  let replaced = false;
   if (group !== undefined) {
     for (const other of group) {
-      if (other !== client && other.slotIndex === result.index) other.slotIndex = null;
+      if (other === client || other.slotIndex !== result.index) continue;
+      other.slotIndex = null;
+      replaced = true;
+      other.ws.close(4001, 'replaced');
     }
+  }
+  if (replaced) {
+    // Show the screen a LIVE -> AWAY -> LIVE edge so it clears the input seq,
+    // offers WebRTC to the new socket, and resends rehydrate events.
+    const dropped = result.players.map((p) => (p.index === result.index ? { ...p, connected: false } : p));
+    fanOut(clients, room, client, JSON.stringify({
+      type: 'room:players',
+      payload: { players: dropped },
+    }));
   }
   client.slotIndex = result.index;
   client.ws.send(JSON.stringify({
