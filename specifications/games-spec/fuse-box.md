@@ -178,8 +178,8 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 17. **Dashing into closing wall:** Occupying a tile as its ring closes it (mid-dash or landing) knocks the player out; `SHIELD` does not protect.
 18. **Bomb carry refill on detonation:** A player's bomb carry count increments when their bomb explodes, even if the owner is already eliminated.
 19. **SHIELD vs chains and walls:** `SHIELD` blocks every flame during its `1.0 s` window (including full chains), but never blocks closing rings.
-20. **Simultaneous final wipe (no replay):** Same-tick deaths share placement. If all remaining living players die in the same tick, they share the top remaining points and the round is **not** replayed (unlike Bomb Pass).
-21. **Closing wall destruction & final close:** A closing ring knocks out players on newly walled tiles, destroys bombs on those tiles without exploding, and destroys power-ups on those tiles. If the final tiles (the center tile or the end of a sweep) close on several living players simultaneously, they share top placement.
+20. **Simultaneous final wipe (no replay):** Same-tick deaths from bombs or flames share placement (closing wall deaths follow rule 21). If all remaining living players die in the same tick, they share the top remaining points and the round is **not** replayed (unlike Bomb Pass) (a final wipe by the closing wall follows rule 21).
+21. **Closing wall destruction & final close:** A closing ring knocks out players on newly walled tiles, destroys bombs on those tiles without exploding, and destroys power-ups on those tiles. If the closing wall knocks out several living players on the same tick (for example everyone hiding on the center tile), they split the points of the places they fill, rounded down. A lone survivor on the last tile gets the full top points. A bomb or flame death on the same tick is not part of the split. It scores under the bomb and flame rule.
 22. **Power-up reveal timing:** A power-up revealed by a broken soft block appears after that tick's flames clear; flames destroy power-ups that were already on the floor before the blast.
 23. **Simultaneous pickup tie:** If two players pick up the same power-up in the same tick, both receive the upgrade.
 24. **Countdown lockout:** During the `3-2-1` countdown, all movement and ability inputs are ignored and spawn pockets stay clear.
@@ -207,7 +207,7 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 
 ### Scoring & Sudden Death
 
-* **Elimination placement points:** Each round awards `N - 1 - better` points (`games/sumo-dash/src/simulation.ts` pattern), where `better` is the count of players still alive or eliminated on a strictly later tick. Same-tick deaths share a placement.
+* **Elimination placement points:** Each round awards `N - 1 - better` points (`games/sumo-dash/src/simulation.ts` pattern), where `better` is the count of players still alive or eliminated on a strictly later tick. Same-tick bomb or flame deaths share a placement. Same-tick deaths from a closing wall split the points of the places they fill, rounded down (rule 21).
 * **Match target:** `scaledTargetScore(playerCount, 3, 3)` (`max(3, 3 * (N - 1))` from `shared/src/engine/arbiter/podium.ts`), using the live human+bot count locked at match start.
 * **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, the first ring is outlined from `0:00` and starts closing at `0:10`, then a ring starts every `8 s` (`0:10` to `0:50`), only tied leaders spawn. Fuse Box always produces one match winner.
 
