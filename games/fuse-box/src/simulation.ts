@@ -138,6 +138,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
   const prevX = new Float32Array(C.maxPlayers);
   const prevY = new Float32Array(C.maxPlayers);
   const eliminatedTick = new Int32Array(C.maxPlayers);
+  const wallKilled = new Uint8Array(C.maxPlayers); // 1 when the closing wall knocked the player out
   const spawnIndices = [0, 1, 2, 3, 4, 5, 6, 7];
 
   const kickBombIdx = new Int16Array(C.maxPlayers);
@@ -441,6 +442,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
       shieldTimer[slot] = 0;
       dashTimer[slot] = 0;
       eliminatedTick[slot] = -1;
+      wallKilled[slot] = 0;
       clearChannel(slot);
       syncPlayerFlags(slot);
     }
@@ -591,9 +593,10 @@ export function createFuseBoxSimulation(): FuseSimulation {
     }
   }
 
-  function knockOutPlayer(slot: number): void {
+  function knockOutPlayer(slot: number, byWall = false): void {
     if (alive[slot] !== 1) return;
     alive[slot] = 0;
+    wallKilled[slot] = byWall ? 1 : 0;
     shieldTimer[slot] = 0;
     dashTimer[slot] = 0;
     eliminatedTick[slot] = roundTick;
@@ -993,7 +996,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
           const pc = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.x]!, C.halfArena, cellSize, n);
           const pr = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.y]!, C.halfArena, cellSize, n);
           if (pc === wc && pr === wr) {
-            knockOutPlayer(slot);
+            knockOutPlayer(slot, true);
           }
         }
       }
@@ -1010,7 +1013,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
       const pc = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.x]!, C.halfArena, cellSize, n);
       const pr = gridWorldToCell(state[base + FUSE_PLAYER_OFFSET.y]!, C.halfArena, cellSize, n);
       if (terrain[gridCellIndex(pc, pr, n)] === GRID_TERRAIN.closedWall) {
-        knockOutPlayer(slot);
+        knockOutPlayer(slot, true);
       }
     }
 
@@ -1043,7 +1046,14 @@ export function createFuseBoxSimulation(): FuseSimulation {
               better += 1;
             }
           }
-          const pts = Math.max(0, contenderCount - 1 - better);
+          // Players the closing wall knocked out on the same tick split the points of the places they fill
+          let tied = 1;
+          if (!myAlive && wallKilled[slot] === 1) {
+            for (let other = 0; other < C.maxPlayers; other += 1) {
+              if (other !== slot && contender[other] === 1 && alive[other] !== 1 && wallKilled[other] === 1 && eliminatedTick[other] === myElim) tied += 1;
+            }
+          }
+          const pts = Math.max(0, Math.floor(contenderCount - 1 - better - (tied - 1) / 2));
           state[playerBase(slot) + FUSE_PLAYER_OFFSET.score] += pts;
         }
       } else if (aliveCount === 1) {
