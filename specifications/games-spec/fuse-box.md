@@ -31,9 +31,9 @@ export const FUSE_BOX_MANIFEST: GameManifest = {
     preset: 'stick-diamond',
     buttons: [
       { bit: 0, glyph: 'A', label: 'BOMB', kind: 'tap', hapticMs: 15 },
-      { bit: 1, glyph: 'B', label: 'KICK', kind: 'tap', hapticMs: 15 },
-      { bit: 2, glyph: 'X', label: 'DASH', kind: 'tap', hapticMs: 20 },
-      { bit: 3, glyph: 'Y', label: 'SHIELD', kind: 'tap', cooldownMs: 10000, hapticMs: 25 },
+      { bit: 2, glyph: 'B', label: 'DASH', kind: 'tap', hapticMs: 20 },
+      { bit: 3, glyph: 'X', label: 'SHIELD', kind: 'tap', cooldownMs: 10000, hapticMs: 25 },
+      { bit: 1, glyph: 'Y', label: 'KICK', kind: 'tap', hapticMs: 15 },
     ],
   },
   themeTokens: {
@@ -109,9 +109,9 @@ The host canvas is fixed at `800x800` (`ArenaRenderer` in `shared/src/engine/con
 | Button | Action | Cost / Cooldown | Counterplay | TV Readability |
 | :--- | :--- | :--- | :--- | :--- |
 | **A — BOMB** | Drops a bomb on the tile under the player's centre | Uses `1` bomb carry count (refills on detonation) | Read the fuse or trap | Bomb in player colour with visible fuse ring |
-| **B — KICK** | Kicks the bomb under the player, or an adjacent bomb in the player's facing direction; a still-sliding bomb can be kicked back | `1.0 s` cooldown (only when a bomb is kicked) | Dodge or block the slide | Bomb slides down the lane with motion trail |
-| **X — DASH** | Moves `2` tiles in `0.2 s` along facing (path checked at dash start) | `4.0 s` cooldown (only on successful dash) | Cut to a side lane or wall | Short colour streak behind player |
-| **Y — SHIELD** | Raises a `1.0 s` protective bubble | `10.0 s` cooldown (starts on press; `9.0 s` after bubble ends) | Wait out the bubble or pressure with closing wall | Big bubble in player colour |
+| **B — DASH** | Moves `2` tiles in `0.2 s` along facing (path checked at dash start) | `4.0 s` cooldown (only on successful dash) | Cut to a side lane or wall | Short colour streak behind player |
+| **X — SHIELD** | Raises a `1.0 s` protective bubble | `10.0 s` cooldown (starts on press; `9.0 s` after bubble ends) | Wait out the bubble or pressure with closing wall | Big bubble in player colour |
+| **Y — KICK** | Kicks the bomb under the player, or an adjacent bomb in the player's facing direction; a still-sliding bomb can be kicked back | `1.0 s` cooldown (only when a bomb is kicked) | Dodge or block the slide | Bomb slides down the lane with motion trail |
 
 ### Locked Dash Rules
 
@@ -268,7 +268,7 @@ When a follow-up issue migrates Color Clash onto `shared/src/physics/2d/grid-are
 ### Screen & Phone Presentation
 
 * **TV (`<HolisticMatchShell>`):** Procedural Neo-Brutalist Phaser 4 rendering (zero art assets). Left column shows `ScoreRulesPanel` + `RoundRanking`; right column shows `MatchRejoinQr`, `THRESHOLD` / `SUDDEN DEATH`, and `ScoreboardPanel` (`LIVE` / `AWAY`). Top-right `[x]` uses `MatchExitControl`.
-* **Phone (`ControllerView`):** `stick-diamond` with `MOVE` joystick and `A/B/X/Y` buttons (`SHIELD` uses `cooldownMs`; `KICK` and `DASH` sweeps are driven by `pad:state.cooldownEndsAt`). Uses `pad:state` to disable `A (BOMB)` when carry count is `0` and disable `X (DASH)` while dashing.
+* **Phone (`ControllerView`):** `stick-diamond` with `MOVE` joystick and `A/B/X/Y` buttons (`SHIELD` uses `cooldownMs`; `KICK` and `DASH` sweeps are driven by `pad:state.cooldownEndsAt`). Uses `pad:state` to disable `A (BOMB)` when carry count is `0` and disable `B (DASH)` while dashing.
 * **Phone HUD & Alerts:** Top HUD strip (`props.hud` in `controller-shell.tsx`) displays current bomb dots, blast range, and speed level. Alert slot shows elimination rank (for example, `OUT, 3RD`).
 * **Haptics:** Trigger `vibrate` / `pulseHaptic` (`shared/src/ui/haptics/haptic-engine.ts`) on knockout and when `SHIELD` activates.
 
