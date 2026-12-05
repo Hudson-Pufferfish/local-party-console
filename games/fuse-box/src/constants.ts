@@ -32,9 +32,15 @@ export const FUSE_BOX_CONSTANTS = {
   kickSlideTilesPerSec: 9,
   shieldDuration: 1.0,
   shieldCooldown: 10.0,
-  closingWallStart: 60.0,
-  closingWallEnd: 120.0,
-  suddenDeathWallStart: 5.0,
+  // Ring-by-ring shrink schedule (seconds of roundElapsed)
+  ringSweepSeconds: 1.0,
+  ringFirstWarnSeconds: 10.0,
+  ringBannerSeconds: 3.0,
+  ringDuelGapCapSeconds: 8.0,
+  ringFirstCloseSeconds: [30, 33, 37, 40], // index = (gridSize - 13) / 2
+  ringGapSeconds: [15, 13, 11, 9, 8, 7, 6], // gap after ring k = ringGapSeconds[min(k, 6)]
+  suddenDeathFirstCloseSeconds: 10.0,
+  suddenDeathGapSeconds: 8.0,
   standbyBotLevel: 40,
   startBombs: 1,
   maxBombsPerPlayer: 6,
@@ -51,7 +57,7 @@ export const FUSE_HEADER = {
   phaseEnum: 1,
   phaseTimer: 2,
   gridSize: 3,
-  closingRingStep: 4,
+  nextRingIn: 4, // seconds until the next ring starts closing, 0 if none
   roundElapsed: 5,
   roundFlags: 6,
   suddenDeathMask: 7,
@@ -69,6 +75,7 @@ export const FUSE_ROUND_FLAG = {
   suddenDeath: 1 << 0,
   paused: 1 << 1,
   closingWallsActive: 1 << 2,
+  ringSweeping: 1 << 3, // a ring is closing right now
 } as const;
 
 export const FUSE_PLAYER_BASE = 8;
