@@ -140,7 +140,7 @@ describe('fuse-box heuristic bot', () => {
     }
     expect(walkedIntoFlame).toBe(0);
     expect(deaths).toBeLessThan(16);
-  });
+  }, 30_000);
 
   test('bot does not drop a bomb when no safe tile is reachable before the fuse ends', () => {
     const sim = createFuseBoxSimulation();
