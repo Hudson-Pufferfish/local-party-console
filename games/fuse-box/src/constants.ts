@@ -28,6 +28,7 @@ export const FUSE_BOX_CONSTANTS = {
   dashDuration: 0.2,
   dashCooldown: 4.0,
   kickCooldown: 1.0,
+  kickBuffer: 0.15,
   kickSlideTilesPerSec: 9,
   shieldDuration: 1.0,
   shieldCooldown: 10.0,
