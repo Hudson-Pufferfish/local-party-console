@@ -7,7 +7,8 @@ import {
   formatWinsBanner,
   soleWinnerTag,
 } from '@shared/engine/arbiter';
-import { FUSE_HEADER, FUSE_PHASE, FUSE_ROUND_FLAG } from './constants.ts';
+import { FUSE_BOX_CONSTANTS as C, FUSE_HEADER, FUSE_PHASE, FUSE_ROUND_FLAG } from './constants.ts';
+import { shrinkBannerText } from './ring-schedule.ts';
 import { SCORE_LAYOUT, isSuddenDeath, targetScoreForState } from './scoreboard.ts';
 
 export function matchWinnerTag(
@@ -46,6 +47,10 @@ export function bannerCopy(
   }
   if (phase === FUSE_PHASE.countdown && timer > 0) {
     return sudden ? formatSuddenDeathBanner(timer) : formatCountdownBanner(timer);
+  }
+  if (phase === FUSE_PHASE.active) {
+    const nextIn = state[FUSE_HEADER.nextRingIn] ?? 0;
+    if (nextIn > 0 && nextIn <= C.ringBannerSeconds) return shrinkBannerText(nextIn);
   }
   return '';
 }

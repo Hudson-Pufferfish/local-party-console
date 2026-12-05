@@ -38,7 +38,7 @@ export type { RoundRankRow, RoundRankingView, RoundStage } from '@shared';
 const FUSE_GUIDE: readonly string[] = [
   'DROP BOMBS, KICK DOWN LANES',
   'DASH TO DODGE, SHIELD TO BLOCK',
-  'WALLS CLOSE IN AT 1:00',
+  'BOX SHRINKS RING BY RING',
   'LAST ONE STANDING WINS',
 ];
 
