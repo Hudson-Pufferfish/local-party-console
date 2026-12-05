@@ -1043,3 +1043,32 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(cellTerrain(sim, 1, 1)).toBe(GRID_TERRAIN.closedWall);
   });
 });
+
+// Round with slot 0 on (1,1) blowing itself up first, the others parked as given.
+function wallScoringRound(slotsAt: Array<[number, number]>): number[] {
+  const sim = createFuseBoxSimulation();
+  sim.startMatch(slotsAt.map((_, i) => i), {
+    seed: 5,
+    onRoundStart(ctx) {
+      if (ctx.roundIndex !== 1) return;
+      for (let r = 1; r < ctx.gridSize - 1; r += 1) clearRow(ctx, r, 1, ctx.gridSize - 2);
+      slotsAt.forEach(([c, r], i) => ctx.setPlayerTile(i, c, r, GRID_DIR.east));
+    },
+  });
+  skipCountdown(sim);
+  tapButton(sim, 0, FUSE_BUTTON.bomb);
+  for (let i = 0; i < 200 * C.stepHz && sim.state[FUSE_HEADER.phaseEnum] === FUSE_PHASE.active; i += 1) sim.step(DT);
+  expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.roundEnd);
+  return slotsAt.map((_, i) => sim.state[playerBase(i) + FUSE_PLAYER_OFFSET.score]!);
+}
+
+test('Rule 21: players the closing wall knocks out on the same tick split the points of the places they fill', () => {
+  // 15x15: slot 0 dies to its bomb. Slots 1 to 3 hide on the centre tile and die together: places 1 to 3 = 3 + 2 + 1 = 6, shared = 2 each.
+  expect(wallScoringRound([[1, 1], [7, 7], [7, 7], [7, 7]])).toEqual([0, 2, 2, 2]);
+  // Slot 3 sits on ring 2 and dies before the two centre campers: place 3 = 1 point; places 1 and 2 = 3 + 2 = 5, floor(5 / 2) = 2 each.
+  expect(wallScoringRound([[1, 1], [7, 7], [7, 7], [5, 5]])).toEqual([0, 2, 2, 1]);
+});
+
+test('Rule 21: wall deaths on different ticks keep strict placement', () => {
+  expect(wallScoringRound([[1, 1], [3, 3], [5, 5], [7, 7]])).toEqual([0, 1, 2, 3]);
+});
