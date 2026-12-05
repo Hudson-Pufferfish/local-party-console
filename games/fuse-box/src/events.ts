@@ -12,6 +12,7 @@ import {
   readAliveMask,
   readBombCarry,
   readBombMax,
+  readDeathPlace,
   readFlameRange,
   readJoinedMask,
   readScoresArray,
@@ -124,12 +125,6 @@ export function createFuseBoxEventsDiff(): (
       );
     }
 
-    let aliveAfter = 0;
-    for (let s = 0; s < C.maxPlayers; s += 1) {
-      const nf = (next[playerBase(s) + FUSE_PLAYER_OFFSET.flags] ?? 0) | 0;
-      if ((nf & FUSE_FLAG.alive) !== 0) aliveAfter += 1;
-    }
-
     const nowMs = Date.now();
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
       const base = playerBase(slot);
@@ -138,7 +133,7 @@ export function createFuseBoxEventsDiff(): (
       if ((nf & FUSE_FLAG.joined) === 0) continue;
 
       if ((pf & FUSE_FLAG.alive) !== 0 && (nf & FUSE_FLAG.alive) === 0) {
-        events.push(envelope('fuse:knockout', { slot, place: aliveAfter + 1 }));
+        events.push(envelope('fuse:knockout', { slot, place: readDeathPlace(nf) }));
       }
       if ((pf & FUSE_FLAG.shielded) === 0 && (nf & FUSE_FLAG.shielded) !== 0) {
         events.push(envelope('fuse:shield', { slot }));
