@@ -8,9 +8,9 @@
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "3.0.1",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@solidjs/web": "2.0.4",

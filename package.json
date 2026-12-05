@@ -10,11 +10,11 @@
     "@solidjs/vite-plugin": "3.0.1",
     "@tailwindcss/vite": "4.3.5",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   },
   "pnpm": {
     "overrides": {
-      "vite": "8.3.8"
+      "vite": "8.4.1"
     }
   },
   "dependencies": {
