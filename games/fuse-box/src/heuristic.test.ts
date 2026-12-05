@@ -164,4 +164,44 @@ describe('fuse-box heuristic bot', () => {
       sim.step(dt);
     }
   });
+
+  test('bot moves off the outer ring once a wall has closed on that ring', () => {
+    const sim = createFuseBoxSimulation();
+    const mask = new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0]);
+    const levels = new Uint8Array([70, 0, 0, 0, 0, 0, 0, 0]);
+    sim.startMatch([0, 1], {
+      seed: 11,
+      botMask: mask,
+      botLevels: levels,
+      onRoundStart(ctx) {
+        // One wall has already closed on the outer playable ring
+        ctx.terrain[gridCellIndex(1, 1, ctx.gridSize)] = GRID_TERRAIN.closedWall;
+        // Clear the ground around the bot so only the closed wall drives it
+        for (let r = 1; r <= 3; r += 1) {
+          for (let c = 4; c <= 8; c += 1) {
+            ctx.terrain[gridCellIndex(c, r, ctx.gridSize)] = GRID_TERRAIN.empty;
+          }
+        }
+        ctx.setPlayerTile(0, 6, 1, GRID_DIR.south);
+        ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
+      },
+    });
+    const fill = createBotFill(writeHeuristic, levelsForMask, standbyBotLevel);
+    fill.arm(mask, 'hard', levels);
+    const dt = 1 / C.stepHz;
+    for (let i = 0; i < C.stepHz * 3.1; i += 1) sim.step(dt);
+    expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
+    for (let i = 0; i < C.stepHz * 3; i += 1) {
+      fill.fill(0, sim);
+      sim.step(dt);
+    }
+    const n = readGridSize(sim.state);
+    const cell = C.arenaSize / n;
+    const b0 = playerBase(0);
+    const col = gridWorldToCell(sim.state[b0]!, C.halfArena, cell, n);
+    const row = gridWorldToCell(sim.state[b0 + 1]!, C.halfArena, cell, n);
+    const ring = Math.min(col, row, n - 1 - col, n - 1 - row);
+    expect(((sim.state[b0 + FUSE_PLAYER_OFFSET.flags]! | 0) & FUSE_FLAG.alive)).not.toBe(0);
+    expect(ring).toBeGreaterThanOrEqual(2);
+  });
 });

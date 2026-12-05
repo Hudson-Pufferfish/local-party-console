@@ -86,6 +86,7 @@ The host canvas is fixed at `800x800` (`ArenaRenderer` in `shared/src/engine/con
 | Speed power-up | `+1` step (max `3` steps) | Increases walk speed per pickup |
 | Dash distance & duration | `2 tiles` in `0.2 s` | `4.0 s` cooldown |
 | Kick cooldown | `1.0 s` | Kicks the bomb under the player or an adjacent bomb in the facing direction |
+| Kick press buffer | `0.15 s` | A KICK press that finds no kickable bomb is retried for this long |
 | Shield duration & cooldown | `1.0 s` bubble, `10.0 s` cooldown | Blocks flames; does not block closing walls |
 | Closing-wall start / end | `1:00` (`60 s`) to `2:00` (`120 s`) | Rate scales with grid (~`2 tiles/s` on `13x13`, ~`5 tiles/s` on `19x19`) |
 | Max bombs / max range | `6` bombs / `8` tiles | Starting defaults: `1` bomb, `2` tile range |
@@ -139,7 +140,7 @@ Within a single `120 Hz` tick, events in the same phase are simultaneous. No rul
 2. **Ability activations:** Resolve in strict sub-order:
    1. `SHIELD` start (allowed even mid-dash; starts `10.0 s` cooldown on press).
    2. `DASH` start (rejected if mid-dash at tick start or blocked before tile `1` at dash start).
-   3. `KICK` (judged from the player's position at tick start; rejected if mid-dash at tick start; kicks the bomb on the player's own tile first, else the adjacent bomb in the facing direction, including a bomb that is still sliding; no cooldown if the tile beyond the bomb in the facing direction is out of bounds, solid, or holds another bomb; a press that finds no bomb stays buffered for `0.15 s` and is retried each tick).
+   3. `KICK` (judged from the player's position at tick start; rejected if mid-dash at tick start; kicks the bomb on the player's own tile first, else the adjacent bomb (if the bomb under the player cannot move, the adjacent bomb is not tried) in the facing direction, including a bomb that is still sliding; no cooldown if the tile beyond the bomb in the facing direction is out of bounds, solid, or holds another bomb; a press that finds no bomb stays buffered for `0.15 s` and is retried each tick).
    4. `BOMB` place on the tile containing the player's centre (rejected if mid-dash at tick start or tile already has a bomb; `BOMB` and `DASH` pressed in the same tick both execute because `midDash` is read at tick start).
 3. **Movement:** Advance walking players and active dash travel.
 4. **Bomb slides:** Advance bombs sliding from kicks this tick or earlier ticks.
@@ -164,7 +165,7 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 7. **Pass-through players:** Players never collide with or shove one another.
 8. **Kicked bomb vs player:** A sliding bomb meeting a player stops on the tile before that player with no damage and no push.
 9. **Kicked bomb vs bomb:** A sliding bomb meeting another bomb stops on the tile before it with no chain push.
-10. **Simultaneous opposing/agreeing kicks:** Two kicks on the same bomb in the same tick move the bomb once if both kicks agree on direction, or leave it stationary if they disagree.
+10. **Simultaneous opposing/agreeing kicks:** Two kicks on the same bomb in the same tick move the bomb once if both kicks agree on direction, or leave it stationary if they disagree. If the bomb is already sliding, disagreeing kicks stop it.
 11. **Sliding bomb rules:** A sliding bomb can be kicked; it then slides in the kicker's facing direction, and Rule 10 still applies to same-tick kicks. A kick never resets the fuse. If the fuse expires mid-slide, the bomb explodes on its nearest tile. A slide passes over power-ups without collecting them.
 12. **Same-tick DASH and KICK:** Because `DASH` resolves before `KICK` and both use the player's facing, pressing both into an adjacent bomb rejects the `DASH` on tile 1 (with no cooldown) and executes the `KICK`.
 13. **Dash through flame:** Dashing through a flame tile knocks the dasher out unless `SHIELD` is active during the damage phase.
