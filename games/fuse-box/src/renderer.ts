@@ -15,9 +15,11 @@ import {
   FUSE_CELL_PAYLOAD,
   FUSE_FLAG,
   FUSE_HEADER,
+  FUSE_PHASE,
   FUSE_PLAYER_OFFSET,
   FUSE_POWERUP,
 } from './constants.ts';
+import { shrinkTimerText } from './ring-schedule.ts';
 import { playerBase, readGridSize } from './state.ts';
 
 const SURFACE_FALLBACK = '#EAE6DF';
@@ -46,6 +48,8 @@ export function createFuseBoxRenderer(
   const closedHex = 0x261d1d;
 
   let board: Phaser.GameObjects.Graphics | null = null;
+  let timerText: Phaser.GameObjects.Text | null = null;
+  let lastTimerText = '';
   let gone = false;
 
   class FuseBoxScene extends Phaser.Scene {
@@ -55,6 +59,11 @@ export function createFuseBoxRenderer(
 
     create(): void {
       board = this.add.graphics();
+      const surfaceCss = `#${surfaceHex.toString(16).padStart(6, '0')}`;
+      timerText = this.add
+        .text(10, 8, '', { fontFamily: 'monospace', fontSize: '22px', color: surfaceCss })
+        .setDepth(10)
+        .setVisible(false);
       if (!gone) draw();
     }
   }
@@ -112,7 +121,7 @@ export function createFuseBoxRenderer(
           gfx.strokeRect(px + 2, py + 2, cellSize - 4, cellSize - 4);
         }
 
-        // Closing-wall telegraph
+        // Ring telegraph
         if ((payload & FUSE_CELL_PAYLOAD.telegraph) !== 0) {
           const pulse = 0.45 + 0.45 * Math.sin(tick * 0.25);
           gfx.lineStyle(3, hazardHex, pulse);
@@ -213,11 +222,28 @@ export function createFuseBoxRenderer(
         gfx.strokeCircle(sx, sy, cellSize * 0.48);
       }
     }
+
+    // Small shrink countdown in the top-left corner, active phase only
+    if (timerText !== null) {
+      const phase = state[FUSE_HEADER.phaseEnum] ?? FUSE_PHASE.countdown;
+      const nextIn = state[FUSE_HEADER.nextRingIn] ?? 0;
+      if (phase === FUSE_PHASE.active && nextIn > 0) {
+        const text = shrinkTimerText(nextIn);
+        if (text !== lastTimerText) {
+          lastTimerText = text;
+          timerText.setText(text);
+        }
+        timerText.setVisible(true);
+      } else {
+        timerText.setVisible(false);
+      }
+    }
   }
 
   function destroy(): void {
     gone = true;
     board = null;
+    timerText = null;
     game.destroy(true);
   }
 

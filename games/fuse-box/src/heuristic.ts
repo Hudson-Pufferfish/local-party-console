@@ -26,6 +26,7 @@ import {
   FUSE_HEADER,
   FUSE_PHASE,
   FUSE_PLAYER_OFFSET,
+  FUSE_ROUND_FLAG,
 } from './constants.ts';
 import {
   playerBase,
@@ -44,7 +45,7 @@ const MAX_CELLS = C.maxGridCells;
 // Danger levels for path planning. A BFS never enters a tile above its cap.
 const DANGER_NONE = 0;
 const DANGER_RAY = 1; // inside a pending blast ray
-const DANGER_SOON = 2; // blast ray about to fire, bomb tile, or closing-wall telegraph
+const DANGER_SOON = 2; // blast ray about to fire, bomb tile, or an urgent ring telegraph
 const DANGER_FLAME = 3; // active flame: never path through it
 
 const MAX_BOMB_SPOT_TRIES = 6;
@@ -53,6 +54,9 @@ const CENTER_EPS_PX = 3;
 
 // Pre-allocated scratch buffers (zero heap allocation in hot path)
 const dangerMap = new Uint8Array(MAX_CELLS);
+// Tiles on the ring that closes next while it is only a warning: not danger,
+// but never a goal. While the ring is urgent they become DANGER_SOON instead.
+const ringAvoid = new Uint8Array(MAX_CELLS);
 const terrainBuf = new Uint8Array(MAX_CELLS);
 const payloadBuf = new Uint8Array(MAX_CELLS);
 const bfsDist = new Int16Array(MAX_CELLS);
@@ -130,10 +134,6 @@ function steerToCenter(offX: number, offY: number, slot: number, axisX: Int8Arra
   return false;
 }
 
-function ringOf(col: number, row: number, n: number): number {
-  return Math.min(col, row, n - 1 - col, n - 1 - row);
-}
-
 // BFS over empty, bomb-free tiles whose danger does not exceed maxDanger.
 // The start tile is always allowed (the danger cap does not apply to it).
 function runBfs(
@@ -192,7 +192,7 @@ function escapeDirFrom(col: number, row: number, n: number, range: number, maxTi
   for (let i = 0; i < cells; i += 1) {
     const d = escDist[i]!;
     if (d <= 0 || d >= bestDist) continue;
-    if (dangerMap[i] !== DANGER_NONE || hypRay[i] !== 0) continue;
+    if (dangerMap[i] !== DANGER_NONE || hypRay[i] !== 0 || ringAvoid[i] !== 0) continue;
     best = i;
     bestDist = d;
   }
@@ -262,6 +262,15 @@ export function writeHeuristic(
   const cellSize = C.arenaSize / n;
   dangerMap.fill(0, 0, cells);
 
+  // Ring urgency: a ring that is sweeping, or starts within the banner
+  // window, is real danger. A ring that is only outlined is avoided as a
+  // goal but is still safe to cross.
+  const roundFlags = (state[FUSE_HEADER.roundFlags] ?? 0) | 0;
+  const nextRingIn = state[FUSE_HEADER.nextRingIn] ?? 0;
+  const ringUrgent = (roundFlags & FUSE_ROUND_FLAG.ringSweeping) !== 0
+    || (nextRingIn > 0 && nextRingIn <= C.ringBannerSeconds);
+  ringAvoid.fill(0, 0, cells);
+
   for (let i = 0; i < cells; i += 1) {
     const t = gridReadAuxTerrain(auxState, i, 2, 0);
     const p = gridReadAuxPayload(auxState, i, 2, 0);
@@ -270,7 +279,8 @@ export function writeHeuristic(
     if (t === GRID_TERRAIN.closedWall || (p & FUSE_CELL_PAYLOAD.flame) !== 0) {
       dangerMap[i] = DANGER_FLAME;
     } else if ((p & FUSE_CELL_PAYLOAD.telegraph) !== 0) {
-      dangerMap[i] = DANGER_SOON;
+      if (ringUrgent) dangerMap[i] = DANGER_SOON;
+      else ringAvoid[i] = 1;
     }
   }
 
@@ -317,24 +327,6 @@ export function writeHeuristic(
     rayMinFuse = minFuseOnMyTile;
     gridWalkCrossRays(bc, br, bombRange, n, n, rayTerrain, null, rayOnTile);
     minFuseOnMyTile = rayMinFuse;
-  }
-
-  // Closing-wall awareness: once any wall has closed (or is telegraphed) on a
-  // ring, every still-safe tile on that ring or outside it counts as threatened,
-  // so the bot moves inward before the ring reaches it.
-  let wallRing = -1;
-  for (let i = 0; i < cells; i += 1) {
-    if (terrainBuf[i] === GRID_TERRAIN.closedWall || (payloadBuf[i]! & FUSE_CELL_PAYLOAD.telegraph) !== 0) {
-      const ring = ringOf(i % n, (i / n) | 0, n);
-      if (ring > wallRing) wallRing = ring;
-    }
-  }
-  if (wallRing >= 0) {
-    for (let i = 0; i < cells; i += 1) {
-      if (dangerMap[i] === DANGER_NONE && ringOf(i % n, (i / n) | 0, n) <= wallRing) {
-        dangerMap[i] = DANGER_RAY;
-      }
-    }
   }
 
   let btn = 0;
@@ -397,7 +389,7 @@ export function writeHeuristic(
   let targetIdx = -1;
   let targetDist = 9999;
   for (let i = 0; i < cells; i += 1) {
-    if (dangerMap[i] === DANGER_NONE && (payloadBuf[i]! & FUSE_CELL_PAYLOAD.powerUpMask) !== 0) {
+    if (dangerMap[i] === DANGER_NONE && ringAvoid[i] === 0 && (payloadBuf[i]! & FUSE_CELL_PAYLOAD.powerUpMask) !== 0) {
       if (bfsDist[i]! > 0 && bfsDist[i]! < targetDist) {
         targetDist = bfsDist[i]!;
         targetIdx = i;
@@ -431,6 +423,7 @@ export function writeHeuristic(
           && prevGoal < cells
           && spotTried[prevGoal] === 0
           && dangerMap[prevGoal] === DANGER_NONE
+          && ringAvoid[prevGoal] === 0
           && bfsDist[prevGoal]! >= 0
           && isBombSpot(prevGoal, n, skill)
         ) {
@@ -440,7 +433,7 @@ export function writeHeuristic(
       }
       if (cand < 0) {
         for (let i = 0; i < cells; i += 1) {
-          if (spotTried[i] !== 0 || dangerMap[i] !== DANGER_NONE) continue;
+          if (spotTried[i] !== 0 || dangerMap[i] !== DANGER_NONE || ringAvoid[i] !== 0) continue;
           if (bfsDist[i]! < 0 || bfsDist[i]! >= candDist) continue;
           if (!isBombSpot(i, n, skill)) continue;
           cand = i;
@@ -477,7 +470,7 @@ export function writeHeuristic(
   let bestIdx = -1;
   let bestScore = 999999;
   for (let i = 0; i < cells; i += 1) {
-    if (dangerMap[i] !== DANGER_NONE || bfsDist[i]! < 0) continue;
+    if (dangerMap[i] !== DANGER_NONE || ringAvoid[i] !== 0 || bfsDist[i]! < 0) continue;
     const ic = i % n;
     const ir = (i / n) | 0;
     let nearestEnemy = 9999;
@@ -492,7 +485,7 @@ export function writeHeuristic(
     }
   }
   const prevGoal = goalIdx[botIndex]!;
-  if (prevGoal >= 0 && prevGoal < cells && dangerMap[prevGoal] === DANGER_NONE && bfsDist[prevGoal]! >= 0) {
+  if (prevGoal >= 0 && prevGoal < cells && dangerMap[prevGoal] === DANGER_NONE && ringAvoid[prevGoal] === 0 && bfsDist[prevGoal]! >= 0) {
     const pc = prevGoal % n;
     const pr = (prevGoal / n) | 0;
     let nearestEnemy = 9999;

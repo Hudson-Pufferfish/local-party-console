@@ -40,6 +40,14 @@ import {
   packPlayerStats,
   playerBase,
 } from './state.ts';
+import {
+  firstRingCloseAt,
+  ringCount,
+  ringFirstTile,
+  ringGapAfter,
+  ringTileCount,
+  ringTilesDue,
+} from './ring-schedule.ts';
 import type { FuseRoundSetupContext, FuseSimulation, FuseStartRoster } from './types.ts';
 
 interface InputChannel {
@@ -177,6 +185,11 @@ export function createFuseBoxSimulation(): FuseSimulation {
   let currentGridSize = 13;
   let spiralLength = 0;
   let spiralCursor = 0;
+  let ringsStarted = 0;      // rings whose sweep has started (0..ringCount)
+  let sweepEndTile = 0;      // spiral index just after the ring being swept
+  let sweepStartAt = 0;      // roundElapsed when the last ring started
+  let nextRingAt = -1;       // roundElapsed when the next ring starts, -1 when none is pending
+  let warnFromAt = 0;        // roundElapsed when the next ring becomes outlined
   let roundIndex = 0;
   let roundTick = 0;
   let matchSeed: number = C.defaultSeed;
@@ -256,17 +269,20 @@ export function createFuseBoxSimulation(): FuseSimulation {
       cellPayload[i] = p;
     }
 
-    // Telegraph closing wall tiles that close within the next 1.0 s (when within 2 s of closing)
+    // Telegraph: tiles of the ring that is sweeping (still open), and the next ring during its warning.
+    // Only one ring is ever outlined: the next warning starts when the sweep ends.
     const roundElapsed = state[FUSE_HEADER.roundElapsed] ?? 0;
-    const wallStart = suddenDeathActive ? C.suddenDeathWallStart : C.closingWallStart;
-    const warnStart = wallStart - 2.0;
-    const wallSpan = C.closingWallEnd - C.closingWallStart;
-    if (roundElapsed >= warnStart) {
-      const limit = Math.min(
-        spiralLength,
-        Math.floor(((roundElapsed + 1.0 - wallStart) / wallSpan) * spiralLength) + 1,
-      );
-      for (let k = spiralCursor; k < limit; k += 1) {
+    for (let k = spiralCursor; k < sweepEndTile; k += 1) {
+      const idx = gridCellIndex(spiralCols[k]!, spiralRows[k]!, n);
+      cellPayload[idx] = (cellPayload[idx] ?? 0) | FUSE_CELL_PAYLOAD.telegraph;
+    }
+    // The next ring is also outlined as soon as a finished sweep frees the outline,
+    // which can be a few ticks before warnFromAt (the last tile closes before 1.0 s).
+    const sweepDone = ringsStarted > 0 && spiralCursor >= sweepEndTile;
+    if (nextRingAt >= 0 && (roundElapsed >= warnFromAt || sweepDone)) {
+      const first = ringFirstTile(n, ringsStarted);
+      const end = first + ringTileCount(n, ringsStarted);
+      for (let k = first; k < end; k += 1) {
         const idx = gridCellIndex(spiralCols[k]!, spiralRows[k]!, n);
         cellPayload[idx] = (cellPayload[idx] ?? 0) | FUSE_CELL_PAYLOAD.telegraph;
       }
@@ -319,6 +335,14 @@ export function createFuseBoxSimulation(): FuseSimulation {
       if (pc === col && pr === row) return true;
     }
     return false;
+  }
+
+  function countAliveContenders(): number {
+    let count = 0;
+    for (let slot = 0; slot < C.maxPlayers; slot += 1) {
+      if (contender[slot] === 1 && alive[slot] === 1) count += 1;
+    }
+    return count;
   }
 
   function clearChannel(slot: number): void {
@@ -435,7 +459,12 @@ export function createFuseBoxSimulation(): FuseSimulation {
     state[FUSE_HEADER.phaseEnum] = FUSE_PHASE.countdown;
     state[FUSE_HEADER.phaseTimer] = C.countdown;
     state[FUSE_HEADER.gridSize] = currentGridSize;
-    state[FUSE_HEADER.closingRingStep] = 0;
+    ringsStarted = 0;
+    sweepEndTile = 0;
+    sweepStartAt = 0;
+    nextRingAt = firstRingCloseAt(currentGridSize, suddenDeath);
+    warnFromAt = Math.max(0, nextRingAt - C.ringFirstWarnSeconds); // sudden death: 0
+    state[FUSE_HEADER.nextRingIn] = nextRingAt;
     state[FUSE_HEADER.roundElapsed] = 0;
     let rFlags = suddenDeath ? FUSE_ROUND_FLAG.suddenDeath : 0;
     if (suddenDeath) rFlags |= FUSE_ROUND_FLAG.closingWallsActive;
@@ -925,15 +954,27 @@ export function createFuseBoxSimulation(): FuseSimulation {
       powerUpAt[gridCellIndex(col, row, n)] = FUSE_POWERUP.none;
     }
 
-    // Phase 10: Closing walls (1:00 -> 2:00, or 0:05 -> 1:05 in sudden death)
+    // Phase 10: Closing rings (ring-by-ring schedule, see ring-schedule.ts)
     const roundElapsed = (state[FUSE_HEADER.roundElapsed] ?? 0) + dt;
     state[FUSE_HEADER.roundElapsed] = roundElapsed;
-    const wallStart = suddenDeathActive ? C.suddenDeathWallStart : C.closingWallStart;
-    const wallSpan = C.closingWallEnd - C.closingWallStart;
-    if (roundElapsed >= wallStart) {
+    if (nextRingAt >= 0 && roundElapsed >= nextRingAt) {
+      const ring = ringsStarted;
+      ringsStarted += 1;
+      sweepStartAt = nextRingAt; // use the scheduled time, not roundElapsed, so gaps never drift
+      sweepEndTile = ringFirstTile(n, ring) + ringTileCount(n, ring);
+      // The gap is decided now. A later change in alive count never shortens it.
+      nextRingAt =
+        ringsStarted < ringCount(n)
+          ? sweepStartAt + ringGapAfter(ring, suddenDeathActive, countAliveContenders())
+          : -1;
+      warnFromAt = sweepStartAt + C.ringSweepSeconds;
       state[FUSE_HEADER.roundFlags] = (state[FUSE_HEADER.roundFlags] ?? 0) | FUSE_ROUND_FLAG.closingWallsActive;
-      const tNorm = Math.min(1, (roundElapsed - wallStart) / wallSpan);
-      const targetClosed = Math.min(spiralLength, Math.floor(tNorm * spiralLength) + 1);
+    }
+    if (spiralCursor < sweepEndTile) {
+      const ring = ringsStarted - 1;
+      const first = ringFirstTile(n, ring);
+      const count = ringTileCount(n, ring);
+      const targetClosed = first + ringTilesDue(count, roundElapsed - sweepStartAt);
       while (spiralCursor < targetClosed) {
         const wc = spiralCols[spiralCursor]!;
         const wr = spiralRows[spiralCursor]!;
@@ -956,8 +997,11 @@ export function createFuseBoxSimulation(): FuseSimulation {
           }
         }
       }
-      state[FUSE_HEADER.closingRingStep] = spiralCursor;
     }
+    let flags = (state[FUSE_HEADER.roundFlags] ?? 0) | 0;
+    flags = spiralCursor < sweepEndTile ? flags | FUSE_ROUND_FLAG.ringSweeping : flags & ~FUSE_ROUND_FLAG.ringSweeping;
+    state[FUSE_HEADER.roundFlags] = flags;
+    state[FUSE_HEADER.nextRingIn] = nextRingAt >= 0 ? Math.max(0, nextRingAt - roundElapsed) : 0;
 
     // Knock out any living player occupying a closedWall tile (covers dashing into a newly closed tile)
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
@@ -1010,6 +1054,10 @@ export function createFuseBoxSimulation(): FuseSimulation {
         }
       }
 
+      nextRingAt = -1; // cancel the countdown, banner and outline; nothing closes after the round ends
+      sweepEndTile = spiralCursor; // stop a sweep that is in progress
+      state[FUSE_HEADER.nextRingIn] = 0;
+      state[FUSE_HEADER.roundFlags] = (state[FUSE_HEADER.roundFlags] ?? 0) & ~FUSE_ROUND_FLAG.ringSweeping;
       state[FUSE_HEADER.phaseEnum] = FUSE_PHASE.roundEnd;
       state[FUSE_HEADER.phaseTimer] = suddenDeathActive ? C.roundEndSuddenDeath : C.roundEnd;
     }

@@ -208,12 +208,13 @@ Be the last player standing on the brick grid. Players who survive longer earn m
 - After the `3, 2, 1` countdown, players start in clear corner and edge-middle L-pockets surrounded by hard pillars and breakable soft blocks.
 - One hit from a blast or a closing wall knocks you out. There is no health bar and no respawn during a round.
 - Breaking soft blocks can reveal power-ups for extra bombs, longer blast range, or faster movement.
-- Each round lasts at most 2 minutes. Starting at 1 minute, the outer walls spiral inward with warning markers on the TV. A closing wall landing on your tile knocks you out, even with a shield active (already-closed walls just block movement).
-- If tied match leaders reach the score target together, only those leaders play a sudden-death round on the smallest grid with walls closing at `0:05` (telegraph from `0:04`).
+- Each round lasts at most 2 minutes. After a short wait (30 to 40 seconds, longer on bigger boards), the outer ring of tiles closes. Then the next ring closes, and so on to the centre. The gap between rings starts at 15 seconds and shrinks to 6 seconds. The TV outlines the next ring before it closes and shows a timer. For the last 3 seconds it shows a big BOX SHRINKING IN 3, 2, 1 banner. A closing wall landing on your tile knocks you out, even with a shield active (already-closed walls just block movement).
+- If tied match leaders reach the score target together, only those leaders play a sudden-death round on the smallest grid. The first ring is outlined from the start and closes at `0:10`. A new ring closes every 8 seconds.
 
 ### Tips
 
 - Watch your facing direction before pressing **DASH** or **KICK**.
 - Save **SHIELD** for emergencies when a bomb traps you in a dead end.
 - **DASH** moves you quickly out of blast lanes, but it does not protect you from flames.
-- Move toward the centre before the 1-minute mark so the closing walls do not trap you.
+- Watch the outlined ring and the NEXT SHRINK timer. Move toward the centre before that ring closes.
+- With only two players left, the next gap is at most 8 seconds, so a final duel cannot stall.

@@ -6,7 +6,7 @@
 
 ## 1. Overview & `GameManifest` Contract
 
-**Fuse Box** is a 2-to-8 player top-down 2D Bomberman-style brick-grid deathmatch. Players move along grid lanes, drop bombs, kick bombs down lanes, dash out of blasts, or activate a short shield bubble. One hit knocks a player out with no health bar and no respawn during the round. Closing walls sweep inward from `1:00` to `2:00` so every round ends deterministically. Rounds award elimination placement points (`N - 1` down to `0`) toward `scaledTargetScore(playerCount, 3, 3)`.
+**Fuse Box** is a 2-to-8 player top-down 2D Bomberman-style brick-grid deathmatch. Players move along grid lanes, drop bombs, kick bombs down lanes, dash out of blasts, or activate a short shield bubble. One hit knocks a player out with no health bar and no respawn during the round. The board closes one ring at a time, starting `0:30` to `0:40` into the round (by grid size), so every round ends deterministically (the last ring starts closing between `1:26` and `1:55`). Rounds award elimination placement points (`N - 1` down to `0`) toward `scaledTargetScore(playerCount, 3, 3)`.
 
 ### Declarative Manifest (`manifest.ts`)
 
@@ -88,7 +88,10 @@ The host canvas is fixed at `800x800` (`ArenaRenderer` in `shared/src/engine/con
 | Kick cooldown | `1.0 s` | Kicks the bomb under the player or an adjacent bomb in the facing direction |
 | Kick press buffer | `0.15 s` | A KICK press that finds no kickable bomb is retried for this long |
 | Shield duration & cooldown | `1.0 s` bubble, `10.0 s` cooldown | Blocks flames; does not block closing walls |
-| Closing-wall start / end | `1:00` (`60 s`) to `2:00` (`120 s`) | Rate scales with grid (~`2 tiles/s` on `13x13`, ~`5 tiles/s` on `19x19`) |
+| Ring close schedule | First ring closes at `30 s` (`13x13`), `33 s` (`15x15`), `37 s` (`17x17`), `40 s` (`19x19`). Later rings start `15, 13, 11, 9, 8, 7 s` after the previous one, then every `6 s` | The last ring starts at `1:26`, `1:36`, `1:46`, `1:55`. Rings: `6, 7, 8, 9` |
+| Ring sweep | `1.0 s` per ring, tile by tile in spiral order | The first tile closes on the start tick |
+| Ring warning | The next ring is outlined from `10 s` before the first close, then from the end of the previous sweep | The TV shows `NEXT SHRINK m:ss` while a ring is pending and `BOX SHRINKING IN 3`, `2`, `1` for the last `3 s` |
+| Duel cap | With exactly `2` players alive, the next gap is at most `8 s` | A timer that is already running is never shortened |
 | Max bombs / max range | `6` bombs / `8` tiles | Starting defaults: `1` bomb, `2` tile range |
 
 ---
@@ -119,7 +122,7 @@ The host canvas is fixed at `800x800` (`ArenaRenderer` in `shared/src/engine/con
 * **Obstacle stops:** Hard walls and soft blocks stop a dash. A bomb stops a dash **one tile short** of the bomb's tile; a player never enters a bomb's tile by dashing.
 * **Zero-tile failure:** If the path cannot advance even `1` tile (blocked immediately by wall, soft block, or bomb), the dash fails and does **not** start the `4.0 s` cooldown.
 * **No flame immunity or push:** Dashing does not protect against flames and does not push other players.
-* **Closing-wall hazard:** Dashing into a tile as a closing wall lands on it knocks the dasher out.
+* **Closing-wall hazard:** Dashing into a tile as a closing ring reaches it, or landing on a closed tile, knocks the dasher out.
 * **Mid-dash restrictions:** While dashing, a player cannot activate `BOMB`, `KICK`, or another `DASH`, but **can** activate `SHIELD`.
 
 ### Power-Ups (v1)
@@ -149,10 +152,10 @@ Within a single `120 Hz` tick, events in the same phase are simultaneous. No rul
 7. **Damage:** Resolve flames against unshielded living players, including any player whose dash path or landing tile has flame this tick.
 8. **Soft blocks & power-up reveal:** Break soft blocks struck by flames; reveal newly dropped power-ups only after this tick's flames have cleared.
 9. **Pickups:** Grant floor power-ups to living players occupying those tiles.
-10. **Closing walls:** Advance closing-wall frontier; knock out any player standing or landing on a newly walled tile (shield does not protect), destroy bombs on that tile without exploding, and destroy power-ups on that tile.
+10. **Closing rings:** Advance `roundElapsed`. Start the next ring when its scheduled time is reached (the gap is chosen at that moment, capped at `8 s` if exactly `2` players are alive). Close the due tiles of the ring that is sweeping. Knock out any player standing or landing on a newly walled tile (shield does not protect), destroy bombs on that tile without exploding, and destroy power-ups on that tile. Update `nextRingIn` and the `ringSweeping` flag.
 11. **Round end check:** Evaluate remaining living players and transition to `ROUND_END` if `aliveCount <= 1`.
 
-### Edge-Case Catalogue (33 Testable Rules)
+### Edge-Case Catalogue (36 Testable Rules)
 
 Every rule below must have a deterministic unit test that fails if the behaviour breaks:
 
@@ -172,11 +175,11 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 14. **Dash onto power-up:** Dashing onto a power-up collects it during the pickup phase if the pickup still exists.
 15. **Shared dash/walk destination:** Two players dashing or walking onto the same tile in the same tick are both allowed because players pass through each other.
 16. **Blocked 0-tile dash:** A dash blocked on the very first tile ahead (wall, soft block, or bomb) fails and does not start the `4.0 s` cooldown.
-17. **Dashing into closing wall:** Occupying a tile as a closing wall lands on it (mid-dash or landing) knocks the player out; `SHIELD` does not protect.
+17. **Dashing into closing wall:** Occupying a tile as its ring closes it (mid-dash or landing) knocks the player out; `SHIELD` does not protect.
 18. **Bomb carry refill on detonation:** A player's bomb carry count increments when their bomb explodes, even if the owner is already eliminated.
-19. **SHIELD vs chains and walls:** `SHIELD` blocks every flame during its `1.0 s` window (including full chains), but never blocks closing walls.
+19. **SHIELD vs chains and walls:** `SHIELD` blocks every flame during its `1.0 s` window (including full chains), but never blocks closing rings.
 20. **Simultaneous final wipe (no replay):** Same-tick deaths share placement. If all remaining living players die in the same tick, they share the top remaining points and the round is **not** replayed (unlike Bomb Pass).
-21. **Closing wall destruction & final close:** Closing walls knock out players on newly walled tiles, destroy bombs on those tiles without exploding, and destroy power-ups on those tiles. If the final tiles close on several living players simultaneously, they share top placement.
+21. **Closing wall destruction & final close:** A closing ring knocks out players on newly walled tiles, destroys bombs on those tiles without exploding, and destroys power-ups on those tiles. If the final tiles (the center tile or the end of a sweep) close on several living players simultaneously, they share top placement.
 22. **Power-up reveal timing:** A power-up revealed by a broken soft block appears after that tick's flames clear; flames destroy power-ups that were already on the floor before the blast.
 23. **Simultaneous pickup tie:** If two players pick up the same power-up in the same tick, both receive the upgrade.
 24. **Countdown lockout:** During the `3-2-1` countdown, all movement and ability inputs are ignored and spawn pockets stay clear.
@@ -185,10 +188,13 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 27. **AWAY mid-round standby:** If a human goes `AWAY` mid-round, a standby bot plays that slot (`standbyLevelFor` in `shared/src/engine/participants/bot-fill.ts`), their live bombs remain active, and earned points still go to that slot.
 28. **Reconnect takeover:** A reconnecting human regains control on the next tick, or spectates until the next round if already eliminated.
 29. **Mid-match join rejection:** Joining mid-match without a valid session token is rejected with `MATCH_IN_PROGRESS` (`shared/src/engine/net/envelope.ts`).
-30. **All humans AWAY:** Pause the round when all human slots are `AWAY` until one reconnects or the host quits. *(Confirm during implementation whether the shared screen shell already pauses; if not, request the pause from the game runtime rather than letting bots play out an empty room.)*
+30. **All humans AWAY:** Pause the round when all human slots are `AWAY` until one reconnects or the host quits. The simulation returns before `stepActive`, so `roundElapsed` and the ring schedule stop while paused (`simulation.ts` `step`, test in `simulation.test.ts`).
 31. **Bot parity & full-state visibility:** Bots obey every human rule and cooldown. They may read full `state` and `auxState`. Difficulty never alters fuse time, blast range, or cooldowns.
 32. **8-player crowd spacing:** An `8`-player match uses the `19x19` grid, `50%` soft-block density, and pass-through players.
 33. **No v1 doors/keys:** v1 has no doors or keys. (If added in v2, doors block flames like hard walls.)
+34. **Ring schedule:** Rings close outermost first. Ring `k` has `4 * (s - 1)` tiles (`s = gridSize - 2 - 2k`, `1` tile when `s = 1`). Each ring sweeps closed over `1.0 s`. The gap between ring starts is fixed when a ring starts.
+35. **Duel cap:** If exactly `2` players are alive when a ring starts, the next gap is at most `8 s`. A countdown that is already running is never shortened.
+36. **Round end cancels the shrink:** When the round ends, the outline, the timer and the banner disappear on the same tick and no more tiles close.
 
 ---
 
@@ -196,14 +202,14 @@ Every rule below must have a deterministic unit test that fails if the behaviour
 
 ### Flat Simulation Buffer & `auxState`
 
-* **Header + Per-Player Buffer (`Float32Array`, `88` floats = `352` bytes):** Uses the platform snapshot size (`shared/src/platform/memory/flat-buffer.ts`) with an `8`-float global header (`tickId`, `phaseEnum`, `phaseTimer`, `gridSize`, `closingRingStep`, `roundElapsed`, `roundFlags`, `suddenDeathMask`) and `8` slots $\times$ `10` floats (`x`, `y`, `vx`, `vy`, `facing`, `dashCooldown`, `shieldCooldown`, `kickCooldown`, `flags`, `score`).
-* **Grid Payload (`SimInstance.auxState` `Uint8Array`, `964` bytes):** Packs the `gridSize x gridSize` board (`19 * 19 * 2 = 722` bytes) via the shared `grid-arena` pack/unpack helpers: terrain type (`empty`, `hard`, `soft`, `closed-wall`), plus per-cell flags/data for bomb occupant, flame active, power-up type, and closing-wall telegraph. Followed by a `2`-byte active bomb count (`offset 722`) and up to `48` bomb records of `5` bytes each (`owner, fuse, x, y, range`, `offset 724..963`), totaling `19 * 19 * 2 + 2 + 48 * 5 = 964` bytes.
+* **Header + Per-Player Buffer (`Float32Array`, `88` floats = `352` bytes):** Uses the platform snapshot size (`shared/src/platform/memory/flat-buffer.ts`) with an `8`-float global header (`tickId`, `phaseEnum`, `phaseTimer`, `gridSize`, `nextRingIn`, `roundElapsed`, `roundFlags`, `suddenDeathMask`); `nextRingIn` is the seconds until the next ring starts closing (`0` when none is pending); `roundFlags` has a `ringSweeping` bit, and `8` slots $\times$ `10` floats (`x`, `y`, `vx`, `vy`, `facing`, `dashCooldown`, `shieldCooldown`, `kickCooldown`, `flags`, `score`).
+* **Grid Payload (`SimInstance.auxState` `Uint8Array`, `964` bytes):** Packs the `gridSize x gridSize` board (`19 * 19 * 2 = 722` bytes) via the shared `grid-arena` pack/unpack helpers: terrain type (`empty`, `hard`, `soft`, `closed-wall`), plus per-cell flags/data for bomb occupant, flame active, power-up type, and closing-wall telegraph. The telegraph bit marks the ring being swept and the next ring during its warning. Only one ring is outlined at a time. Followed by a `2`-byte active bomb count (`offset 722`) and up to `48` bomb records of `5` bytes each (`owner, fuse, x, y, range`, `offset 724..963`), totaling `19 * 19 * 2 + 2 + 48 * 5 = 964` bytes.
 
 ### Scoring & Sudden Death
 
 * **Elimination placement points:** Each round awards `N - 1 - better` points (`games/sumo-dash/src/simulation.ts` pattern), where `better` is the count of players still alive or eliminated on a strictly later tick. Same-tick deaths share a placement.
 * **Match target:** `scaledTargetScore(playerCount, 3, 3)` (`max(3, 3 * (N - 1))` from `shared/src/engine/arbiter/podium.ts`), using the live human+bot count locked at match start.
-* **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, closing walls start at `0:05` (telegraph from `0:04`), only tied leaders spawn. Fuse Box always produces one match winner.
+* **Sudden-death tiebreaker:** When multiple leaders tie at or above the target (`isLeaderTie` / `hasSoleLeader` in `shared/src/engine/arbiter/match-arbiter.ts`), play enters sudden death (`banner-copy.ts` `SUDDEN DEATH`): `13x13` grid, the first ring is outlined from `0:00` and starts closing at `0:10`, then a ring starts every `8 s` (`0:10` to `0:50`), only tied leaders spawn. Fuse Box always produces one match winner.
 
 ---
 
@@ -261,13 +267,13 @@ When a follow-up issue migrates Color Clash onto `shared/src/physics/2d/grid-are
 ### Heuristic Bot Contract
 
 * Uses `createBotFill` / `WriteBotInput` and `bot-difficulty.ts` (`1..100` scale).
-* Reads full `state` and `auxState` (nothing is hidden) and uses a 4-way BFS to path toward safe tiles away from fuses and closing walls.
+* Reads full `state` and `auxState` (nothing is hidden) and uses a 4-way BFS to path toward safe tiles away from fuses and closing walls. The bot avoids ending a path inside an outlined ring during the warning and treats the ring as urgent danger only in the last `3 s` and during the sweep.
 * Difficulty tunes reaction delay, danger-map accuracy, and aggression—never fuse time, blast range, walk speed, or cooldowns.
 * Standby `AWAY` takeover uses `standbyLevelFor` so a mid-round Wi-Fi drop does not eliminate a human slot.
 
 ### Screen & Phone Presentation
 
-* **TV (`<HolisticMatchShell>`):** Procedural Neo-Brutalist Phaser 4 rendering (zero art assets). Left column shows `ScoreRulesPanel` + `RoundRanking`; right column shows `MatchRejoinQr`, `THRESHOLD` / `SUDDEN DEATH`, and `ScoreboardPanel` (`LIVE` / `AWAY`). Top-right `[x]` uses `MatchExitControl`.
+* **TV (`<HolisticMatchShell>`):** Procedural Neo-Brutalist Phaser 4 rendering (zero art assets). The arena shows a small `NEXT SHRINK m:ss` timer while a ring is pending. The top banner shows `BOX SHRINKING IN 3`, `2`, `1` for the last `3 s`. Left column shows `ScoreRulesPanel` + `RoundRanking`; right column shows `MatchRejoinQr`, `THRESHOLD` / `SUDDEN DEATH`, and `ScoreboardPanel` (`LIVE` / `AWAY`). Top-right `[x]` uses `MatchExitControl`.
 * **Phone (`ControllerView`):** `stick-diamond` with `MOVE` joystick and `A/B/X/Y` buttons (`SHIELD` uses `cooldownMs`; `KICK` and `DASH` sweeps are driven by `pad:state.cooldownEndsAt`). Uses `pad:state` to disable `A (BOMB)` when carry count is `0` and disable `B (DASH)` while dashing.
 * **Phone HUD & Alerts:** Top HUD strip (`props.hud` in `controller-shell.tsx`) displays current bomb dots, blast range, and speed level. Alert slot shows elimination rank (for example, `OUT, 3RD`).
 * **Haptics:** Trigger `vibrate` / `pulseHaptic` (`shared/src/ui/haptics/haptic-engine.ts`) on knockout and when `SHIELD` activates.

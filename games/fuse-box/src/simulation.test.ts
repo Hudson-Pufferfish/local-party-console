@@ -18,6 +18,8 @@ import {
   FUSE_POWERUP,
   FUSE_ROUND_FLAG,
 } from './constants.ts';
+import { bannerCopy } from './banner.ts';
+import { shrinkTimerText } from './ring-schedule.ts';
 import { createFuseBoxSimulation } from './simulation.ts';
 import {
   makeGridConfig,
@@ -93,6 +95,80 @@ function movePlayerTicks(sim: FuseSimulation, slot: number, ax: number, ay: numb
     sim.step(DT);
   }
   sim.applyInput(slot, 0, 0, 0);
+}
+
+function about(actual: number, target: number): boolean {
+  return Math.abs(actual - target) <= 0.1;
+}
+
+// Interior ring index (0 = outermost) of a tile, counted from the border wall.
+function ringOfTile(col: number, row: number, n: number): number {
+  return Math.min(col, row, n - 1 - col, n - 1 - row) - 1;
+}
+
+function countRingTiles(
+  sim: FuseSimulation,
+  ring: number,
+  pred: (payload: number, terrain: number) => boolean,
+): number {
+  const n = readGridSize(sim.state);
+  let count = 0;
+  for (let r = 1; r < n - 1; r += 1) {
+    for (let c = 1; c < n - 1; c += 1) {
+      if (ringOfTile(c, r, n) !== ring) continue;
+      if (pred(cellPayload(sim, c, r), cellTerrain(sim, c, r))) count += 1;
+    }
+  }
+  return count;
+}
+
+function countClosedInRing(sim: FuseSimulation, ring: number): number {
+  return countRingTiles(sim, ring, (_p, t) => t === GRID_TERRAIN.closedWall);
+}
+
+function countTelegraphInRing(sim: FuseSimulation, ring: number): number {
+  return countRingTiles(sim, ring, (p) => (p & FUSE_CELL_PAYLOAD.telegraph) !== 0);
+}
+
+function countClosedInterior(sim: FuseSimulation): number {
+  const n = readGridSize(sim.state);
+  let count = 0;
+  for (let r = 1; r < n - 1; r += 1) {
+    for (let c = 1; c < n - 1; c += 1) {
+      if (cellTerrain(sim, c, r) === GRID_TERRAIN.closedWall) count += 1;
+    }
+  }
+  return count;
+}
+
+// Bitmask of interior rings that have at least one telegraphed tile.
+function telegraphRingMask(sim: FuseSimulation): number {
+  const n = readGridSize(sim.state);
+  let mask = 0;
+  for (let r = 1; r < n - 1; r += 1) {
+    for (let c = 1; c < n - 1; c += 1) {
+      if ((cellPayload(sim, c, r) & FUSE_CELL_PAYLOAD.telegraph) !== 0) {
+        mask |= 1 << ringOfTile(c, r, n);
+      }
+    }
+  }
+  return mask;
+}
+
+// Step until roundElapsed reaches the target (active phase only). When
+// checkOneRing is set, also assert that at most one ring is outlined per tick.
+function stepToElapsed(sim: FuseSimulation, target: number, checkOneRing = false): void {
+  let guard = 0;
+  while ((sim.state[FUSE_HEADER.roundElapsed] ?? 0) < target) {
+    if (sim.state[FUSE_HEADER.phaseEnum] !== FUSE_PHASE.active) break;
+    sim.step(DT);
+    if (checkOneRing) {
+      const mask = telegraphRingMask(sim);
+      expect(mask & (mask - 1)).toBe(0);
+    }
+    guard += 1;
+    if (guard > C.stepHz * 300) throw new Error('stepToElapsed guard tripped');
+  }
 }
 
 describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
@@ -363,17 +439,21 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     });
     skipCountdown(sim);
 
-    // Place bomb at (1,1) at t=59.0s, walk to (3,1), then shield and dash West into (2,1) as walls close
+    // Place bomb at (1,1) at about 29.0 s, walk to (3,1), then at about 29.9 s
+    // shield and dash West. (1,1) is the first tile of ring 0 and closes on the
+    // ring start tick (30.0 s), destroying the bomb. (2,1) is the second tile
+    // of ring 0 and closes 1/40 s later, so the dasher is knocked out.
     movePlayerTicks(sim, 0, -AXIS_MAX, 0, 32); // P0 at (1,1)
-    stepSeconds(sim, 59.0);
+    stepSeconds(sim, 28.7);
     tapButton(sim, 0, FUSE_BUTTON.bomb);
     movePlayerTicks(sim, 0, AXIS_MAX, 0, 64); // P0 at (3,1)
-    stepSeconds(sim, 0.3); // ~60.06s: (1,1) closes and destroys bomb immediately
-    expect(cellTerrain(sim, 1, 1)).toBe(GRID_TERRAIN.closedWall);
-    expect(sim.auxState[C.auxBombCountOffset]).toBe(0);
+    stepSeconds(sim, 0.39); // about 29.9 s of round time
     tapButton(sim, 0, FUSE_BUTTON.shield);
     tapButton(sim, 0, FUSE_BUTTON.dash, -AXIS_MAX, 0);
-    stepSeconds(sim, 0.8); // (2,1) closes at ~60.5s, knocking out shielded P0 before roundEnd finishes
+    stepSeconds(sim, 0.15); // (1,1) has closed and destroyed the bomb
+    expect(cellTerrain(sim, 1, 1)).toBe(GRID_TERRAIN.closedWall);
+    expect(sim.auxState[C.auxBombCountOffset]).toBe(0);
+    stepSeconds(sim, 0.3); // (2,1) closes under the dasher
 
     // Rule 21: no flame appeared on (2,1) and P0 was knocked out despite SHIELD (Rule 17)
     expect(cellPayload(sim, 2, 1) & FUSE_CELL_PAYLOAD.flame).toBe(0);
@@ -447,7 +527,7 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(isAlive(sim, 0)).toBe(true);
   });
 
-  test('Rule 20 & Sudden Death: tied leaders enter 13x13 sudden death with closing walls at 0:05 and only tied leaders spawn', () => {
+  test('Rule 20 & Sudden Death: tied leaders enter 13x13 sudden death, closing walls start at 0:10, only tied leaders spawn', () => {
     const sim = createFuseBoxSimulation();
     sim.startMatch([0, 1, 2], {
       seed: 99,
@@ -460,6 +540,12 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
           ctx.setPlayerTile(0, 1, 1, GRID_DIR.east);
           ctx.setPlayerTile(1, 1, 1, GRID_DIR.east);
           ctx.setPlayerTile(2, 11, 11, GRID_DIR.west);
+        }
+        if (ctx.suddenDeath) {
+          // Park both leaders on inner tiles so the ring checks are not cut
+          // short by a knockout.
+          ctx.setPlayerTile(0, 6, 5, GRID_DIR.east);
+          ctx.setPlayerTile(1, 5, 6, GRID_DIR.west);
         }
       },
     });
@@ -484,11 +570,25 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(isAlive(sim, 1)).toBe(true);
     expect(isAlive(sim, 2)).toBe(false);
 
-    // Step through sudden death countdown + 1.0 s active play: both contenders stay alive (5.0s grace)
-    stepSeconds(sim, C.countdown + DT + 1.0);
+    // First active tick: ring 0 is outlined from 0:00, ring 1 is not
+    stepSeconds(sim, C.countdown + DT);
     expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
+    expect(cellPayload(sim, 1, 1) & FUSE_CELL_PAYLOAD.telegraph).not.toBe(0);
+    expect(cellPayload(sim, 2, 2) & FUSE_CELL_PAYLOAD.telegraph).toBe(0);
     expect(isAlive(sim, 0)).toBe(true);
     expect(isAlive(sim, 1)).toBe(true);
+
+    // No tile is closed at about 9.9 s; ring 0 is fully closed at about 11.1 s
+    stepToElapsed(sim, 9.9);
+    expect(countClosedInterior(sim)).toBe(0);
+    stepToElapsed(sim, 11.1);
+    expect(countClosedInRing(sim, 0)).toBe(40);
+
+    // Ring 1 starts at about 18 s (8 s gap)
+    stepToElapsed(sim, 17.9);
+    expect(countClosedInRing(sim, 1)).toBe(0);
+    stepToElapsed(sim, 18.1);
+    expect(cellTerrain(sim, 2, 2)).toBe(GRID_TERRAIN.closedWall);
   });
 
   test('Rules 24, 27, 28, 30, 32: countdown lockout, AWAY standby/reconnect, all-humans-AWAY pause, 8-player 19x19', () => {
@@ -786,5 +886,160 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
     expect(cellPayload(sim, 7, 5) & FUSE_CELL_PAYLOAD.hasBomb).not.toBe(0);
     expect(sim.auxState[C.auxBombCountOffset]).toBe(1);
     expect(sim.auxState[C.auxBombListOffset + 1]!).toBeLessThanOrEqual(fuseByteBefore);
+  });
+
+  test('ring schedule and sweep, 13x13', () => {
+    // Three parked players: with exactly 2 alive the duel cap would cap the
+    // first gap at 8 s (see the duel cap test), so the uncapped schedule
+    // table (ring 1 at 45 s) is checked with 3 alive.
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2], {
+      seed: 31,
+      onRoundStart(ctx) {
+        ctx.setPlayerTile(0, 6, 5, GRID_DIR.east);
+        ctx.setPlayerTile(1, 5, 6, GRID_DIR.west);
+        ctx.setPlayerTile(2, 6, 6, GRID_DIR.west);
+      },
+    });
+    skipCountdown(sim);
+
+    // Just after the start: the first ring is due at 30 s and nothing is outlined
+    expect(about(sim.state[FUSE_HEADER.nextRingIn]!, 30)).toBe(true);
+    expect(telegraphRingMask(sim)).toBe(0);
+
+    // The outline starts 10 s before the first close, on ring 0 only
+    stepToElapsed(sim, 19.9, true);
+    expect(telegraphRingMask(sim)).toBe(0);
+    stepToElapsed(sim, 20.1, true);
+    expect(countTelegraphInRing(sim, 0)).toBe(40);
+    expect(countTelegraphInRing(sim, 1)).toBe(0);
+
+    // The sweep runs from 30.0 to 31.0 and sets ringSweeping while it runs
+    stepToElapsed(sim, 29.9, true);
+    expect(countClosedInterior(sim)).toBe(0);
+    stepToElapsed(sim, 30.5, true);
+    const halfClosed = countClosedInRing(sim, 0);
+    expect(halfClosed).toBeGreaterThanOrEqual(15);
+    expect(halfClosed).toBeLessThanOrEqual(25);
+    expect(cellTerrain(sim, 1, 1)).toBe(GRID_TERRAIN.closedWall);
+    expect((sim.state[FUSE_HEADER.roundFlags]! | 0) & FUSE_ROUND_FLAG.ringSweeping).not.toBe(0);
+    stepToElapsed(sim, 31.1, true);
+    expect(countClosedInRing(sim, 0)).toBe(40);
+    expect((sim.state[FUSE_HEADER.roundFlags]! | 0) & FUSE_ROUND_FLAG.ringSweeping).toBe(0);
+
+    // Ring 1 is outlined as soon as the sweep ends; it starts at 45 s
+    stepToElapsed(sim, 31.2, true);
+    expect(countTelegraphInRing(sim, 1)).toBe(32);
+    expect(countTelegraphInRing(sim, 0)).toBe(0);
+    expect(about(sim.state[FUSE_HEADER.nextRingIn]!, 13.8)).toBe(true);
+    stepToElapsed(sim, 44.9, true);
+    expect(countClosedInRing(sim, 1)).toBe(0);
+    stepToElapsed(sim, 46.1, true);
+    expect(countClosedInRing(sim, 1)).toBe(32);
+  });
+
+  test('duel cap does not shorten a running timer, applies to the next gap, round end cancels, rejoin reads the header', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2], {
+      seed: 33,
+      onRoundStart(ctx) {
+        ctx.terrain[gridCellIndex(3, 3, ctx.gridSize)] = GRID_TERRAIN.empty;
+        ctx.setPlayerTile(0, 6, 5, GRID_DIR.east);
+        ctx.setPlayerTile(1, 5, 6, GRID_DIR.west);
+        ctx.setPlayerTile(2, 3, 3, GRID_DIR.east);
+      },
+    });
+    skipCountdown(sim);
+
+    // Ring 0 started at 30 s with 3 alive, so ring 1 is due at 45 s
+    stepToElapsed(sim, 31.2);
+    expect(about(sim.state[FUSE_HEADER.nextRingIn]!, 13.8)).toBe(true);
+
+    // Player 2 drops a bomb and stands on it: 2 players remain from about 33.7 s
+    tapButton(sim, 2, FUSE_BUTTON.bomb);
+    stepToElapsed(sim, 34.0);
+    expect(isAlive(sim, 2)).toBe(false);
+    expect(isAlive(sim, 0)).toBe(true);
+    expect(isAlive(sim, 1)).toBe(true);
+
+    // The running timer is not shortened: ring 1 still starts at 45 s
+    stepToElapsed(sim, 40);
+    expect(about(sim.state[FUSE_HEADER.nextRingIn]!, 5)).toBe(true);
+
+    // A rejoined TV reads the same countdown from a plain copy of the state
+    stepToElapsed(sim, 42);
+    const copy = sim.state.slice();
+    expect(shrinkTimerText(copy[FUSE_HEADER.nextRingIn]!)).toBe('NEXT SHRINK 0:03');
+    expect(shrinkTimerText(copy[FUSE_HEADER.nextRingIn]!))
+      .toBe(shrinkTimerText(sim.state[FUSE_HEADER.nextRingIn]!));
+    expect(bannerCopy(copy, ['ADA', 'BOB', 'CAT'])).toBe('BOX SHRINKING IN 3');
+    expect(bannerCopy(copy, ['ADA', 'BOB', 'CAT']))
+      .toBe(bannerCopy(sim.state, ['ADA', 'BOB', 'CAT']));
+
+    // The cap applies to the next gap: ring 2 starts 8 s after ring 1, not 13 s
+    stepToElapsed(sim, 44.9);
+    expect(countClosedInRing(sim, 1)).toBe(0);
+    stepToElapsed(sim, 45.2);
+    expect(about(sim.state[FUSE_HEADER.nextRingIn]!, 7.8)).toBe(true);
+    stepToElapsed(sim, 52.9);
+    expect(countClosedInRing(sim, 2)).toBe(0);
+    stepToElapsed(sim, 53.5);
+    expect(countClosedInRing(sim, 2)).toBeGreaterThan(0);
+
+    // Round end cancels everything on the same tick
+    const end = createFuseBoxSimulation();
+    end.startMatch([0, 1], {
+      seed: 34,
+      onRoundStart(ctx) {
+        ctx.terrain[gridCellIndex(3, 3, ctx.gridSize)] = GRID_TERRAIN.empty;
+        ctx.setPlayerTile(0, 6, 5, GRID_DIR.east);
+        ctx.setPlayerTile(1, 3, 3, GRID_DIR.west);
+      },
+    });
+    skipCountdown(end);
+    stepToElapsed(end, 25);
+    expect(countTelegraphInRing(end, 0)).toBe(40);
+    tapButton(end, 1, FUSE_BUTTON.bomb);
+    stepToElapsed(end, 27.6);
+    expect(isAlive(end, 1)).toBe(false);
+    expect(end.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.roundEnd);
+    expect(end.state[FUSE_HEADER.nextRingIn]).toBe(0);
+    expect(telegraphRingMask(end)).toBe(0);
+    expect((end.state[FUSE_HEADER.roundFlags]! | 0) & FUSE_ROUND_FLAG.ringSweeping).toBe(0);
+    expect(bannerCopy(end.state, ['ADA', 'BOB'])).not.toContain('BOX SHRINKING');
+    // Nothing closes after the round ends
+    stepSeconds(end, 5);
+    expect(countClosedInterior(end)).toBe(0);
+  });
+
+  test('pause stops the schedule (rule 30)', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], {
+      seed: 35,
+      onRoundStart(ctx) {
+        ctx.setPlayerTile(0, 6, 5, GRID_DIR.east);
+        ctx.setPlayerTile(1, 5, 6, GRID_DIR.west);
+      },
+    });
+    skipCountdown(sim);
+    stepToElapsed(sim, 20);
+    const elapsedBefore = sim.state[FUSE_HEADER.roundElapsed]!;
+    const nextBefore = sim.state[FUSE_HEADER.nextRingIn]!;
+    const auxBefore = sim.auxState.slice();
+
+    // All humans AWAY: 10 s of wall time changes nothing
+    sim.setConnectedMask(0);
+    stepSeconds(sim, 10);
+    expect(sim.state[FUSE_HEADER.roundElapsed]).toBe(elapsedBefore);
+    expect(sim.state[FUSE_HEADER.nextRingIn]).toBe(nextBefore);
+    expect(sim.auxState).toEqual(auxBefore);
+
+    // Reconnect: the ring still starts after 30 s of unpaused play
+    sim.setConnectedMask(0xff);
+    expect(sim.state[FUSE_HEADER.roundElapsed]).toBe(elapsedBefore);
+    stepSeconds(sim, 9.8);
+    expect(countClosedInterior(sim)).toBe(0);
+    stepSeconds(sim, 0.4);
+    expect(cellTerrain(sim, 1, 1)).toBe(GRID_TERRAIN.closedWall);
   });
 });
