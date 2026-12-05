@@ -29,7 +29,7 @@ function computeDisabledMask(flags: number, phase: number): number {
   }
   let disabled = 0;
   if (readBombCarry(flags) === 0) disabled |= 0x01; // A (BOMB)
-  if ((flags & FUSE_FLAG.dashing) !== 0) disabled |= 0x04; // X (DASH)
+  if ((flags & FUSE_FLAG.dashing) !== 0) disabled |= 0x04; // B (DASH)
   return disabled;
 }
 
