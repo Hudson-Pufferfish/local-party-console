@@ -59,9 +59,9 @@ export function createFuseBoxRenderer(
 
     create(): void {
       board = this.add.graphics();
-      const inkCss = `#${inkHex.toString(16).padStart(6, '0')}`;
+      const surfaceCss = `#${surfaceHex.toString(16).padStart(6, '0')}`;
       timerText = this.add
-        .text(10, 8, '', { fontFamily: 'monospace', fontSize: '22px', color: inkCss })
+        .text(10, 8, '', { fontFamily: 'monospace', fontSize: '22px', color: surfaceCss })
         .setDepth(10)
         .setVisible(false);
       if (!gone) draw();

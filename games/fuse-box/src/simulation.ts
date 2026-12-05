@@ -276,7 +276,10 @@ export function createFuseBoxSimulation(): FuseSimulation {
       const idx = gridCellIndex(spiralCols[k]!, spiralRows[k]!, n);
       cellPayload[idx] = (cellPayload[idx] ?? 0) | FUSE_CELL_PAYLOAD.telegraph;
     }
-    if (nextRingAt >= 0 && roundElapsed >= warnFromAt) {
+    // The next ring is also outlined as soon as a finished sweep frees the outline,
+    // which can be a few ticks before warnFromAt (the last tile closes before 1.0 s).
+    const sweepDone = ringsStarted > 0 && spiralCursor >= sweepEndTile;
+    if (nextRingAt >= 0 && (roundElapsed >= warnFromAt || sweepDone)) {
       const first = ringFirstTile(n, ringsStarted);
       const end = first + ringTileCount(n, ringsStarted);
       for (let k = first; k < end; k += 1) {
