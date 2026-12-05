@@ -165,43 +165,107 @@ describe('fuse-box heuristic bot', () => {
     }
   });
 
-  test('bot moves off the outer ring once a wall has closed on that ring', () => {
-    const sim = createFuseBoxSimulation();
-    const mask = new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0]);
-    const levels = new Uint8Array([70, 0, 0, 0, 0, 0, 0, 0]);
-    sim.startMatch([0, 1], {
-      seed: 11,
-      botMask: mask,
-      botLevels: levels,
-      onRoundStart(ctx) {
-        // One wall has already closed on the outer playable ring
-        ctx.terrain[gridCellIndex(1, 1, ctx.gridSize)] = GRID_TERRAIN.closedWall;
-        // Clear the ground around the bot so only the closed wall drives it
-        for (let r = 1; r <= 3; r += 1) {
-          for (let c = 4; c <= 8; c += 1) {
-            ctx.terrain[gridCellIndex(c, r, ctx.gridSize)] = GRID_TERRAIN.empty;
+  test('bot leaves the outer ring during the warning, and escapes when the ring is urgent', () => {
+    const setup = () => {
+      const sim = createFuseBoxSimulation();
+      const mask = new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0]);
+      const levels = new Uint8Array([70, 0, 0, 0, 0, 0, 0, 0]);
+      sim.startMatch([0, 1], {
+        seed: 11,
+        botMask: mask,
+        botLevels: levels,
+        onRoundStart(ctx) {
+          // Clear the ground around the bot so only the ring drives it
+          for (let r = 1; r <= 3; r += 1) {
+            for (let c = 4; c <= 8; c += 1) {
+              ctx.terrain[gridCellIndex(c, r, ctx.gridSize)] = GRID_TERRAIN.empty;
+            }
           }
-        }
-        ctx.setPlayerTile(0, 6, 1, GRID_DIR.south);
-        ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
-      },
-    });
-    const fill = createBotFill(writeHeuristic, levelsForMask, standbyBotLevel);
+          ctx.setPlayerTile(0, 6, 1, GRID_DIR.south);
+          ctx.setPlayerTile(1, 11, 11, GRID_DIR.west);
+        },
+      });
+      const fill = createBotFill(writeHeuristic, levelsForMask, standbyBotLevel);
+      fill.arm(mask, 'hard', levels);
+      return { sim, fill };
+    };
+    const botRing = (sim: ReturnType<typeof createFuseBoxSimulation>): number => {
+      const n = readGridSize(sim.state);
+      const cell = C.arenaSize / n;
+      const b0 = playerBase(0);
+      const col = gridWorldToCell(sim.state[b0]!, C.halfArena, cell, n);
+      const row = gridWorldToCell(sim.state[b0 + 1]!, C.halfArena, cell, n);
+      return Math.min(col, row, n - 1 - col, n - 1 - row);
+    };
+    const botAlive = (sim: ReturnType<typeof createFuseBoxSimulation>): boolean =>
+      ((sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.flags]! | 0) & FUSE_FLAG.alive) !== 0;
+    const dt = 1 / C.stepHz;
+
+    // Warning case: the bot plays from the start and is off ring 0 before the
+    // first ring closes at 30 s (the outline runs from 20 s).
+    const warned = setup();
+    for (let i = 0; i < C.stepHz * 3.1; i += 1) warned.sim.step(dt);
+    expect(warned.sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
+    for (let i = 0; i < C.stepHz * 29.8; i += 1) {
+      warned.fill.fill(0, warned.sim);
+      warned.sim.step(dt);
+    }
+    expect(warned.sim.state[FUSE_HEADER.roundElapsed]).toBeGreaterThan(29.5);
+    expect(botAlive(warned.sim)).toBe(true);
+    expect(botRing(warned.sim)).toBeGreaterThanOrEqual(2);
+
+    // Urgent variant: the bot stands on ring 0 until 2.5 s before the close,
+    // then gets 1.5 s of bot play and must be off the ring, alive.
+    const urgent = setup();
+    for (let i = 0; i < C.stepHz * 3.1; i += 1) urgent.sim.step(dt);
+    for (let i = 0; i < C.stepHz * 27.4; i += 1) urgent.sim.step(dt);
+    expect(urgent.sim.state[FUSE_HEADER.nextRingIn]).toBeGreaterThan(2);
+    expect(urgent.sim.state[FUSE_HEADER.nextRingIn]).toBeLessThan(3);
+    expect(botRing(urgent.sim)).toBe(1);
+    for (let i = 0; i < C.stepHz * 1.5; i += 1) {
+      urgent.fill.fill(0, urgent.sim);
+      urgent.sim.step(dt);
+    }
+    expect(botAlive(urgent.sim)).toBe(true);
+    expect(botRing(urgent.sim)).toBeGreaterThanOrEqual(2);
+  });
+
+  test('bots do not freeze under a constant outline', () => {
+    // Step 0 of issue #248 measured this still-tick ratio on main (spiral
+    // walls) with this exact probe: 2632 still of 10800 living-bot ticks.
+    const MAIN_STILL_RATIO = 0.2437;
+    const lastAxisX = new Int8Array(C.maxPlayers);
+    const lastAxisY = new Int8Array(C.maxPlayers);
+    const lastButtons = new Uint8Array(C.maxPlayers);
+    const recording: typeof writeHeuristic = (state, slot, axisX, axisY, buttons, level, auxState) => {
+      writeHeuristic(state, slot, axisX, axisY, buttons, level, auxState);
+      lastAxisX[slot] = axisX[slot]!;
+      lastAxisY[slot] = axisY[slot]!;
+      lastButtons[slot] = buttons[slot]!;
+    };
+    const sim = createFuseBoxSimulation();
+    const mask = new Uint8Array([1, 1, 0, 0, 0, 0, 0, 0]);
+    const levels = new Uint8Array([70, 70, 0, 0, 0, 0, 0, 0]);
+    sim.startMatch([0, 1], { seed: 7, botMask: mask, botLevels: levels });
+    const fill = createBotFill(recording, levelsForMask, standbyBotLevel);
     fill.arm(mask, 'hard', levels);
     const dt = 1 / C.stepHz;
     for (let i = 0; i < C.stepHz * 3.1; i += 1) sim.step(dt);
     expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
-    for (let i = 0; i < C.stepHz * 3; i += 1) {
-      fill.fill(0, sim);
+    let still = 0;
+    let living = 0;
+    for (let t = 0; t < C.stepHz * 45; t += 1) {
+      if (sim.state[FUSE_HEADER.phaseEnum] !== FUSE_PHASE.active) break;
+      for (let s = 0; s < 2; s += 1) fill.fill(s, sim);
+      for (let s = 0; s < 2; s += 1) {
+        const alive = ((sim.state[playerBase(s) + FUSE_PLAYER_OFFSET.flags]! | 0) & FUSE_FLAG.alive) !== 0;
+        if (!alive) continue;
+        living += 1;
+        if (lastAxisX[s] === 0 && lastAxisY[s] === 0 && lastButtons[s] === 0) still += 1;
+      }
       sim.step(dt);
     }
-    const n = readGridSize(sim.state);
-    const cell = C.arenaSize / n;
-    const b0 = playerBase(0);
-    const col = gridWorldToCell(sim.state[b0]!, C.halfArena, cell, n);
-    const row = gridWorldToCell(sim.state[b0 + 1]!, C.halfArena, cell, n);
-    const ring = Math.min(col, row, n - 1 - col, n - 1 - row);
-    expect(((sim.state[b0 + FUSE_PLAYER_OFFSET.flags]! | 0) & FUSE_FLAG.alive)).not.toBe(0);
-    expect(ring).toBeGreaterThanOrEqual(2);
-  });
+    expect(living).toBeGreaterThan(0);
+    expect(still / living).toBeLessThan(MAIN_STILL_RATIO + 0.10);
+  }, 30_000);
 });
