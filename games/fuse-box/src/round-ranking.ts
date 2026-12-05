@@ -5,6 +5,7 @@ import {
   type RoundPhaseIds,
 } from '@shared/engine/arbiter';
 import { FUSE_FLAG, FUSE_HEADER, FUSE_PHASE, FUSE_PLAYER_BASE, FUSE_PLAYER_OFFSET, FUSE_PLAYER_STRIDE } from './constants.ts';
+import { readDeathByWall, readDeathPlace } from './state.ts';
 import {
   isSuddenDeath,
   SCORE_LAYOUT,
@@ -21,9 +22,16 @@ const FUSE_PHASES: RoundPhaseIds = {
   matchOver: FUSE_PHASE.matchOver,
 };
 
-function readAlive(state: Float32Array, slot: number): { alive: boolean } {
+function readAlive(
+  state: Float32Array,
+  slot: number,
+): { alive: boolean; deathPlace: number; deathByWall: boolean } {
   const flags = (state[FUSE_PLAYER_BASE + slot * FUSE_PLAYER_STRIDE + FUSE_PLAYER_OFFSET.flags] ?? 0) | 0;
-  return { alive: (flags & FUSE_FLAG.alive) !== 0 };
+  return {
+    alive: (flags & FUSE_FLAG.alive) !== 0,
+    deathPlace: readDeathPlace(flags),
+    deathByWall: readDeathByWall(flags),
+  };
 }
 
 export function createFuseBoxRoundRanking(): {
@@ -33,7 +41,6 @@ export function createFuseBoxRoundRanking(): {
     players?: readonly ScorePlayerStatus[],
   ): RoundRankingView;
 } {
-  const lockedPlace = new Map<number, number>();
   const sittingOut = new Set<number>();
   let wasLive = false;
 
@@ -47,7 +54,6 @@ export function createFuseBoxRoundRanking(): {
       const slots = readRoundSlots(state, names, players, SCORE_LAYOUT, readAlive);
 
       if (stage === 'idle') {
-        lockedPlace.clear();
         sittingOut.clear();
         wasLive = false;
         return {
@@ -66,11 +72,6 @@ export function createFuseBoxRoundRanking(): {
       let aliveNow = 0;
       for (const data of slots) {
         if (data.alive) aliveNow += 1;
-      }
-      for (const data of slots) {
-        if (!data.alive && !sittingOut.has(data.slot) && !lockedPlace.has(data.slot)) {
-          lockedPlace.set(data.slot, aliveNow + 1);
-        }
       }
 
       const count = slots.length;
@@ -110,7 +111,7 @@ export function createFuseBoxRoundRanking(): {
             color: data.color,
             name: data.name,
             value: 'OUT',
-            place: lockedPlace.get(data.slot) ?? count,
+            place: data.deathPlace,
             finalized: true,
             preview: null,
             status: data.status,
@@ -147,7 +148,15 @@ export function createFuseBoxRoundRanking(): {
           });
           continue;
         }
-        const place = lockedPlace.get(data.slot) ?? aliveNow + 1;
+        // The simulation stamps the place when the player is knocked out, so the panel never depends on how often it reads.
+        const place = data.deathPlace;
+        // Players the closing wall knocked out on the same tick share this place and split its points (rule 21).
+        let wallTied = 1;
+        if (data.deathByWall) {
+          for (const other of slots) {
+            if (other.slot !== data.slot && !other.alive && other.deathByWall && other.deathPlace === place) wallTied += 1;
+          }
+        }
         rows.push({
           slot: data.slot,
           color: data.color,
@@ -155,7 +164,7 @@ export function createFuseBoxRoundRanking(): {
           value: 'OUT',
           place,
           finalized: true,
-          preview: sudden ? 0 : Math.max(0, count - place),
+          preview: sudden ? 0 : Math.max(0, Math.floor(count - place - (wallTied - 1) / 2)),
           status: data.status,
         });
       }
