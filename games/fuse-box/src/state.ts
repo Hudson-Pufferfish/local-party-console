@@ -16,6 +16,11 @@ const RANGE_SHIFT = 13;
 const RANGE_MASK = 0x0f << RANGE_SHIFT;
 const SPEED_SHIFT = 17;
 const SPEED_MASK = 0x03 << SPEED_SHIFT;
+// Death stamp (only meaningful while the alive bit is clear): place - 1 in bits 19-21, closing-wall flag in bit 22.
+// Bit 23 stays free. A float32 holds integers exactly up to 2^24, so flags must stay below 1 << 24.
+const DEATH_PLACE_SHIFT = 19;
+const DEATH_PLACE_MASK = 0x07 << DEATH_PLACE_SHIFT;
+const DEATH_WALL_BIT = 1 << 22;
 
 export interface FuseGridBand {
   readonly gridSize: number;
@@ -56,6 +61,8 @@ export function packPlayerStats(
   bombMax: number,
   flameRange: number,
   speedStep: number,
+  deathPlace = 0,
+  deathByWall = false,
 ): number {
   return (
     (baseFlags & 0x7f)
@@ -63,7 +70,18 @@ export function packPlayerStats(
     | ((bombMax & 0x07) << MAX_BOMB_SHIFT)
     | ((flameRange & 0x0f) << RANGE_SHIFT)
     | ((speedStep & 0x03) << SPEED_SHIFT)
+    | (deathPlace >= 1 ? (((deathPlace - 1) & 0x07) << DEATH_PLACE_SHIFT) | (deathByWall ? DEATH_WALL_BIT : 0) : 0)
   );
+}
+
+/** Place (1 to 8) a knocked-out player fills. Players knocked out on the same tick share it. Only valid when the alive bit is clear. */
+export function readDeathPlace(flags: number): number {
+  return (((flags | 0) & DEATH_PLACE_MASK) >>> DEATH_PLACE_SHIFT) + 1;
+}
+
+/** True when the closing wall knocked the player out. Only valid when the alive bit is clear. */
+export function readDeathByWall(flags: number): boolean {
+  return ((flags | 0) & DEATH_WALL_BIT) !== 0;
 }
 
 export function readBombCarry(flags: number): number {
