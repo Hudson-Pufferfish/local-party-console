@@ -126,4 +126,57 @@ describe('fuse-box death place stamp and round ranking panel', () => {
       .sort((a, b) => a.slot - b.slot);
     expect(knock.map((k) => k.place)).toEqual([4, 1, 1, 3]);
   });
+
+  test('a panel opened mid-round after deaths shows stamped places instead of treating dead contenders as sitting out', () => {
+    const sim = startRound(MIXED);
+    bombSelf(sim, 0);
+    const dead = (slot: number): boolean => (sim.state[playerBase(slot) + FUSE_PLAYER_OFFSET.flags]! & 1) === 0;
+    for (let i = 0; i < 200 * C.stepHz && !(dead(0) && dead(3)); i += 1) sim.step(DT);
+    expect(active(sim)).toBe(true);
+
+    const ranking = createFuseBoxRoundRanking();
+    const liveView = ranking.read(sim.state, names(4));
+    expect(liveView.stage).toBe('live');
+    expect(placesOf(liveView.rows, 4)).toEqual([4, 1, 1, 3]);
+  });
+
+  test('a panel whose first read happens at round end keeps sudden-death sit-outs as null while showing dead contenders', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2], {
+      seed: 99,
+      onRoundStart(ctx) {
+        if (ctx.roundIndex === 1) {
+          ctx.setScore(0, 6);
+          ctx.setScore(1, 6);
+          ctx.setScore(2, 2);
+          for (let c = 1; c <= 5; c += 1) ctx.terrain[gridCellIndex(c, 1, ctx.gridSize)] = GRID_TERRAIN.empty;
+          ctx.setPlayerTile(0, 1, 1, GRID_DIR.east);
+          ctx.setPlayerTile(1, 1, 1, GRID_DIR.east);
+          ctx.setPlayerTile(2, 11, 11, GRID_DIR.west);
+        }
+        if (ctx.suddenDeath) {
+          for (let r = 1; r < ctx.gridSize - 1; r += 1) {
+            for (let c = 1; c < ctx.gridSize - 1; c += 1) ctx.terrain[gridCellIndex(c, r, ctx.gridSize)] = GRID_TERRAIN.empty;
+          }
+          ctx.setPlayerTile(0, 1, 1, GRID_DIR.east);
+          ctx.setPlayerTile(1, 6, 6, GRID_DIR.west);
+        }
+      },
+    });
+    for (let i = 0; i < Math.round((C.countdown + DT) * C.stepHz); i += 1) sim.step(DT);
+    bombSelf(sim, 0);
+    for (let i = 0; i < 10 * C.stepHz && active(sim); i += 1) sim.step(DT);
+    for (let i = 0; i < Math.round((C.roundEnd + 0.05) * C.stepHz); i += 1) sim.step(DT);
+    for (let i = 0; i < Math.round((C.countdown + DT) * C.stepHz); i += 1) sim.step(DT);
+    expect(active(sim)).toBe(true);
+
+    bombSelf(sim, 0);
+    for (let i = 0; i < 10 * C.stepHz && active(sim); i += 1) sim.step(DT);
+    expect(active(sim)).toBe(false);
+
+    const ranking = createFuseBoxRoundRanking();
+    const view = ranking.read(sim.state, names(3));
+    expect(view.stage).toBe('final');
+    expect(placesOf(view.rows, 3)).toEqual([2, 1, null]);
+  });
 });

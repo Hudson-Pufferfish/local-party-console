@@ -25,10 +25,11 @@ const FUSE_PHASES: RoundPhaseIds = {
 function readAlive(
   state: Float32Array,
   slot: number,
-): { alive: boolean; deathPlace: number; deathByWall: boolean } {
+): { alive: boolean; contender: boolean; deathPlace: number; deathByWall: boolean } {
   const flags = (state[FUSE_PLAYER_BASE + slot * FUSE_PLAYER_STRIDE + FUSE_PLAYER_OFFSET.flags] ?? 0) | 0;
   return {
     alive: (flags & FUSE_FLAG.alive) !== 0,
+    contender: (flags & FUSE_FLAG.contender) !== 0,
     deathPlace: readDeathPlace(flags),
     deathByWall: readDeathByWall(flags),
   };
@@ -41,9 +42,6 @@ export function createFuseBoxRoundRanking(): {
     players?: readonly ScorePlayerStatus[],
   ): RoundRankingView;
 } {
-  const sittingOut = new Set<number>();
-  let wasLive = false;
-
   return {
     read(
       state: Float32Array,
@@ -54,19 +52,10 @@ export function createFuseBoxRoundRanking(): {
       const slots = readRoundSlots(state, names, players, SCORE_LAYOUT, readAlive);
 
       if (stage === 'idle') {
-        sittingOut.clear();
-        wasLive = false;
         return {
           stage: 'idle',
           rows: idleRoundRows(slots),
         };
-      }
-
-      if (stage === 'live' && !wasLive) {
-        for (const data of slots) {
-          if (!data.alive) sittingOut.add(data.slot);
-        }
-        wasLive = true;
       }
 
       let aliveNow = 0;
@@ -80,7 +69,7 @@ export function createFuseBoxRoundRanking(): {
 
       if (stage === 'final') {
         for (const data of slots) {
-          if (sittingOut.has(data.slot)) {
+          if (!data.contender) {
             rows.push({
               slot: data.slot,
               color: data.color,
@@ -122,7 +111,7 @@ export function createFuseBoxRoundRanking(): {
       }
 
       for (const data of slots) {
-        if (sittingOut.has(data.slot)) {
+        if (!data.contender) {
           rows.push({
             slot: data.slot,
             color: data.color,
@@ -154,7 +143,7 @@ export function createFuseBoxRoundRanking(): {
         let wallTied = 1;
         if (data.deathByWall) {
           for (const other of slots) {
-            if (other.slot !== data.slot && !other.alive && other.deathByWall && other.deathPlace === place) wallTied += 1;
+            if (other.slot !== data.slot && other.contender && !other.alive && other.deathByWall && other.deathPlace === place) wallTied += 1;
           }
         }
         rows.push({

@@ -74,7 +74,7 @@ export function packPlayerStats(
   );
 }
 
-/** Place (1 to 8) a knocked-out player fills. Players knocked out on the same tick share it. Only valid when the alive bit is clear. */
+/** Place (1 to 8) a knocked-out player fills. Players knocked out on the same tick share it. Only valid when the alive bit is clear for a contender; a sitting-out player also reads as 1. */
 export function readDeathPlace(flags: number): number {
   return (((flags | 0) & DEATH_PLACE_MASK) >>> DEATH_PLACE_SHIFT) + 1;
 }
