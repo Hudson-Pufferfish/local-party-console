@@ -5,6 +5,11 @@ import {
   type RoundPhaseIds,
 } from '@shared/engine/arbiter';
 import {
+  readSumoDeathPlace,
+  SUMO_FLAG_ALIVE,
+  SUMO_FLAG_CONTENDER,
+} from './constants.ts';
+import {
   isSuddenDeath,
   SCORE_LAYOUT,
   targetScoreForCount,
@@ -22,7 +27,6 @@ const PHASE_ACTIVE = 1;
 const PHASE_ROUND_END = 2;
 const PHASE_MATCH_OVER = 3;
 const PHASE_PRACTICE = 4;
-const FLAG_ALIVE = 1;
 
 const SUMO_PHASES: RoundPhaseIds = {
   practice: PHASE_PRACTICE,
@@ -31,13 +35,18 @@ const SUMO_PHASES: RoundPhaseIds = {
   matchOver: PHASE_MATCH_OVER,
 };
 
-function readAlive(state: Float32Array, slot: number): { alive: boolean } {
-  return { alive: ((state[PLAYER + slot * STRIDE + 8] ?? 0) & FLAG_ALIVE) !== 0 };
+function readAlive(
+  state: Float32Array,
+  slot: number,
+): { alive: boolean; contender: boolean; deathPlace: number } {
+  const flags = (state[PLAYER + slot * STRIDE + 8] ?? 0) | 0;
+  return {
+    alive: (flags & SUMO_FLAG_ALIVE) !== 0,
+    contender: (flags & SUMO_FLAG_CONTENDER) !== 0,
+    deathPlace: readSumoDeathPlace(flags),
+  };
 }
 
-// Known limit: a mirror monitor tab can skip frames, so two knockouts on different
-// ticks can look like the same frame there and share a place. The +N on the frozen
-// rows is still exact because the shared round-panel model reads it from the totals.
 export function createSumoRoundRanking(): {
   read(
     state: Float32Array,
@@ -45,10 +54,6 @@ export function createSumoRoundRanking(): {
     players?: readonly ScorePlayerStatus[],
   ): RoundRankingView;
 } {
-  const lockedPlace = new Map<number, number>();
-  const sittingOut = new Set<number>();
-  let wasLive = false;
-
   return {
     read(
       state: Float32Array,
@@ -59,30 +64,10 @@ export function createSumoRoundRanking(): {
       const slots = readRoundSlots(state, names, players, SCORE_LAYOUT, readAlive);
 
       if (stage === 'idle') {
-        lockedPlace.clear();
-        sittingOut.clear();
-        wasLive = false;
         return {
           stage: 'idle',
           rows: idleRoundRows(slots),
         };
-      }
-
-      if (stage === 'live' && !wasLive) {
-        for (const data of slots) {
-          if (!data.alive) sittingOut.add(data.slot);
-        }
-        wasLive = true;
-      }
-
-      let aliveNow = 0;
-      for (const data of slots) {
-        if (data.alive) aliveNow += 1;
-      }
-      for (const data of slots) {
-        if (!data.alive && !sittingOut.has(data.slot) && !lockedPlace.has(data.slot)) {
-          lockedPlace.set(data.slot, aliveNow + 1);
-        }
       }
 
       const count = slots.length;
@@ -91,7 +76,7 @@ export function createSumoRoundRanking(): {
 
       if (stage === 'final') {
         for (const data of slots) {
-          if (sittingOut.has(data.slot)) {
+          if (!data.contender) {
             rows.push({
               slot: data.slot,
               color: data.color,
@@ -122,7 +107,7 @@ export function createSumoRoundRanking(): {
             color: data.color,
             name: data.name,
             value: 'OUT',
-            place: lockedPlace.get(data.slot) ?? null,
+            place: data.deathPlace,
             finalized: true,
             preview: null,
             status: data.status,
@@ -145,7 +130,7 @@ export function createSumoRoundRanking(): {
           });
           continue;
         }
-        if (sittingOut.has(data.slot)) {
+        if (!data.contender) {
           rows.push({
             slot: data.slot,
             color: data.color,
@@ -158,8 +143,8 @@ export function createSumoRoundRanking(): {
           });
           continue;
         }
-        const place = lockedPlace.get(data.slot) ?? null;
-        const preview = place === null ? null : (sudden ? 0 : count - place);
+        // The simulation stamps the place when the player is knocked out, so the panel never depends on how often it reads.
+        const place = data.deathPlace;
         rows.push({
           slot: data.slot,
           color: data.color,
@@ -167,7 +152,7 @@ export function createSumoRoundRanking(): {
           value: 'OUT',
           place,
           finalized: true,
-          preview,
+          preview: sudden ? 0 : Math.max(0, count - place),
           status: data.status,
         });
       }

@@ -5,12 +5,14 @@ import {
 } from '@shared/engine/arbiter';
 import {
   BOMB_FLAG_ALIVE,
+  BOMB_FLAG_CONTENDER,
   BOMB_FLAG_HOLDING,
   BOMB_FLAG_SD_CONTENDER,
   BOMB_HEADER as H,
   BOMB_PHASE as P,
   BOMB_PLAYER_BASE as PLAYER,
   BOMB_PLAYER_STRIDE as STRIDE,
+  readBombDeathPlace,
 } from './constants.ts';
 import {
   isRoundSuddenDeath,
@@ -22,14 +24,20 @@ import {
   type ScorePlayerStatus,
 } from './scoreboard.ts';
 
-function readBombFlags(state: Float32Array, slot: number): { flags: number; alive: boolean } {
-  const flags = state[PLAYER + slot * STRIDE + 8] ?? 0;
-  return { flags, alive: (flags & BOMB_FLAG_ALIVE) !== 0 };
+function readBombFlags(
+  state: Float32Array,
+  slot: number,
+): { flags: number; alive: boolean; contender: boolean; deathPlace: number } {
+  const flags = (state[PLAYER + slot * STRIDE + 8] ?? 0) | 0;
+  return {
+    flags,
+    alive: (flags & BOMB_FLAG_ALIVE) !== 0,
+    contender: (flags & BOMB_FLAG_CONTENDER) !== 0,
+    deathPlace: readBombDeathPlace(flags),
+  };
 }
 
-// Known limits:
-// A mirror monitor tab can skip frames, so two blasts on different ticks can
-// look like one frame there and share a place.
+// Known limit:
 // In the replay round the earned +N for everyone, including parked players,
 // is exact. The shared round-panel model reads it from the totals. The
 // replay roundEnd with nobody alive shows +0 for everyone. That is correct.
@@ -41,10 +49,6 @@ export function createBombPassRoundRanking(): {
     players?: readonly ScorePlayerStatus[],
   ): RoundRankingView;
 } {
-  const lockedPlace = new Map<number, number>();
-  const sittingOut = new Set<number>();
-  let wasLive = false;
-
   return {
     read(
       state: Float32Array,
@@ -55,37 +59,10 @@ export function createBombPassRoundRanking(): {
       const slots = readRoundSlots(state, names, players, SCORE_LAYOUT, readBombFlags);
 
       if (stage === 'idle') {
-        if (isRoundSuddenDeath(state)) {
-          for (const data of slots) {
-            if ((data.flags & BOMB_FLAG_SD_CONTENDER) !== 0) lockedPlace.delete(data.slot);
-          }
-          sittingOut.clear();
-        } else {
-          lockedPlace.clear();
-          sittingOut.clear();
-        }
-        wasLive = false;
         return {
           stage: 'idle',
           rows: idleRoundRows(slots),
         };
-      }
-
-      if (stage === 'live' && !wasLive) {
-        for (const data of slots) {
-          if (!data.alive && !lockedPlace.has(data.slot)) sittingOut.add(data.slot);
-        }
-        wasLive = true;
-      }
-
-      let aliveNow = 0;
-      for (const data of slots) {
-        if (data.alive) aliveNow += 1;
-      }
-      for (const data of slots) {
-        if (!data.alive && !sittingOut.has(data.slot) && !lockedPlace.has(data.slot)) {
-          lockedPlace.set(data.slot, aliveNow + 1);
-        }
       }
 
       const count = slots.length;
@@ -139,7 +116,7 @@ export function createBombPassRoundRanking(): {
           });
           continue;
         }
-        if (sittingOut.has(data.slot)) {
+        if (!data.contender) {
           rows.push({
             slot: data.slot,
             color: data.color,
@@ -152,10 +129,11 @@ export function createBombPassRoundRanking(): {
           });
           continue;
         }
-        const place = lockedPlace.get(data.slot) ?? null;
-        const preview = stage === 'final' || place === null
+        // The simulation stamps the place when the player is knocked out, so the panel never depends on how often it reads.
+        const place = data.deathPlace;
+        const preview = stage === 'final'
           ? null
-          : (sudden ? 0 : count - place);
+          : (sudden ? 0 : Math.max(0, count - place));
         rows.push({
           slot: data.slot,
           color: data.color,
