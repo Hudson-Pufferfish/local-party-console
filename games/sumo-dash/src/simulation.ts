@@ -30,7 +30,6 @@ const ACTIVE = 1;
 const ROUND_END = 2;
 const MATCH_OVER = 3;
 const PRACTICE = 4;
-const ALIVE = 1;
 const OFFSCREEN = 10000;
 
 interface Channel {
@@ -83,7 +82,7 @@ export function createSumoSimulation(): SumoSimulation {
   const scratchBody: PhysicsBody2D = { x: 0, y: 0, vx: 0, vy: 0 };
   const scratchStick = createStickVec2();
   const pairHooks: CircleBufferPairHooks = {
-    isActive: (slot: number): boolean => (state[PLAYER + slot * STRIDE + 8] & ALIVE) !== 0,
+    isActive: (slot: number): boolean => (state[PLAYER + slot * STRIDE + 8] & SUMO_FLAG_ALIVE) !== 0,
     onImpact: (i: number, j: number, modifier: CirclePairModifier): void => {
       const baseI = PLAYER + i * STRIDE;
       const baseJ = PLAYER + j * STRIDE;
@@ -118,7 +117,7 @@ export function createSumoSimulation(): SumoSimulation {
   function writeAliveMask(): void {
     let mask = 0;
     for (let i = 0; i < C.maxPlayers; i += 1) {
-      if ((state[PLAYER + i * STRIDE + 8] & ALIVE) !== 0) {
+      if ((state[PLAYER + i * STRIDE + 8] & SUMO_FLAG_ALIVE) !== 0) {
         mask |= 1 << i;
       }
     }
@@ -313,7 +312,7 @@ export function createSumoSimulation(): SumoSimulation {
     const y = scratchStick.y;
     const channel = inputs[playerIndex];
     if (phase === COUNTDOWN) {
-      if ((state[PLAYER + playerIndex * STRIDE + 8] & ALIVE) === 0) {
+      if ((state[PLAYER + playerIndex * STRIDE + 8] & SUMO_FLAG_ALIVE) === 0) {
         return;
       }
       channel.axisX = x;
@@ -329,7 +328,7 @@ export function createSumoSimulation(): SumoSimulation {
       return;
     }
     const base = PLAYER + playerIndex * STRIDE;
-    if ((state[base + 8] & ALIVE) === 0) {
+    if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) {
       return;
     }
     if ((buttons & 1) !== 0 && (channel.buttons & 1) === 0) {
@@ -398,7 +397,7 @@ export function createSumoSimulation(): SumoSimulation {
     let farthestOutR = -1;
     for (let i = 0; i < C.maxPlayers; i += 1) {
       const base = PLAYER + i * STRIDE;
-      if ((state[base + 8] & ALIVE) === 0) continue;
+      if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) continue;
       aliveBefore += 1;
       const x = state[base];
       const y = state[base + 1];
@@ -420,7 +419,7 @@ export function createSumoSimulation(): SumoSimulation {
     } else if (outCount > 0) {
       for (let i = 0; i < C.maxPlayers; i += 1) {
         const base = PLAYER + i * STRIDE;
-        if ((state[base + 8] & ALIVE) === 0) continue;
+        if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) continue;
         const x = state[base];
         const y = state[base + 1];
         if (x * x + y * y > limit) {
@@ -436,7 +435,7 @@ export function createSumoSimulation(): SumoSimulation {
       let alive = 0;
       for (let i = 0; i < C.maxPlayers; i += 1) {
         const base = PLAYER + i * STRIDE;
-        if ((state[base + 8] & ALIVE) === 0) continue;
+        if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) continue;
         alive += 1;
         const x = state[base];
         const y = state[base + 1];
@@ -454,11 +453,11 @@ export function createSumoSimulation(): SumoSimulation {
     let aliveCount = 0;
     for (let i = 0; i < C.maxPlayers; i += 1) {
       const base = PLAYER + i * STRIDE;
-      if ((state[base + 8] & ALIVE) === 0) continue;
+      if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) continue;
       aliveCount += 1;
     }
     for (let i = 0; i < C.maxPlayers; i += 1) {
-      if (contender[i] === 1 && (state[PLAYER + i * STRIDE + 8] & ALIVE) === 0 && deathPlace[i] === 0) {
+      if (contender[i] === 1 && (state[PLAYER + i * STRIDE + 8] & SUMO_FLAG_ALIVE) === 0 && deathPlace[i] === 0) {
         const place = aliveCount + 1;
         deathPlace[i] = place;
         state[PLAYER + i * STRIDE + 8] = stampSumoDeathPlace(SUMO_FLAG_CONTENDER, place);
@@ -482,7 +481,7 @@ export function createSumoSimulation(): SumoSimulation {
       for (let i = 0; i < C.maxPlayers; i += 1) {
         if (joined[i] === 0) continue;
         const baseI = PLAYER + i * STRIDE;
-        if ((state[baseI + 8] & ALIVE) !== 0 && state[baseI + 9] === topScore) {
+        if ((state[baseI + 8] & SUMO_FLAG_ALIVE) !== 0 && state[baseI + 9] === topScore) {
           state[baseI + 9] += 1;
         }
       }
@@ -492,11 +491,11 @@ export function createSumoSimulation(): SumoSimulation {
       if (joined[i] === 0) continue;
       const baseI = PLAYER + i * STRIDE;
       let better = 0;
-      if ((state[baseI + 8] & ALIVE) === 0) {
+      if ((state[baseI + 8] & SUMO_FLAG_ALIVE) === 0) {
         const tickI = eliminatedTick[i];
         for (let j = 0; j < C.maxPlayers; j += 1) {
           if (joined[j] === 0 || j === i) continue;
-          const aliveJ = (state[PLAYER + j * STRIDE + 8] & ALIVE) !== 0;
+          const aliveJ = (state[PLAYER + j * STRIDE + 8] & SUMO_FLAG_ALIVE) !== 0;
           if (aliveJ || eliminatedTick[j] > tickI) {
             better += 1;
           }
@@ -512,7 +511,7 @@ export function createSumoSimulation(): SumoSimulation {
   function clampPracticeArena(): void {
     for (let i = 0; i < C.maxPlayers; i += 1) {
       const base = PLAYER + i * STRIDE;
-      if ((state[base + 8] & ALIVE) === 0) continue;
+      if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) continue;
       clampPuckInside(base, C.r0, C.puckRadius, C.restitution);
     }
   }
@@ -522,7 +521,7 @@ export function createSumoSimulation(): SumoSimulation {
     if (keep <= 0) return;
     for (let i = 0; i < C.maxPlayers; i += 1) {
       const base = PLAYER + i * STRIDE;
-      if ((state[base + 8] & ALIVE) === 0) continue;
+      if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) continue;
       clampPuckInside(base, keep, 0, 0);
     }
   }
@@ -556,7 +555,7 @@ export function createSumoSimulation(): SumoSimulation {
     for (let i = 0; i < C.maxPlayers; i += 1) {
       const base = PLAYER + i * STRIDE;
       const channel = inputs[i];
-      if ((state[base + 8] & ALIVE) === 0) {
+      if ((state[base + 8] & SUMO_FLAG_ALIVE) === 0) {
         channel.edge = 0;
         continue;
       }
