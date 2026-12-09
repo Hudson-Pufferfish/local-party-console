@@ -139,6 +139,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
   const prevY = new Float32Array(C.maxPlayers);
   const eliminatedTick = new Int32Array(C.maxPlayers);
   const wallKilled = new Uint8Array(C.maxPlayers); // 1 when the closing wall knocked the player out
+  const deathPlace = new Uint8Array(C.maxPlayers); // place the player fills (1 to 8), 0 while alive; same tick = same place
   const spawnIndices = [0, 1, 2, 3, 4, 5, 6, 7];
 
   const kickBombIdx = new Int16Array(C.maxPlayers);
@@ -254,6 +255,8 @@ export function createFuseBoxSimulation(): FuseSimulation {
       bombMax[slot]!,
       flameRange[slot]!,
       speedStep[slot]!,
+      alive[slot] === 1 ? 0 : deathPlace[slot]!,
+      wallKilled[slot] === 1,
     );
   }
 
@@ -443,6 +446,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
       dashTimer[slot] = 0;
       eliminatedTick[slot] = -1;
       wallKilled[slot] = 0;
+      deathPlace[slot] = 0;
       clearChannel(slot);
       syncPlayerFlags(slot);
     }
@@ -1015,6 +1019,15 @@ export function createFuseBoxSimulation(): FuseSimulation {
       if (terrain[gridCellIndex(pc, pr, n)] === GRID_TERRAIN.closedWall) {
         knockOutPlayer(slot, true);
       }
+    }
+
+    // Stamp the place of everyone knocked out this tick. All of this tick's deaths are done, so they share one place.
+    let aliveAfterTick = 0;
+    for (let slot = 0; slot < C.maxPlayers; slot += 1) {
+      if (contender[slot] === 1 && alive[slot] === 1) aliveAfterTick += 1;
+    }
+    for (let slot = 0; slot < C.maxPlayers; slot += 1) {
+      if (contender[slot] === 1 && alive[slot] !== 1 && deathPlace[slot] === 0) deathPlace[slot] = aliveAfterTick + 1;
     }
 
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
