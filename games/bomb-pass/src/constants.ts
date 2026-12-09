@@ -71,3 +71,17 @@ export const BOMB_FLAG_IS_BOT = 4;
 export const BOMB_FLAG_DISCONNECTED = 8;
 export const BOMB_FLAG_SD_CONTENDER = 16;
 export const BOMB_FLAG_EXPLODED = 32;
+export const BOMB_FLAG_CONTENDER = 64;
+// Death stamp (only valid while BOMB_FLAG_ALIVE is clear for a contender): place - 1 in bits 19-21.
+// Flags must stay below 1 << 24 so Float32Array keeps them exact.
+export const BOMB_DEATH_PLACE_SHIFT = 19;
+export const BOMB_DEATH_PLACE_MASK = 0x07 << BOMB_DEATH_PLACE_SHIFT;
+
+export function stampBombDeathPlace(flags: number, place: number): number {
+  if (place < 1) return (flags | 0) & ~BOMB_DEATH_PLACE_MASK;
+  return ((flags | 0) & ~BOMB_DEATH_PLACE_MASK) | (((place - 1) & 0x07) << BOMB_DEATH_PLACE_SHIFT);
+}
+
+export function readBombDeathPlace(flags: number): number {
+  return (((flags | 0) & BOMB_DEATH_PLACE_MASK) >>> BOMB_DEATH_PLACE_SHIFT) + 1;
+}

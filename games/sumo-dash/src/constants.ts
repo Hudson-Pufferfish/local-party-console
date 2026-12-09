@@ -36,3 +36,21 @@ export const SUMO_CONSTANTS = {
   maxPlayers: 8,
   stateFloats: SNAPSHOT_FLOATS,
 } as const;
+
+export const SUMO_FLAG_ALIVE = 1;
+export const SUMO_FLAG_STUNNED = 2;
+export const SUMO_FLAG_IS_BOT = 4;
+export const SUMO_FLAG_CONTENDER = 8;
+// Death stamp (only valid while SUMO_FLAG_ALIVE is clear for a contender): place - 1 in bits 19-21.
+// Flags must stay below 1 << 24 so Float32Array keeps them exact.
+export const SUMO_DEATH_PLACE_SHIFT = 19;
+export const SUMO_DEATH_PLACE_MASK = 0x07 << SUMO_DEATH_PLACE_SHIFT;
+
+export function stampSumoDeathPlace(flags: number, place: number): number {
+  if (place < 1) return (flags | 0) & ~SUMO_DEATH_PLACE_MASK;
+  return ((flags | 0) & ~SUMO_DEATH_PLACE_MASK) | (((place - 1) & 0x07) << SUMO_DEATH_PLACE_SHIFT);
+}
+
+export function readSumoDeathPlace(flags: number): number {
+  return (((flags | 0) & SUMO_DEATH_PLACE_MASK) >>> SUMO_DEATH_PLACE_SHIFT) + 1;
+}

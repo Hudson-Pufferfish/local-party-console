@@ -276,10 +276,10 @@ Pre-allocated once on game mount (`MAX_PLAYERS = 8`). Uses the exact platform sn
   [base + 5] dashCooldown    (0.0 .. 1.50s)
   [base + 6] dashActiveTimer (0.0 .. 0.18s)
   [base + 7] effectTimer     (0.0 .. 0.85s: transfer flash while ALIVE, blast ring decay when EXPLODED)
-  [base + 8] flags           (Bit0=ALIVE, Bit1=HOLDING_BOMB, Bit2=IS_BOT, Bit3=DISCONNECTED, Bit4=SUDDEN_DEATH_CONTENDER, Bit5=EXPLODED_THIS_ROUND)
+  [base + 8] flags           (Bit0=ALIVE, Bit1=HOLDING_BOMB, Bit2=IS_BOT, Bit3=DISCONNECTED, Bit4=SUDDEN_DEATH_CONTENDER, Bit5=EXPLODED_THIS_ROUND, Bit6=CONTENDER, Bits19-21=deathPlace-1)
   [base + 9] score           (accumulated match points)
   ```
-* **Flags Source of Truth:** `flags` bit 0 (`ALIVE`) is the source of truth for living pucks. Header `bombHolder` (`state[4]`) and `flags` bit 1 (`HOLDING_BOMB`) stay strictly synchronized on every tick.
+* **Flags Source of Truth:** `flags` bit 0 (`ALIVE`) is the source of truth for living pucks. Header `bombHolder` (`state[4]`) and `flags` bit 1 (`HOLDING_BOMB`) stay strictly synchronized on every tick. Bit 6 (`CONTENDER`) marks players competing in the current round (including first-try eliminated players during a round sudden-death replay, and excluding parked sit-outs in match sudden death). Bits 19 to 21 of a knocked-out contender's `flags` hold the stamped elimination place minus `1` (read with `readBombDeathPlace` in `constants.ts`), so `RoundRanking` reads the place statelessly. `flags` stays below `1 << 24` so the `Float32Array` keeps it exact.
 * **Total Snapshot Size:** `88 floats` = **352 bytes**.
 
 ### D. Route & Viewport Endpoints

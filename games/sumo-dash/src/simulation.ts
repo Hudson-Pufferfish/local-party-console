@@ -7,7 +7,13 @@ import {
   type PhysicsBody2D,
 } from '@shared/physics/2d';
 import { createStickVec2, decodeStick } from '@shared/engine/input';
-import { SUMO_CONSTANTS as C } from './constants';
+import {
+  SUMO_CONSTANTS as C,
+  SUMO_FLAG_ALIVE,
+  SUMO_FLAG_CONTENDER,
+  SUMO_FLAG_STUNNED,
+  stampSumoDeathPlace,
+} from './constants';
 import { hasUniqueWinner, isSuddenDeath, maxScoreForState, targetScoreForCount } from './scoreboard';
 
 const TICK = 0;
@@ -60,8 +66,10 @@ function createChannel(): Channel {
 export function createSumoSimulation(): SumoSimulation {
   const state = new Float32Array(C.stateFloats);
   const joined = new Uint8Array(C.maxPlayers);
+  const contender = new Uint8Array(C.maxPlayers);
   const spawnOrder = new Int8Array(C.maxPlayers);
   const eliminatedTick = new Int32Array(C.maxPlayers);
+  const deathPlace = new Uint8Array(C.maxPlayers);
   const inputs: Channel[] = [
     createChannel(),
     createChannel(),
@@ -95,10 +103,10 @@ export function createSumoSimulation(): SumoSimulation {
         state[HIT] = C.hitStopFrames;
       }
       if (state[baseI + 7] > 0) {
-        state[baseI + 8] = ALIVE + 2;
+        state[baseI + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_STUNNED | (contender[i] === 1 ? SUMO_FLAG_CONTENDER : 0);
       }
       if (state[baseJ + 7] > 0) {
-        state[baseJ + 8] = ALIVE + 2;
+        state[baseJ + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_STUNNED | (contender[j] === 1 ? SUMO_FLAG_CONTENDER : 0);
       }
     },
   };
@@ -118,6 +126,7 @@ export function createSumoSimulation(): SumoSimulation {
   }
 
   function parkNonContender(slot: number): void {
+    contender[slot] = 0;
     inputs[slot].edge = 0;
     const base = PLAYER + slot * STRIDE;
     state[base] = OFFSCREEN;
@@ -160,7 +169,8 @@ export function createSumoSimulation(): SumoSimulation {
       if (!keepAngle) {
         state[base + 4] = theta + Math.PI;
       }
-      state[base + 8] = ALIVE;
+      contender[slot] = 1;
+      state[base + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_CONTENDER;
       placed += 1;
     }
   }
@@ -187,6 +197,7 @@ export function createSumoSimulation(): SumoSimulation {
     state[ARENA] = C.r0;
     state[TARGET] = C.r0;
     eliminatedTick.fill(-1);
+    deathPlace.fill(0);
     roundTick = 0;
     resetBodies();
     placeSpawn(false);
@@ -214,6 +225,7 @@ export function createSumoSimulation(): SumoSimulation {
   function reviveForBreak(): void {
     const sudden = isSuddenDeath(state, matchTarget);
     const topScore = sudden ? maxScoreForState(state) : 0;
+    deathPlace.fill(0);
     for (let i = 0; i < C.maxPlayers; i += 1) {
       if (joined[i] === 0) continue;
       const base = PLAYER + i * STRIDE;
@@ -224,7 +236,8 @@ export function createSumoSimulation(): SumoSimulation {
       inputs[i].edge = 0;
       state[base + 6] = 0;
       state[base + 7] = 0;
-      state[base + 8] = ALIVE;
+      contender[i] = 1;
+      state[base + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_CONTENDER;
       clampPuckInside(base, C.r0, C.puckRadius, 0);
     }
   }
@@ -246,8 +259,10 @@ export function createSumoSimulation(): SumoSimulation {
   function startMatch(slots: number[]): void {
     joinedCount = 0;
     joined.fill(0);
+    contender.fill(0);
     spawnOrder.fill(-1);
     eliminatedTick.fill(-1);
+    deathPlace.fill(0);
     roundTick = 0;
     for (let index = 0; index < slots.length; index += 1) {
       const slot = slots[index];
@@ -442,6 +457,13 @@ export function createSumoSimulation(): SumoSimulation {
       if ((state[base + 8] & ALIVE) === 0) continue;
       aliveCount += 1;
     }
+    for (let i = 0; i < C.maxPlayers; i += 1) {
+      if (contender[i] === 1 && (state[PLAYER + i * STRIDE + 8] & ALIVE) === 0 && deathPlace[i] === 0) {
+        const place = aliveCount + 1;
+        deathPlace[i] = place;
+        state[PLAYER + i * STRIDE + 8] = stampSumoDeathPlace(SUMO_FLAG_CONTENDER, place);
+      }
+    }
     if (aliveCount <= 1) {
       if (aliveCount === 1) {
         awardRoundPoints();
@@ -596,7 +618,8 @@ export function createSumoSimulation(): SumoSimulation {
       state[base + 2] = vx;
       state[base + 3] = vy;
       state[base + 4] = angle;
-      state[base + 8] = state[base + 7] > 0 ? ALIVE + 2 : ALIVE;
+      state[base + 8] = (state[base + 7] > 0 ? SUMO_FLAG_ALIVE | SUMO_FLAG_STUNNED : SUMO_FLAG_ALIVE)
+        | (contender[i] === 1 ? SUMO_FLAG_CONTENDER : 0);
     }
 
     resolvePairs();

@@ -17,6 +17,7 @@ import { createStickVec2, decodeStick } from '@shared/engine/input';
 import {
   BOMB_CONSTANTS as C,
   BOMB_FLAG_ALIVE,
+  BOMB_FLAG_CONTENDER,
   BOMB_FLAG_DISCONNECTED,
   BOMB_FLAG_EXPLODED,
   BOMB_FLAG_HOLDING,
@@ -26,6 +27,7 @@ import {
   BOMB_PLAYER_BASE as PLAYER,
   BOMB_PLAYER_STRIDE as STRIDE,
   BOMB_ROUND_FLAG as RF,
+  stampBombDeathPlace,
 } from './constants.ts';
 
 const OFFSCREEN = 10000;
@@ -61,8 +63,10 @@ function targetScoreForJoined(count: number): number {
 export function createBombPassSimulation(): BombPassSimulation {
   const state = new Float32Array(C.stateFloats);
   const joined = new Uint8Array(C.maxPlayers);
+  const contender = new Uint8Array(C.maxPlayers);
   const spawnOrder = new Int8Array(C.maxPlayers);
   const eliminatedTick = new Int32Array(C.maxPlayers);
+  const deathPlace = new Uint8Array(C.maxPlayers);
   const sdContenders = new Uint8Array(C.maxPlayers);
   const pickPool = new Int8Array(C.maxPlayers);
   const inputs: Channel[] = [
@@ -168,7 +172,7 @@ export function createBombPassSimulation(): BombPassSimulation {
     syncBombFlags();
   }
 
-  function parkNonContender(slot: number): void {
+  function parkNonContender(slot: number, keepRoundDeath = false): void {
     inputs[slot].edge = 0;
     const base = PLAYER + slot * STRIDE;
     state[base] = OFFSCREEN;
@@ -179,6 +183,13 @@ export function createBombPassSimulation(): BombPassSimulation {
     state[base + 6] = 0;
     state[base + 7] = 0;
     let flags = 0;
+    if (keepRoundDeath && deathPlace[slot] > 0) {
+      contender[slot] = 1;
+      flags = stampBombDeathPlace(BOMB_FLAG_CONTENDER, deathPlace[slot]);
+    } else {
+      contender[slot] = 0;
+      deathPlace[slot] = 0;
+    }
     if ((connectedMask & (1 << slot)) === 0) flags |= BOMB_FLAG_DISCONNECTED;
     state[base + 8] = flags;
   }
@@ -207,7 +218,7 @@ export function createBombPassSimulation(): BombPassSimulation {
       const slot = spawnOrder[i];
       const base = PLAYER + slot * STRIDE;
       if (!isContenderForSpawn(slot, roundSD, matchSD, topScore)) {
-        parkNonContender(slot);
+        parkNonContender(slot, roundSD);
         continue;
       }
       const theta = (Math.PI * 2 * placed) / count;
@@ -218,7 +229,8 @@ export function createBombPassSimulation(): BombPassSimulation {
       if (!keepAngle) {
         state[base + 4] = theta + Math.PI;
       }
-      let flags = BOMB_FLAG_ALIVE;
+      contender[slot] = 1;
+      let flags = BOMB_FLAG_ALIVE | BOMB_FLAG_CONTENDER;
       if (roundSD) flags |= BOMB_FLAG_SD_CONTENDER;
       if ((connectedMask & (1 << slot)) === 0) flags |= BOMB_FLAG_DISCONNECTED;
       state[base + 8] = flags;
@@ -267,6 +279,7 @@ export function createBombPassSimulation(): BombPassSimulation {
     const rFlags = state[H.roundFlags] | 0;
     const matchSD = (rFlags & RF.matchSuddenDeath) !== 0 || isMatchSuddenDeathNow();
     const topScore = matchSD ? maxScore() : 0;
+    deathPlace.fill(0);
 
     let count = 0;
     for (let i = 0; i < joinedCount; i += 1) {
@@ -278,7 +291,7 @@ export function createBombPassSimulation(): BombPassSimulation {
       const slot = spawnOrder[i];
       const base = PLAYER + slot * STRIDE;
       if (matchSD && state[base + 9] !== topScore) {
-        parkNonContender(slot);
+        parkNonContender(slot, false);
         continue;
       }
       inputs[slot].edge = 0;
@@ -293,7 +306,8 @@ export function createBombPassSimulation(): BombPassSimulation {
       }
       state[base + 6] = 0;
       state[base + 7] = 0;
-      let flags = BOMB_FLAG_ALIVE;
+      contender[slot] = 1;
+      let flags = BOMB_FLAG_ALIVE | BOMB_FLAG_CONTENDER;
       if ((connectedMask & (1 << slot)) === 0) flags |= BOMB_FLAG_DISCONNECTED;
       state[base + 8] = flags;
       clampPuckInside(base, 0);
@@ -323,10 +337,14 @@ export function createBombPassSimulation(): BombPassSimulation {
     clearBomb();
     if (roundSD) {
       for (let i = 0; i < C.maxPlayers; i += 1) {
-        if (sdContenders[i] === 1) eliminatedTick[i] = -1;
+        if (sdContenders[i] === 1) {
+          eliminatedTick[i] = -1;
+          deathPlace[i] = 0;
+        }
       }
     } else {
       eliminatedTick.fill(-1);
+      deathPlace.fill(0);
       sdContenders.fill(0);
       roundTick = 0;
     }
@@ -542,6 +560,15 @@ export function createBombPassSimulation(): BombPassSimulation {
       if ((state[PLAYER + i * STRIDE + 8] & BOMB_FLAG_ALIVE) !== 0) aliveCount += 1;
     }
 
+    const place = aliveCount + 1;
+    for (let i = 0; i < C.maxPlayers; i += 1) {
+      const base = PLAYER + i * STRIDE;
+      if (contender[i] === 1 && (state[base + 8] & BOMB_FLAG_ALIVE) === 0 && deathPlace[i] === 0) {
+        deathPlace[i] = place;
+        state[base + 8] = stampBombDeathPlace(state[base + 8], place);
+      }
+    }
+
     if (aliveCount >= 2) {
       state[H.phaseTimer] = C.blastBreather;
       return;
@@ -701,8 +728,10 @@ export function createBombPassSimulation(): BombPassSimulation {
   function startMatch(slots: number[], seed?: number): void {
     joinedCount = 0;
     joined.fill(0);
+    contender.fill(0);
     spawnOrder.fill(-1);
     eliminatedTick.fill(-1);
+    deathPlace.fill(0);
     sdContenders.fill(0);
     roundTick = 0;
     rngState = ((typeof seed === 'number' ? seed : C.defaultSeed) >>> 0);
