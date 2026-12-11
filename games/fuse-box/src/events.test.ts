@@ -191,4 +191,38 @@ describe('fuse-box events', () => {
       ),
     ).toBe(true);
   });
+
+  test('emits fuse:round_start and clears caches on a mid-countdown match reset', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], { seed: 9 });
+    const diff = createFuseBoxEventsDiff();
+    const dt = 1 / C.stepHz;
+    const prev = new Float32Array(sim.state);
+
+    // Advance two ticks inside countdown so round 1 starts and caches HUD and pad state.
+    sim.step(dt);
+    const firstEvents = diff(prev, sim.state, sim.getMatchTarget());
+    expect(firstEvents.some((e) => e.type === 'fuse:round_start')).toBe(true);
+    prev.set(sim.state);
+
+    sim.step(dt);
+    const secondEvents = diff(prev, sim.state, sim.getMatchTarget());
+    expect(secondEvents.some((e) => e.type === 'fuse:round_start')).toBe(false);
+    prev.set(sim.state);
+    expect(prev[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.countdown);
+    expect(prev[FUSE_HEADER.tickId]).toBe(2);
+
+    // Reset the match mid-countdown and step once so nextTick < prevTick while phase stays countdown.
+    sim.startMatch([0, 1], { seed: 10 });
+    sim.step(dt);
+    expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.countdown);
+    expect(sim.state[FUSE_HEADER.tickId]).toBe(1);
+
+    const resetEvents = diff(prev, sim.state, sim.getMatchTarget());
+    const roundStart = resetEvents.find((e) => e.type === 'fuse:round_start');
+    expect(roundStart).toBeDefined();
+    expect((roundStart!.payload as { roundNumber: number }).roundNumber).toBe(1);
+    expect(resetEvents.some((e) => e.type === 'fuse:hud')).toBe(true);
+    expect(resetEvents.some((e) => e.type === PAD_STATE_TYPE)).toBe(true);
+  });
 });
