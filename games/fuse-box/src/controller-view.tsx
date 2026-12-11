@@ -84,7 +84,7 @@ export function reduceFuseControl(
       speed: readNum(message.payload, 'speed') ?? prev.speed,
       alive,
       watching,
-      outRank: alive ? null : prev.outRank,
+      outRank: alive ? null : (readNum(message.payload, 'place') ?? prev.outRank),
     };
   }
 
