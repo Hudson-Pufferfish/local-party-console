@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PAD_STATE_TYPE } from '@shared/engine/net';
+import { GRID_DIR } from '@shared/physics/2d';
 import {
   FUSE_BOX_CONSTANTS as C,
   FUSE_BUTTON,
@@ -7,6 +8,7 @@ import {
   FUSE_HEADER,
   FUSE_PHASE,
   FUSE_PLAYER_OFFSET,
+  FUSE_ROUND_FLAG,
 } from './constants.ts';
 import { createInitialFuseHudState, formatFuseAlert, reduceFuseControl } from './controller-view.tsx';
 import { buildFuseRehydrateEvents, createFuseBoxEventsDiff } from './events.ts';
@@ -92,5 +94,101 @@ describe('fuse-box events', () => {
     }
     expect(formatFuseAlert(live.alive, live.outRank, live.watching)).toBe('OUT, 3RD');
     expect(formatFuseAlert(reloaded.alive, reloaded.outRank, reloaded.watching)).toBe('OUT, 3RD');
+  });
+
+  test('a sitting-out phone keeps WATCHING across back-to-back sudden death rounds', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2], {
+      seed: 7,
+      onRoundStart(ctx) {
+        // Both tied leaders share the centre tile, so the last ring knocks them out on the same tick
+        // and the sudden death round is played again.
+        if (ctx.suddenDeath) {
+          ctx.setPlayerTile(0, 6, 6, GRID_DIR.east);
+          ctx.setPlayerTile(1, 6, 6, GRID_DIR.east);
+        }
+      },
+    });
+    const diff = createFuseBoxEventsDiff();
+    let hud = createInitialFuseHudState();
+    const alertsAtSuddenDeathStart: string[] = [];
+    let prevPhase = -1;
+    let forcedTie = false;
+    for (let i = 0; i < C.stepHz * 400 && alertsAtSuddenDeathStart.length < 3; i += 1) {
+      const prev = new Float32Array(sim.state);
+      sim.step(1 / C.stepHz);
+      const phase = sim.state[FUSE_HEADER.phaseEnum]!;
+      if (!forcedTie && phase === FUSE_PHASE.roundEnd) {
+        // Force a leader tie at the 3-player target (6) so the next rounds are sudden death without slot 2.
+        sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.score] = 6;
+        sim.state[playerBase(1) + FUSE_PLAYER_OFFSET.score] = 6;
+        sim.state[playerBase(2) + FUSE_PLAYER_OFFSET.score] = 0;
+        forcedTie = true;
+      }
+      for (const e of diff(prev, sim.state, sim.getMatchTarget())) {
+        hud = reduceFuseControl(hud, e as FuseControlMessage, 2);
+      }
+      const sudden = ((sim.state[FUSE_HEADER.roundFlags] ?? 0) & FUSE_ROUND_FLAG.suddenDeath) !== 0;
+      if (sudden && phase === FUSE_PHASE.active && prevPhase !== FUSE_PHASE.active) {
+        alertsAtSuddenDeathStart.push(formatFuseAlert(hud.alive, hud.outRank, hud.watching));
+      }
+      prevPhase = phase;
+    }
+    expect(alertsAtSuddenDeathStart).toEqual(['WATCHING', 'WATCHING', 'WATCHING']);
+  });
+
+  test('a round winner who sits out sudden death does not receive a spurious knockout event', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2], {
+      seed: 7,
+      onRoundStart(ctx) {
+        if (ctx.roundIndex === 1) {
+          ctx.setScore(0, 6);
+          ctx.setScore(1, 6);
+          ctx.setScore(2, 0);
+          ctx.setPlayerTile(0, 1, 1, GRID_DIR.east);
+          ctx.setPlayerTile(1, 1, 1, GRID_DIR.east);
+          ctx.setPlayerTile(2, 11, 11, GRID_DIR.west);
+        }
+      },
+    });
+    const diff = createFuseBoxEventsDiff();
+    const dt = 1 / C.stepHz;
+    let prev = new Float32Array(sim.state);
+    for (let i = 0; i < Math.round((C.countdown + dt) * C.stepHz); i += 1) {
+      sim.step(dt);
+      diff(prev, sim.state, sim.getMatchTarget());
+      prev.set(sim.state);
+    }
+    sim.applyInput(0, FUSE_BUTTON.bomb, 0, 0);
+    sim.step(dt);
+    diff(prev, sim.state, sim.getMatchTarget());
+    prev.set(sim.state);
+
+    // Wait for Round 1 to end (slots 0 & 1 knocked out, slot 2 wins alive) and Sudden Death Round 2 to start.
+    const round2StartEvents = [];
+    for (let i = 0; i < C.stepHz * 10; i += 1) {
+      sim.step(dt);
+      const events = diff(prev, sim.state, sim.getMatchTarget());
+      prev.set(sim.state);
+      if (events.some((e) => e.type === 'fuse:round_start')) {
+        round2StartEvents.push(...events);
+        break;
+      }
+    }
+    expect(round2StartEvents.some((e) => e.type === 'fuse:round_start')).toBe(true);
+    expect(
+      round2StartEvents.some(
+        (e) => e.type === 'fuse:knockout' && (e.payload as { slot: number }).slot === 2,
+      ),
+    ).toBe(false);
+    expect(
+      round2StartEvents.some(
+        (e) =>
+          e.type === 'fuse:hud'
+          && (e.payload as { slot: number; watching: boolean }).slot === 2
+          && (e.payload as { watching: boolean }).watching,
+      ),
+    ).toBe(true);
   });
 });

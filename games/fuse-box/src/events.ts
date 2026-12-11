@@ -110,7 +110,8 @@ export function createFuseBoxEventsDiff(): (
   ): Envelope[] {
     const prevTick = prev[FUSE_HEADER.tickId] ?? 0;
     const nextTick = next[FUSE_HEADER.tickId] ?? 0;
-    if (prevTick === 0 || nextTick < prevTick) {
+    const matchReset = prevTick === 0 || nextTick < prevTick;
+    if (matchReset) {
       roundNumber = 0;
       lastDisabled.fill(-1);
       lastHudHash.fill(-1);
@@ -119,10 +120,13 @@ export function createFuseBoxEventsDiff(): (
     const events: Envelope[] = [];
     const prevPhase = prev[FUSE_HEADER.phaseEnum] ?? FUSE_PHASE.countdown;
     const nextPhase = next[FUSE_HEADER.phaseEnum] ?? FUSE_PHASE.countdown;
-    const firstTick = prevTick === 0 && nextTick > 0;
+    const firstTick = matchReset && nextTick > 0;
 
     if (nextPhase === FUSE_PHASE.countdown && (prevPhase !== FUSE_PHASE.countdown || firstTick)) {
       roundNumber += 1;
+      // The phone resets its HUD on fuse:round_start, so resend every slot's HUD and pad state this diff.
+      lastDisabled.fill(-1);
+      lastHudHash.fill(-1);
       events.push(
         envelope('fuse:round_start', {
           roundNumber,
@@ -140,11 +144,13 @@ export function createFuseBoxEventsDiff(): (
       const nf = (next[base + FUSE_PLAYER_OFFSET.flags] ?? 0) | 0;
       if ((nf & FUSE_FLAG.joined) === 0) continue;
 
-      if ((pf & FUSE_FLAG.alive) !== 0 && (nf & FUSE_FLAG.alive) === 0) {
-        events.push(envelope('fuse:knockout', { slot, place: readDeathPlace(nf) }));
-      }
-      if ((pf & FUSE_FLAG.shielded) === 0 && (nf & FUSE_FLAG.shielded) !== 0) {
-        events.push(envelope('fuse:shield', { slot }));
+      if ((nf & FUSE_FLAG.contender) !== 0) {
+        if ((pf & FUSE_FLAG.alive) !== 0 && (nf & FUSE_FLAG.alive) === 0) {
+          events.push(envelope('fuse:knockout', { slot, place: readDeathPlace(nf) }));
+        }
+        if ((pf & FUSE_FLAG.shielded) === 0 && (nf & FUSE_FLAG.shielded) !== 0) {
+          events.push(envelope('fuse:shield', { slot }));
+        }
       }
 
       const carry = readBombCarry(nf);
