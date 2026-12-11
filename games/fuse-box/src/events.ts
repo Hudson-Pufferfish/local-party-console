@@ -24,6 +24,13 @@ function envelope(type: string, payload: unknown): Envelope {
   return { type, roomId: '', payload };
 }
 
+// Place the knocked-out player fills, or null while alive or sitting out (readDeathPlace reads 1 for a sitting-out player).
+function hudPlace(flags: number): number | null {
+  return (flags & FUSE_FLAG.alive) === 0 && (flags & FUSE_FLAG.contender) !== 0
+    ? readDeathPlace(flags)
+    : null;
+}
+
 function computeDisabledMask(flags: number, phase: number): number {
   if (phase !== FUSE_PHASE.active || (flags & FUSE_FLAG.alive) === 0) {
     return 0x0f;
@@ -80,6 +87,7 @@ export function buildFuseRehydrateEvents(
       speed: readSpeedStep(flags),
       alive: (flags & FUSE_FLAG.alive) !== 0,
       watching: (flags & FUSE_FLAG.contender) === 0,
+      place: hudPlace(flags),
       score: Math.round(state[base + FUSE_PLAYER_OFFSET.score] ?? 0),
     }),
     buildFuseStateEnvelope(state),
@@ -161,6 +169,7 @@ export function createFuseBoxEventsDiff(): (
             speed,
             alive: (nf & FUSE_FLAG.alive) !== 0,
             watching: (nf & FUSE_FLAG.contender) === 0,
+            place: hudPlace(nf),
             score: Math.round(next[base + FUSE_PLAYER_OFFSET.score] ?? 0),
           }),
         );
