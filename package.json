@@ -10,18 +10,18 @@
     "@solidjs/vite-plugin": "3.0.1",
     "@tailwindcss/vite": "4.3.5",
     "tailwindcss": "4.3.5",
-    "vite": "8.4.1"
+    "vite": "8.4.2"
   },
   "pnpm": {
     "overrides": {
-      "vite": "8.4.1"
+      "vite": "8.4.2"
     }
   },
   "dependencies": {
-    "@fontsource/jetbrains-mono": "5.3.0",
-    "@fontsource/space-grotesk": "5.3.0",
-    "@solidjs/web": "2.0.4",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/space-grotesk": "5.3.1",
+    "@solidjs/web": "2.0.5",
     "qrcode": "1.5.4",
-    "solid-js": "2.0.4"
+    "solid-js": "2.0.5"
   }
 }
