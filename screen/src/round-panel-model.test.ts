@@ -181,3 +181,29 @@ test('round panel sorts unplaced ALIVE rows above locked knockouts and parked OU
 
   expect(out.rankRows.map((r) => r.slot)).toEqual([1, 0, 3, 2]);
 });
+
+test('round panel stays in result when first seeing final stage at nowMs < ROUND_FREEZE_MS, including after reset', () => {
+  const model = createRoundPanelModel();
+  const finalView: RoundRankingView = {
+    stage: 'final',
+    rows: [
+      { slot: 0, color: '#FF4D00', name: 'P1', value: '60.0%', place: 1, finalized: true, preview: null },
+      { slot: 1, color: '#00C853', name: 'P2', value: '40.0%', place: 2, finalized: true, preview: null },
+    ],
+  };
+  const totals: readonly ScoreRow[] = [
+    { slot: 0, color: '#FF4D00', name: 'P1', score: 3 },
+    { slot: 1, color: '#00C853', name: 'P2', score: 1 },
+  ];
+
+  expect(model.update(finalView, totals, 500).mode).toBe('result');
+  expect(model.update(finalView, totals, 516).mode).toBe('result');
+
+  // After a live -> final freeze and reset(), joining directly on final at nowMs < 2000 still stays in result
+  model.update({ stage: 'live', rows: finalView.rows }, totals, 100);
+  expect(model.update(finalView, totals, 200).mode).toBe('frozen');
+  model.reset();
+
+  expect(model.update(finalView, totals, 500).mode).toBe('result');
+  expect(model.update(finalView, totals, 516).mode).toBe('result');
+});
