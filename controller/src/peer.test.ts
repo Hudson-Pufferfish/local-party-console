@@ -1067,3 +1067,297 @@ test('link.close() clears the send-input timer loop and stale held input state',
     globalThis.RTCPeerConnection = previousPeer;
   }
 });
+
+test('failed createAnswer and setLocalDescription reset the peer so a later signal:offer succeeds', async () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  openSockets.length = 0;
+
+  class FakeChannel {
+    binaryType = 'blob';
+    readyState: RTCDataChannelState = 'open';
+    bufferedAmount = 0;
+    closed = false;
+    close(): void {
+      this.closed = true;
+      this.readyState = 'closed';
+    }
+    send(): void {}
+  }
+
+  class FakePeer {
+    static made: FakePeer[] = [];
+    readonly attempt: number;
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    closed = false;
+    channel = new FakeChannel();
+
+    constructor() {
+      FakePeer.made.push(this);
+      this.attempt = FakePeer.made.length;
+    }
+
+    createDataChannel(): FakeChannel {
+      return this.channel;
+    }
+
+    async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.remoteDescription = desc as RTCSessionDescription;
+      this.signalingState = 'have-remote-offer';
+    }
+
+    async createAnswer(): Promise<RTCSessionDescriptionInit> {
+      if (this.attempt === 1) throw new Error('createAnswer failed');
+      return {
+        type: 'answer',
+        sdp: `answer-for-${this.remoteDescription?.sdp ?? ''}`,
+      };
+    }
+
+    async setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      if (this.attempt === 2) throw new Error('setLocalDescription failed');
+      this.localDescription = desc as RTCSessionDescription;
+      this.signalingState = 'stable';
+    }
+
+    async addIceCandidate(): Promise<void> {}
+
+    close(): void {
+      this.closed = true;
+      this.signalingState = 'closed';
+    }
+  }
+
+  const previousSocket = globalThis.WebSocket;
+  const previousPeer = globalThis.RTCPeerConnection;
+  globalThis.WebSocket = OpenSocket as unknown as typeof WebSocket;
+  globalThis.RTCPeerConnection = FakePeer as unknown as typeof RTCPeerConnection;
+
+  const sent: string[] = [];
+  let link: ReturnType<typeof connectPhone> | null = null;
+  try {
+    link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+
+    const socket = openSockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    socket.send = (data: string | ArrayBuffer) => {
+      if (typeof data === 'string') sent.push(data);
+    };
+
+    socket.dispatchEvent(new Event('open'));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+
+    const offer = (sdp: string) => socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:offer', payload: { toSlot: 0, sdp } }),
+    }));
+    const answers = () => sent.filter((frame) => frame.includes('"signal:answer"'));
+
+    // First offer fails in createAnswer after setRemoteDescription moves state to have-remote-offer.
+    offer('offer-1');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answers()).toHaveLength(0);
+    expect(FakePeer.made).toHaveLength(2);
+    expect(FakePeer.made[0]!.closed).toBe(true);
+    expect(FakePeer.made[0]!.channel.closed).toBe(true);
+    expect(FakePeer.made[0]!.onicecandidate).toBeNull();
+    expect(FakePeer.made[1]!.signalingState).toBe('stable');
+
+    // Second offer fails in setLocalDescription after setRemoteDescription moves state to have-remote-offer.
+    offer('offer-2');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answers()).toHaveLength(0);
+    expect(FakePeer.made).toHaveLength(3);
+    expect(FakePeer.made[1]!.closed).toBe(true);
+    expect(FakePeer.made[1]!.channel.closed).toBe(true);
+    expect(FakePeer.made[1]!.onicecandidate).toBeNull();
+    expect(FakePeer.made[2]!.signalingState).toBe('stable');
+
+    // Third offer succeeds on the fresh peer and emits signal:answer.
+    offer('offer-3');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answers()).toHaveLength(1);
+    expect(JSON.parse(answers()[0]!)).toEqual({
+      type: 'signal:answer',
+      payload: { slot: 0, sdp: 'answer-for-offer-3' },
+    });
+    expect(FakePeer.made[2]!.remoteDescription?.sdp).toBe('offer-3');
+    expect(FakePeer.made[2]!.signalingState).toBe('stable');
+  } finally {
+    link?.close();
+    globalThis.WebSocket = previousSocket;
+    globalThis.RTCPeerConnection = previousPeer;
+  }
+});
+
+test('onOffer replaces a non-stable peer when idle and close ignores stale answer rejections', async () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  openSockets.length = 0;
+
+  const pending: { reject: ((err: Error) => void) | null } = { reject: null };
+
+  class FakeChannel {
+    binaryType = 'blob';
+    readyState: RTCDataChannelState = 'open';
+    bufferedAmount = 0;
+    closed = false;
+    close(): void {
+      this.closed = true;
+      this.readyState = 'closed';
+    }
+    send(): void {}
+  }
+
+  class FakePeer {
+    static made: FakePeer[] = [];
+    readonly index: number;
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    closed = false;
+    channel = new FakeChannel();
+
+    constructor() {
+      FakePeer.made.push(this);
+      this.index = FakePeer.made.length;
+    }
+
+    createDataChannel(): FakeChannel {
+      return this.channel;
+    }
+
+    async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.remoteDescription = desc as RTCSessionDescription;
+      this.signalingState = 'have-remote-offer';
+    }
+
+    async createAnswer(): Promise<RTCSessionDescriptionInit> {
+      if (this.index === 3) {
+        return await new Promise<RTCSessionDescriptionInit>((_resolve, reject) => {
+          pending.reject = reject;
+        });
+      }
+      return {
+        type: 'answer',
+        sdp: `answer-for-${this.remoteDescription?.sdp ?? ''}`,
+      };
+    }
+
+    async setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.localDescription = desc as RTCSessionDescription;
+      this.signalingState = 'stable';
+    }
+
+    async addIceCandidate(): Promise<void> {}
+
+    close(): void {
+      this.closed = true;
+      this.signalingState = 'closed';
+    }
+  }
+
+  const previousSocket = globalThis.WebSocket;
+  const previousPeer = globalThis.RTCPeerConnection;
+  globalThis.WebSocket = OpenSocket as unknown as typeof WebSocket;
+  globalThis.RTCPeerConnection = FakePeer as unknown as typeof RTCPeerConnection;
+
+  const sent: string[] = [];
+  let link: ReturnType<typeof connectPhone> | null = null;
+  try {
+    link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+
+    const socket = openSockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    socket.send = (data: string | ArrayBuffer) => {
+      if (typeof data === 'string') sent.push(data);
+    };
+
+    socket.dispatchEvent(new Event('open'));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+
+    const offer = (sdp: string) => socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:offer', payload: { toSlot: 0, sdp } }),
+    }));
+    const answers = () => sent.filter((frame) => frame.includes('"signal:answer"'));
+
+    // Peer 1 becomes non-stable without answering in flight; onOffer must replace it.
+    FakePeer.made[0]!.signalingState = 'have-remote-offer';
+    offer('offer-after-wedged-state');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(answers()).toHaveLength(1);
+    expect(FakePeer.made).toHaveLength(2);
+    expect(FakePeer.made[0]!.closed).toBe(true);
+    expect(FakePeer.made[1]!.remoteDescription?.sdp).toBe('offer-after-wedged-state');
+
+    // A stale rejection after link.close() must not recreate a peer.
+    offer('offer-pending-during-close');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(FakePeer.made).toHaveLength(3);
+    expect(pending.reject).not.toBeNull();
+    link.close();
+    pending.reject!(new Error('aborted on close'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(FakePeer.made).toHaveLength(3);
+    expect(FakePeer.made[2]!.closed).toBe(true);
+  } finally {
+    link?.close();
+    globalThis.WebSocket = previousSocket;
+    globalThis.RTCPeerConnection = previousPeer;
+  }
+});

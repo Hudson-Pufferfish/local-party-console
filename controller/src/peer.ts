@@ -506,9 +506,9 @@ export function connectPhone(
     if (toSlot !== slot) return;
     const sdp = readSdp(payload);
     if (sdp === null) return;
-    if (pc.signalingState !== 'stable' || answering) return;
-    // Host /screen reload creates a fresh offer after the first handshake; reset the old peer so the DataChannel reopens.
-    if (pc.remoteDescription !== null) {
+    if (answering) return;
+    // Host /screen reload or recovery from a failed handshake needs a fresh peer so the DataChannel can open.
+    if (pc.remoteDescription !== null || pc.signalingState !== 'stable') {
       closePeer();
       try {
         startPeer();
@@ -537,6 +537,15 @@ export function connectPhone(
       const local = current.localDescription?.sdp ?? created.sdp ?? '';
       sendText({ type: 'signal:answer', payload: { slot, sdp: local } });
     } catch {
+      if (pc === current) {
+        answering = false;
+        closePeer();
+        try {
+          startPeer();
+        } catch {
+          // Leave pc null; WebSocket fallback remains active.
+        }
+      }
       return;
     } finally {
       if (pc === current) answering = false;
