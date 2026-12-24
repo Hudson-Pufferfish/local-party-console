@@ -188,6 +188,14 @@ test('screenGames registers bomb-pass with lazy runtime and holistic config', as
   expect(runtime.rematchEventType).toBe('bomb:rematch');
 });
 
+test('screenGames registers color-clash with lazy runtime, rehydrateEvent, and holistic config', async () => {
+  const runtime = await screenGames.load('color-clash');
+  expect(typeof runtime.rehydrateEvent).toBe('function');
+  const sim = runtime.createSim();
+  sim.startMatch([0, 1, 2]);
+  expect(runtime.rehydrateEvent?.(sim.state)?.type).toBe('color:state');
+});
+
 test('screenGames registers last-light with lazy runtime, rehydrateEvent, and holistic tap-only config', async () => {
   const manifests = listScreenManifests();
   const light = manifests.find((m) => m.id === 'last-light');
