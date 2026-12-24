@@ -4,8 +4,45 @@ import { vibrate } from '@shared/ui/haptics';
 import { SUMO_DASH_MANIFEST } from './manifest.ts';
 import './controller-view.css';
 
+export interface SumoHudState {
+  readonly alive: boolean;
+  readonly score: number;
+}
+
 export function formatSumoReadout(alive: boolean, score: number): string {
   return `${alive ? 'ALIVE' : 'OUT'} · ${score} PTS`;
+}
+
+export function reduceSumoControl(
+  prev: SumoHudState,
+  message: { type: string; payload: unknown } | null,
+  slot: number,
+): SumoHudState {
+  if (message === null) return prev;
+  if (message.type === 'sumo:state') {
+    const scores = readScores(message.payload);
+    const mask = readAliveMask(message.payload);
+    return {
+      alive: mask !== null && slot >= 0 && slot < 8 ? (mask & (1 << slot)) !== 0 : prev.alive,
+      score: scores !== null ? (scores[slot] ?? 0) : prev.score,
+    };
+  }
+  if (message.type === 'sumo:round_start') {
+    const scores = readScores(message.payload);
+    return {
+      alive: true,
+      score: scores !== null ? (scores[slot] ?? 0) : prev.score,
+    };
+  }
+  if (message.type === 'sumo:elimination') {
+    const index = readIndex(message.payload);
+    return index === slot ? { ...prev, alive: false } : prev;
+  }
+  if (message.type === 'sumo:round_end') {
+    const scores = readScores(message.payload);
+    return scores !== null ? { ...prev, score: scores[slot] ?? 0 } : prev;
+  }
+  return prev;
 }
 
 export const SumoController: VoidComponent<{
@@ -16,8 +53,9 @@ export const SumoController: VoidComponent<{
   onAxes: (x: number, y: number, timeStamp: number) => void;
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
-  const [score, setScore] = createSignal(0);
-  const [alive, setAlive] = createSignal(true);
+  const [hud, setHud] = createSignal<SumoHudState>(
+    reduceSumoControl({ alive: true, score: 0 }, props.control, props.slot),
+  );
 
   createEffect(() => props.control, (message) => {
     if (message === null) return;
@@ -25,21 +63,7 @@ export const SumoController: VoidComponent<{
       buzz(message.payload);
       return;
     }
-    if (message.type === 'sumo:round_start') {
-      setAlive(true);
-      const scores = readScores(message.payload);
-      if (scores !== null) setScore(scores[props.slot] ?? 0);
-      return;
-    }
-    if (message.type === 'sumo:elimination') {
-      const index = readIndex(message.payload);
-      if (index === props.slot) setAlive(false);
-      return;
-    }
-    if (message.type === 'sumo:round_end') {
-      const scores = readScores(message.payload);
-      if (scores !== null) setScore(scores[props.slot] ?? 0);
-    }
+    setHud((current) => reduceSumoControl(current, message, props.slot));
   });
 
   return (
@@ -53,7 +77,7 @@ export const SumoController: VoidComponent<{
       customBoardClass="sumo-board"
       hud={
         <p class="sumo-readout">
-          {formatSumoReadout(alive(), score())}
+          {formatSumoReadout(hud().alive, hud().score)}
         </p>
       }
     />
@@ -89,4 +113,10 @@ function readIndex(payload: unknown): number | null {
   const index = (payload as { playerIndex?: unknown }).playerIndex;
   if (typeof index !== 'number' || index < 0 || index > 7) return null;
   return index;
+}
+
+function readAliveMask(payload: unknown): number | null {
+  if (typeof payload !== 'object' || payload === null) return null;
+  const mask = (payload as { aliveMask?: unknown }).aliveMask;
+  return typeof mask === 'number' && Number.isFinite(mask) ? (mask | 0) : null;
 }

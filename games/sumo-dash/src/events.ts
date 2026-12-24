@@ -13,6 +13,19 @@ const COUNTDOWN = 0;
 const ROUND_END = 2;
 const SLOTS = 8;
 
+export function buildSumoStateEnvelope(state: Float32Array): Envelope {
+  let aliveMask = 0;
+  for (let index = 0; index < SLOTS; index += 1) {
+    if (((state[PLAYER + index * STRIDE + FLAGS] ?? 0) & 1) !== 0) {
+      aliveMask |= 1 << index;
+    }
+  }
+  return envelope('sumo:state', {
+    aliveMask,
+    scores: scoreList(state),
+  });
+}
+
 export function eventsFromHeaderDiff(prev: Float32Array, next: Float32Array): Envelope[] {
   const events: Envelope[] = [];
   const prevPhase = prev[PHASE] ?? 0;
