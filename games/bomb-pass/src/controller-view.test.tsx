@@ -184,3 +184,23 @@ test('reduceBombControl rehydrates live holder, eliminated, and safe alive playe
   };
   expect(reduceBombControl(createInitialBombHudState(), noHolderMsg, -1).holdingBomb).toBe(false);
 });
+
+test('reduceBombControl resets holding, elimination, and score on bomb:rematch', () => {
+  let hud = createInitialBombHudState();
+  hud = reduceBombControl(
+    hud,
+    { type: 'bomb:holder', payload: { holderIndex: 0, previousHolder: -1, remainingMs: 1800 } },
+    0,
+  );
+  hud = reduceBombControl(hud, { type: 'bomb:explosion', payload: { eliminatedIndices: [0] } }, 0);
+  hud = reduceBombControl(
+    hud,
+    { type: 'bomb:round_end', payload: { scores: [6, 10, 0, 0, 0, 0, 0, 0] } },
+    0,
+  );
+  expect(formatBombReadout(hud)).toBe('OUT · 6 PTS');
+
+  hud = reduceBombControl(hud, { type: 'bomb:rematch', payload: { action: 'restart' } }, 0);
+  expect(hud).toEqual(createInitialBombHudState());
+  expect(formatBombReadout(hud)).toBe('SAFE · 0 PTS');
+});

@@ -35,6 +35,15 @@ export function reduceColorControl(
   slot: number,
 ): { pct: number; score: number; boostState: BoostUiState; overtime: boolean; watching: boolean } {
   if (message === null) return prev;
+  if (message.type === 'color:rematch') {
+    return {
+      pct: 0,
+      score: 0,
+      boostState: 'ready',
+      overtime: false,
+      watching: false,
+    };
+  }
   if (message.type === 'color:match_start' || message.type === 'color:round_start') {
     const scores = readScores(message.payload);
     const score = scores !== null && slot >= 0 && slot < 8 ? (scores[slot] ?? prev.score) : prev.score;
@@ -144,6 +153,17 @@ export const ColorClashController: VoidComponent<{
       if (target === null || target === props.slot) {
         buzz(message.payload);
       }
+      return;
+    }
+    if (message.type === 'color:rematch') {
+      clearTimers();
+      setPct(0);
+      setScore(0);
+      setBoostState('ready');
+      setOvertime(false);
+      setWatching(false);
+      setMeterActiveMs(3000);
+      setMeterCooldownMs(8000);
       return;
     }
     if (message.type === 'color:match_start' || message.type === 'color:round_start') {

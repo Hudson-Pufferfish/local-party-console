@@ -1,6 +1,11 @@
 import { renderToString } from '@solidjs/web';
 import { expect, test } from 'vitest';
-import { CyberCitadelController, formatCyberReadout } from './controller-view.tsx';
+import {
+  createInitialCyberHudState,
+  CyberCitadelController,
+  formatCyberReadout,
+  reduceCyberControl,
+} from './controller-view.tsx';
 
 test('CyberCitadelController renders stick-diamond controls, dynamic pad:state Y label, readout, and iOS EMP flash hook', () => {
   expect(formatCyberReadout(3, false, false)).toBe('WAVE 3/8');
@@ -28,4 +33,22 @@ test('CyberCitadelController renders stick-diamond controls, dynamic pad:state Y
   expect(html).toContain('Y BOMB');
   expect(html).toContain('WAVE 4/8');
   expect(html).toContain('cyber-taptic-switch');
+});
+
+test('reduceCyberControl resets wave to 1 and downed to false on cyber:rematch and game:mount', () => {
+  let hud = createInitialCyberHudState();
+  hud = reduceCyberControl(hud, { type: 'cyber:wave_start', payload: { wave: 5 } }, 2);
+  hud = reduceCyberControl(hud, { type: 'cyber:downed', payload: { slot: 2 } }, 2);
+  expect(formatCyberReadout(hud.wave, hud.downed, false)).toBe('WAVE 5/8 · DOWNED');
+
+  const afterRematch = reduceCyberControl(
+    hud,
+    { type: 'cyber:rematch', payload: { action: 'restart' } },
+    2,
+  );
+  expect(afterRematch).toEqual(createInitialCyberHudState());
+  expect(formatCyberReadout(afterRematch.wave, afterRematch.downed, false)).toBe('WAVE 1/8');
+
+  const afterMount = reduceCyberControl(hud, { type: 'game:mount', payload: {} }, 2);
+  expect(afterMount).toEqual(createInitialCyberHudState());
 });

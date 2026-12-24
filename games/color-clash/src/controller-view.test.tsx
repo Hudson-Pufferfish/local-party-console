@@ -1,6 +1,12 @@
 import { renderToString } from '@solidjs/web';
 import { expect, test } from 'vitest';
-import { boostMeterFor, ColorClashController, formatColorReadout } from './controller-view.tsx';
+import {
+  boostMeterFor,
+  ColorClashController,
+  formatColorReadout,
+  reduceColorControl,
+  type BoostUiState,
+} from './controller-view.tsx';
 
 test('ColorClashController renders PlayerBadge, paint splash swatch, MOVE joystick, BOOST button, and live percentage readout', () => {
   expect(formatColorReadout(0, 'ready', false)).toBe('0.0% · READY');
@@ -63,4 +69,40 @@ test('boostMeterFor maps ready, drain, and recharge to the host 3s active and 5s
   expect(boostMeterFor('ready', 3000, 8000)).toEqual({ phase: 'ready', ms: 0 });
   expect(boostMeterFor('boosting', 3000, 8000)).toEqual({ phase: 'drain', ms: 3000 });
   expect(boostMeterFor('recharge', 3000, 8000)).toEqual({ phase: 'fill', ms: 5000 });
+});
+
+test('reduceColorControl resets pct, score, boostState, overtime, and watching on color:rematch', () => {
+  let hud: { pct: number; score: number; boostState: BoostUiState; overtime: boolean; watching: boolean } = {
+    pct: 0,
+    score: 0,
+    boostState: 'boosting',
+    overtime: false,
+    watching: false,
+  };
+  hud = reduceColorControl(hud, { type: 'color:overtime', payload: { contenderMask: 0b011 } }, 2);
+  hud = reduceColorControl(
+    hud,
+    {
+      type: 'color:match_end',
+      payload: { percents: [45, 40, 15, 0, 0, 0, 0, 0], scores: [10, 8, 4, 0, 0, 0, 0, 0] },
+    },
+    2,
+  );
+  expect(hud.watching).toBe(true);
+  expect(hud.overtime).toBe(true);
+  expect(formatColorReadout(hud.pct, hud.boostState, hud.overtime, hud.watching, hud.score)).toBe(
+    '4 PTS · 15.0% · WATCHING',
+  );
+
+  hud = reduceColorControl(hud, { type: 'color:rematch', payload: { action: 'restart' } }, 2);
+  expect(hud).toEqual({
+    pct: 0,
+    score: 0,
+    boostState: 'ready',
+    overtime: false,
+    watching: false,
+  });
+  expect(formatColorReadout(hud.pct, hud.boostState, hud.overtime, hud.watching, hud.score)).toBe(
+    '0.0% · READY',
+  );
 });
