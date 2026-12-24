@@ -143,9 +143,11 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
     modes[slot] = 'idle';
     const record = peers[slot];
     if (record === undefined || record === null) return;
+    peers[slot] = null;
+    record.dc.onmessage = null;
+    record.pc.onicecandidate = null;
     record.dc.close();
     record.pc.close();
-    peers[slot] = null;
   }
 
   function handleText(type: string, payload: unknown): void {

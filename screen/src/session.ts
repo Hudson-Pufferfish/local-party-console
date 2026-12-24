@@ -671,17 +671,29 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     stop(): void {
       stopped = true;
       primary = false;
+      for (let slot = 0; slot < connected.length; slot += 1) {
+        peers.close(slot);
+      }
+      loop?.release();
+      loop = null;
+      loopGameId = '';
       simLock?.release();
       simLock = null;
       antiNapLock?.release();
       antiNapLock = null;
       destroyRenderer();
       frames.stop();
-      if (heartbeat !== 0) window.clearInterval(heartbeat);
+      if (heartbeat !== 0) {
+        window.clearInterval(heartbeat);
+        heartbeat = 0;
+      }
+      socketOpen = false;
       socket?.close();
+      socket = null;
       snapChannel?.destroy();
       snapChannel = null;
       audio?.close();
+      audio = null;
     },
   };
 

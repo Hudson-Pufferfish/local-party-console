@@ -253,3 +253,50 @@ test('stale offer munge and late peer callbacks do not affect a replaced slot', 
   expect(sent).toHaveLength(2);
   expect(sent[1]?.type).toBe('signal:ice');
 });
+
+test('close() detaches dc.onmessage and pc.onicecandidate before closing the peer', async () => {
+  const events: string[] = [];
+  const pc = new FakePeerConnection(() => Promise.resolve({ type: 'offer', sdp: VALID_HOST_SDP }));
+  pc.dc.close = () => {
+    events.push(`dc.close:onmessage=${pc.dc.onmessage === null ? 'null' : 'set'}`);
+    pc.dc.closed = true;
+  };
+  pc.close = () => {
+    events.push(`pc.close:onicecandidate=${pc.onicecandidate === null ? 'null' : 'set'}`);
+    pc.closed = true;
+  };
+
+  vi.stubGlobal(
+    'RTCPeerConnection',
+    vi.fn(function () {
+      return pc;
+    }),
+  );
+
+  const peers = createPeerMap({
+    onPacket() {},
+    onHeartbeat() {},
+    onOffset() {},
+    onTier() {},
+    onLongTask() {},
+    isPrimary: () => true,
+    onSdp() {},
+    send() {},
+  });
+
+  await peers.offer(0, LAN_IP);
+  expect(pc.dc.onmessage).not.toBeNull();
+  expect(pc.onicecandidate).not.toBeNull();
+
+  peers.close(0);
+
+  expect(pc.dc.closed).toBe(true);
+  expect(pc.closed).toBe(true);
+  expect(pc.dc.onmessage).toBeNull();
+  expect(pc.onicecandidate).toBeNull();
+  expect(peers.mode(0)).toBe('idle');
+  expect(events).toEqual([
+    'dc.close:onmessage=null',
+    'pc.close:onicecandidate=null',
+  ]);
+});
