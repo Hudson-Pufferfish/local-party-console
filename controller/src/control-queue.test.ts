@@ -147,7 +147,7 @@ test('replaying buildFuseRehydrateEvents(state, 1) through the pending control q
     3,
   );
 
-  const events = buildFuseRehydrateEvents(state, 1, 10_000);
+  const events = buildFuseRehydrateEvents(state, 1);
   expect(events.map((e) => e.type)).toEqual(['pad:state', 'fuse:hud', 'fuse:state']);
 
   const queue = createPendingControlQueue();
@@ -176,7 +176,7 @@ test('replaying buildCyberRehydrateEvents(state, 0) through the pending control 
   const base = cyberPlayerBase(0);
   state[base + CYBER_PLAYER_OFFSET.flags] = CYBER_FLAG.JOINED | CYBER_FLAG.DOWNED;
 
-  const events = buildCyberRehydrateEvents(state, 0, 10_000);
+  const events = buildCyberRehydrateEvents(state, 0);
   expect(events.map((e) => e.type)).toEqual(['pad:state', 'cyber:wave_start', 'cyber:downed']);
 
   const queue = createPendingControlQueue();

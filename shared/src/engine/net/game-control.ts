@@ -14,6 +14,7 @@ export interface PadStatePayload {
   readonly labels?: readonly string[];
   readonly disabled?: number;
   readonly cooldownEndsAt?: readonly number[];
+  readonly cooldownRemainingMs?: readonly number[];
 }
 
 const ALLOWED_SET: ReadonlySet<string> = new Set(ALLOWED_GAME_PREFIXES);
@@ -38,6 +39,7 @@ export function parsePadStatePayload(payload: unknown): PadStatePayload | null {
     labels?: unknown;
     disabled?: unknown;
     cooldownEndsAt?: unknown;
+    cooldownRemainingMs?: unknown;
   };
   if (
     typeof raw.slot !== 'number' ||
@@ -53,6 +55,7 @@ export function parsePadStatePayload(payload: unknown): PadStatePayload | null {
     labels?: string[];
     disabled?: number;
     cooldownEndsAt?: number[];
+    cooldownRemainingMs?: number[];
   } = { slot: raw.slot };
 
   if (Array.isArray(raw.labels)) {
@@ -77,6 +80,18 @@ export function parsePadStatePayload(payload: unknown): PadStatePayload | null {
       cooldownEndsAt.push(typeof entry === 'number' && Number.isFinite(entry) && entry > 0 ? entry : 0);
     }
     out.cooldownEndsAt = cooldownEndsAt;
+  }
+
+  if (Array.isArray(raw.cooldownRemainingMs)) {
+    const count = Math.min(raw.cooldownRemainingMs.length, MAX_PAD_BUTTONS);
+    const cooldownRemainingMs: number[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const entry = raw.cooldownRemainingMs[i];
+      cooldownRemainingMs.push(
+        typeof entry === 'number' && Number.isFinite(entry) && entry > 0 ? Math.round(entry) : 0,
+      );
+    }
+    out.cooldownRemainingMs = cooldownRemainingMs;
   }
 
   return out;

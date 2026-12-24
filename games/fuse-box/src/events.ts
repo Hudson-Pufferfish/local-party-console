@@ -53,7 +53,6 @@ export function buildFuseStateEnvelope(state: Float32Array): Envelope {
 export function buildFuseRehydrateEvents(
   state: Float32Array,
   slot: number,
-  nowMs: number = Date.now(),
 ): Envelope[] {
   if (slot < 0 || slot >= C.maxPlayers) return [];
   const base = playerBase(slot);
@@ -69,11 +68,11 @@ export function buildFuseRehydrateEvents(
     slot,
     labels: ['BOMB', 'KICK', 'DASH', 'SHIELD'],
     disabled: computeDisabledMask(flags, phase),
-    cooldownEndsAt: [
+    cooldownRemainingMs: [
       0,
-      kickCd > 0 ? Math.round(nowMs + kickCd * 1000) : 0,
-      dashCd > 0 ? Math.round(nowMs + dashCd * 1000) : 0,
-      shieldCd > 0 ? Math.round(nowMs + shieldCd * 1000) : 0,
+      kickCd > 0 ? Math.round(kickCd * 1000) : 0,
+      dashCd > 0 ? Math.round(dashCd * 1000) : 0,
+      shieldCd > 0 ? Math.round(shieldCd * 1000) : 0,
     ],
   };
 
@@ -137,7 +136,6 @@ export function createFuseBoxEventsDiff(): (
       );
     }
 
-    const nowMs = Date.now();
     for (let slot = 0; slot < C.maxPlayers; slot += 1) {
       const base = playerBase(slot);
       const pf = (prev[base + FUSE_PLAYER_OFFSET.flags] ?? 0) | 0;
@@ -201,11 +199,11 @@ export function createFuseBoxEventsDiff(): (
           envelope(PAD_STATE_TYPE, {
             slot,
             disabled,
-            cooldownEndsAt: [
+            cooldownRemainingMs: [
               0,
-              kickCd > 0 ? Math.round(nowMs + kickCd * 1000) : 0,
-              dashCd > 0 ? Math.round(nowMs + dashCd * 1000) : 0,
-              shieldCd > 0 ? Math.round(nowMs + shieldCd * 1000) : 0,
+              kickCd > 0 ? Math.round(kickCd * 1000) : 0,
+              dashCd > 0 ? Math.round(dashCd * 1000) : 0,
+              shieldCd > 0 ? Math.round(shieldCd * 1000) : 0,
             ],
           } satisfies PadStatePayload),
         );

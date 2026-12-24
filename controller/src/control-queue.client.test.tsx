@@ -491,7 +491,7 @@ test('mounted CyberCitadelController and FuseBoxController observe every replaye
   cyberState[CYBER_HEADER.wave] = 4;
   cyberState[cyberPlayerBase(0) + CYBER_PLAYER_OFFSET.flags] =
     CYBER_FLAG.JOINED | CYBER_FLAG.DOWNED;
-  for (const ev of buildCyberRehydrateEvents(cyberState, 0, 10_000)) {
+  for (const ev of buildCyberRehydrateEvents(cyberState, 0)) {
     receiveControl(ev.type, ev.payload);
   }
 
@@ -525,7 +525,7 @@ test('mounted CyberCitadelController and FuseBoxController observe every replaye
     2,
     3,
   );
-  for (const ev of buildFuseRehydrateEvents(fuseState, 1, 10_000)) {
+  for (const ev of buildFuseRehydrateEvents(fuseState, 1)) {
     receiveControl(ev.type, ev.payload);
   }
 

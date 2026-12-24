@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { PAD_STATE_TYPE } from '@shared/engine/net';
 import { GRID_DIR } from '@shared/physics/2d';
 import {
@@ -36,7 +36,7 @@ describe('fuse-box events', () => {
     expect(padEvent).toBeDefined();
     expect(((padEvent!.payload as { disabled: number }).disabled) & 1).toBe(1);
 
-    const rehydrate = buildFuseRehydrateEvents(sim.state, 0, 10000);
+    const rehydrate = buildFuseRehydrateEvents(sim.state, 0);
     expect(rehydrate.some((e) => e.type === PAD_STATE_TYPE)).toBe(true);
     expect(rehydrate.some((e) => e.type === 'fuse:hud')).toBe(true);
   });
@@ -225,4 +225,51 @@ describe('fuse-box events', () => {
     expect(resetEvents.some((e) => e.type === 'fuse:hud')).toBe(true);
     expect(resetEvents.some((e) => e.type === PAD_STATE_TYPE)).toBe(true);
   });
+
+  test('emits cooldownRemainingMs in live diff and rehydrate independent of Date.now()', () => {
+    const dateSpy = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1], { seed: 9 });
+    const diff = createFuseBoxEventsDiff();
+    const dt = 1 / C.stepHz;
+    const prev = new Float32Array(sim.state);
+    for (let i = 0; i < C.stepHz * 3.1; i += 1) {
+      sim.step(dt);
+      diff(prev, sim.state, sim.getMatchTarget());
+      prev.set(sim.state);
+    }
+
+    const base = playerBase(0);
+    const next = new Float32Array(sim.state);
+    next[FUSE_HEADER.tickId] = (prev[FUSE_HEADER.tickId] ?? 0) + 1;
+    next[base + FUSE_PLAYER_OFFSET.kickCooldown] = 0.8;
+    next[base + FUSE_PLAYER_OFFSET.dashCooldown] = 2.0;
+    next[base + FUSE_PLAYER_OFFSET.shieldCooldown] = 10.0;
+    dateSpy.mockReturnValue(2_500_000_000_000);
+
+    const liveEvents = diff(prev, next, sim.getMatchTarget());
+    const livePad = liveEvents.find(
+      (e) => e.type === PAD_STATE_TYPE && (e.payload as { slot: number }).slot === 0,
+    );
+    expect(livePad).toBeDefined();
+    expect(livePad?.payload).toMatchObject({
+      slot: 0,
+      cooldownRemainingMs: [0, 800, 2000, 10000],
+    });
+    expect((livePad?.payload as { cooldownEndsAt?: number[] }).cooldownEndsAt).toBeUndefined();
+
+    dateSpy.mockReturnValue(12345);
+    const rehydrateEvents = buildFuseRehydrateEvents(next, 0);
+    const rehydratePad = rehydrateEvents.find((e) => e.type === PAD_STATE_TYPE);
+    expect(rehydratePad).toBeDefined();
+    expect(rehydratePad?.payload).toMatchObject({
+      slot: 0,
+      cooldownRemainingMs: [0, 800, 2000, 10000],
+    });
+    expect((rehydratePad?.payload as { cooldownEndsAt?: number[] }).cooldownEndsAt).toBeUndefined();
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

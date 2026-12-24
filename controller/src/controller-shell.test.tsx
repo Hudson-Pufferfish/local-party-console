@@ -3,8 +3,7 @@ import path from 'node:path';
 import { renderToString } from '@solidjs/web';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ControllerLayout } from '@shared/engine/contracts';
-import { ControllerShell } from '@shared/ui/widgets';
-import { pressControllerButton } from '@shared/ui/widgets';
+import { ControllerShell, applyHostCooldowns, pressControllerButton } from '@shared/ui/widgets';
 
 describe('ControllerShell', () => {
   const singleLayout: ControllerLayout = {
@@ -371,6 +370,45 @@ describe('ControllerShell', () => {
       armed = true;
     }, undefined);
     expect(armed).toBe(false);
+  });
+
+  test('applyHostCooldowns prefers cooldownRemainingMs regardless of clock skew, respects meters, and falls back to cooldownEndsAt', () => {
+    const triggered: Array<[number, number]> = [];
+    const cleared: number[] = [];
+
+    // Phone clock (nowMs) is 10s ahead of a stale cooldownEndsAt, yet cooldownRemainingMs still drives triggers.
+    applyHostCooldowns(
+      {
+        slot: 0,
+        cooldownRemainingMs: [2500, 0.2, 0, 1800],
+        cooldownEndsAt: [1000, 1000, 1000, 1000],
+      },
+      { 3: { phase: 'drain', ms: 1800 } },
+      (bit, ms) => triggered.push([bit, ms]),
+      (bit) => cleared.push(bit),
+      11000,
+    );
+    expect(triggered).toEqual([
+      [0, 2500],
+      [1, 1],
+    ]);
+    expect(cleared).toEqual([2]);
+
+    // Legacy payloads without cooldownRemainingMs fall back to cooldownEndsAt relative to nowMs.
+    triggered.length = 0;
+    cleared.length = 0;
+    applyHostCooldowns(
+      {
+        slot: 0,
+        cooldownEndsAt: [12500, 10000, 11000, 15000],
+      },
+      { 3: { phase: 'fill', ms: 4000 } },
+      (bit, ms) => triggered.push([bit, ms]),
+      (bit) => cleared.push(bit),
+      11000,
+    );
+    expect(triggered).toEqual([[0, 1500]]);
+    expect(cleared).toEqual([1, 2]);
   });
 });
 
