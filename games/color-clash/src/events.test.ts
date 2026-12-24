@@ -1,23 +1,28 @@
 import { expect, test } from 'vitest';
 import {
   COLOR_CLASH_CONSTANTS as C,
+  FLAG_ACTIVE,
+  FLAG_CONTENDER,
   PHASE_COUNTDOWN,
   PHASE_MATCH_OVER,
+  PHASE_OVERTIME,
   PHASE_PRACTICE,
   PHASE_ROUND_ACTIVE,
   PHASE_ROUND_END,
 } from './constants';
-import { eventsFromHeaderDiff } from './events';
+import { buildColorStateEnvelope, eventsFromHeaderDiff } from './events';
 import { targetScoreForCount, targetScoreForState } from './scoreboard';
 
 const TICK = 0;
 const PHASE = 1;
+const MASK = 5;
 const HIT = 6;
 const WINNER = 7;
 const PLAYER = 8;
 const STRIDE = 10;
 const BOOST_ACTIVE = 6;
 const PAINT_PCT = 7;
+const FLAGS = 8;
 const SCORE = 9;
 
 test('eventsFromHeaderDiff generates round_start, round_end, match_start, boost, scores, and match_end', () => {
@@ -116,4 +121,29 @@ test('color:round_end matchOver follows the locked matchTarget when a slot is wi
 
   const roundEnd = eventsFromHeaderDiff(prev, next, locked).find((e) => e.type === 'color:round_end');
   expect((roundEnd?.payload as { matchOver: boolean }).matchOver).toBe(false);
+});
+
+test('buildColorStateEnvelope snapshots phase, percents, scores, activeMask, and contenderMask', () => {
+  const state = new Float32Array(88);
+  state[PHASE] = PHASE_OVERTIME;
+  state[MASK] = 0b00000011;
+  state[PLAYER + 0 * STRIDE + PAINT_PCT] = 31.24;
+  state[PLAYER + 0 * STRIDE + FLAGS] = FLAG_ACTIVE | FLAG_CONTENDER;
+  state[PLAYER + 0 * STRIDE + SCORE] = 4;
+  state[PLAYER + 1 * STRIDE + PAINT_PCT] = 31.24;
+  state[PLAYER + 1 * STRIDE + FLAGS] = FLAG_ACTIVE | FLAG_CONTENDER;
+  state[PLAYER + 1 * STRIDE + SCORE] = 4;
+  state[PLAYER + 2 * STRIDE + PAINT_PCT] = 18.76;
+  state[PLAYER + 2 * STRIDE + FLAGS] = 0;
+  state[PLAYER + 2 * STRIDE + SCORE] = 2;
+
+  const rehydrate = buildColorStateEnvelope(state);
+  expect(rehydrate.type).toBe('color:state');
+  expect(rehydrate.payload).toEqual({
+    phase: PHASE_OVERTIME,
+    percents: [31.2, 31.2, 18.8, 0, 0, 0, 0, 0],
+    scores: [4, 4, 2, 0, 0, 0, 0, 0],
+    activeMask: 0b00000011,
+    contenderMask: 0b00000011,
+  });
 });

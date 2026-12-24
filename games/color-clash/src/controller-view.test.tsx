@@ -1,6 +1,7 @@
 import { createSignal, flush } from 'solid-js';
 import { render } from '@solidjs/web';
 import { expect, test, vi } from 'vitest';
+import { PHASE_MATCH_OVER, PHASE_OVERTIME, PHASE_ROUND_ACTIVE, PHASE_ROUND_END } from './constants.ts';
 import {
   boostMeterFor,
   ColorClashController,
@@ -203,5 +204,112 @@ test('reduceColorControl and ColorClashController reset post-mount HUD state and
   } finally {
     mounted.unmount();
     vi.useRealTimers();
+  }
+});
+
+test('reduceColorControl rehydrates WATCHING/OVERTIME, ROUND_END, and MATCH_OVER from color:state', () => {
+  const initial = { pct: 0, score: 0, boostState: 'ready' as const, overtime: false, watching: false };
+  const overtimeState = {
+    type: 'color:state',
+    payload: {
+      phase: PHASE_OVERTIME,
+      percents: [32.5, 32.5, 20.0, 0, 0, 0, 0, 0],
+      scores: [4, 4, 1, 0, 0, 0, 0, 0],
+      activeMask: 0b011,
+      contenderMask: 0b011,
+    },
+  };
+
+  // Non-contender (slot 2) reloading mid-overtime gets WATCHING + OVERTIME + restored score/pct.
+  const spectator = reduceColorControl(initial, overtimeState, 2);
+  expect(spectator).toEqual({
+    pct: 20.0,
+    score: 1,
+    boostState: 'ready',
+    overtime: true,
+    watching: true,
+  });
+  expect(
+    formatColorReadout(spectator.pct, spectator.boostState, spectator.overtime, spectator.watching, spectator.score),
+  ).toBe('1 PTS · 20.0% · WATCHING');
+
+  // Contender (slot 0) reloading mid-overtime gets OVERTIME (not WATCHING).
+  const contender = reduceColorControl(initial, overtimeState, 0);
+  expect(contender.overtime).toBe(true);
+  expect(contender.watching).toBe(false);
+  expect(
+    formatColorReadout(contender.pct, contender.boostState, contender.overtime, contender.watching, contender.score),
+  ).toBe('4 PTS · 32.5% · OVERTIME');
+
+  // Reloading during ROUND_END or MATCH_OVER restores scores, percents, and sudden-death watching.
+  const roundEnd = reduceColorControl(
+    initial,
+    {
+      type: 'color:state',
+      payload: {
+        phase: PHASE_ROUND_END,
+        percents: [41.2, 28.4, 15.0, 0, 0, 0, 0, 0],
+        scores: [6, 4, 2, 0, 0, 0, 0, 0],
+        activeMask: 0b111,
+        contenderMask: 0,
+      },
+    },
+    2,
+  );
+  expect(roundEnd).toEqual({
+    pct: 15.0,
+    score: 2,
+    boostState: 'ready',
+    overtime: false,
+    watching: false,
+  });
+
+  const matchOver = reduceColorControl(
+    initial,
+    {
+      type: 'color:state',
+      payload: {
+        phase: PHASE_MATCH_OVER,
+        percents: [41.2, 28.4, 15.0, 0, 0, 0, 0, 0],
+        scores: [6, 4, 2, 0, 0, 0, 0, 0],
+        activeMask: 0b011,
+        contenderMask: 0,
+      },
+    },
+    2,
+  );
+  expect(matchOver).toEqual({
+    pct: 15.0,
+    score: 2,
+    boostState: 'ready',
+    overtime: false,
+    watching: true,
+  });
+
+  // Active boostState on a live player is preserved if another player reconnects during active play.
+  const midBoost = reduceColorControl(
+    { pct: 10.0, score: 2, boostState: 'boosting', overtime: false, watching: false },
+    {
+      type: 'color:state',
+      payload: {
+        phase: PHASE_ROUND_ACTIVE,
+        percents: [14.5, 12.0, 0, 0, 0, 0, 0, 0],
+        scores: [2, 1, 0, 0, 0, 0, 0, 0],
+        activeMask: 0b011,
+        contenderMask: 0,
+      },
+    },
+    0,
+  );
+  expect(midBoost.boostState).toBe('boosting');
+  expect(midBoost.pct).toBe(14.5);
+
+  const mounted = mountColorController(overtimeState);
+  try {
+    expect(mounted.container.querySelector('.color-readout')?.textContent).toBe(
+      '1 PTS · 20.0% · WATCHING',
+    );
+  } finally {
+    mounted.unmount();
   }
 });

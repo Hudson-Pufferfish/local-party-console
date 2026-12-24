@@ -1,7 +1,7 @@
 import './screen.css';
 import type { PlayerSlot } from '@shared/engine/contracts';
 import { bannerCopy } from './banner.ts';
-import { eventsFromHeaderDiff } from './events.ts';
+import { buildColorStateEnvelope, eventsFromHeaderDiff } from './events.ts';
 import { levelsForMask, writeHeuristic } from './heuristic.ts';
 import { createColorClashRenderer } from './renderer.ts';
 import { colorClashRoundRanking } from './round-ranking.ts';
@@ -12,6 +12,7 @@ export function createColorClashScreenRuntime() {
   return {
     createSim: () => createColorClashSimulation(),
     eventsFromHeaderDiff,
+    rehydrateEvent: (state: Float32Array) => buildColorStateEnvelope(state),
     createRenderer: createColorClashRenderer,
     writeBotInput: writeHeuristic,
     botLevels: levelsForMask,

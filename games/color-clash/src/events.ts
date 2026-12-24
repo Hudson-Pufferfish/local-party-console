@@ -25,6 +25,16 @@ const SCORE = 9;
 const SLOTS = 8;
 const SCORE_THROTTLE_TICKS = 30; // 120Hz / 30 = 4Hz max
 
+export function buildColorStateEnvelope(state: Float32Array): Envelope {
+  return envelope('color:state', {
+    phase: Math.trunc(state[PHASE] ?? PHASE_COUNTDOWN),
+    percents: percentList(state),
+    scores: scoreList(state),
+    activeMask: Math.trunc(state[MASK] ?? 0),
+    contenderMask: contenderMaskFor(state),
+  });
+}
+
 export function eventsFromHeaderDiff(
   prev: Float32Array,
   next: Float32Array,
@@ -66,14 +76,8 @@ export function eventsFromHeaderDiff(
   }
 
   if (nextPhase === PHASE_OVERTIME && prevPhase !== PHASE_OVERTIME) {
-    let contenderMask = 0;
-    for (let index = 0; index < SLOTS; index += 1) {
-      if (((next[PLAYER + index * STRIDE + FLAGS] ?? 0) & FLAG_CONTENDER) !== 0) {
-        contenderMask |= 1 << index;
-      }
-    }
     events.push(envelope('color:overtime', {
-      contenderMask,
+      contenderMask: contenderMaskFor(next),
       goldenCell: next[GOLDEN] ?? -1,
       durationMs: C.overtimeDuration * 1000,
     }));
@@ -147,4 +151,14 @@ function scoreList(state: Float32Array): number[] {
     list.push(Math.trunc(state[PLAYER + index * STRIDE + SCORE] ?? 0));
   }
   return list;
+}
+
+function contenderMaskFor(state: Float32Array): number {
+  let mask = 0;
+  for (let index = 0; index < SLOTS; index += 1) {
+    if (((state[PLAYER + index * STRIDE + FLAGS] ?? 0) & FLAG_CONTENDER) !== 0) {
+      mask |= 1 << index;
+    }
+  }
+  return mask;
 }

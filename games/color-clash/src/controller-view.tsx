@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onCleanup, untrack, type VoidComponent } from 'solid-js';
 import { ControllerShell, type ButtonMeter } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
+import { PHASE_OVERTIME } from './constants.ts';
 import { COLOR_CLASH_MANIFEST } from './manifest.ts';
 import './controller-view.css';
 
@@ -85,6 +86,23 @@ export function reduceColorControl(
     const scores = readScores(message.payload);
     const score = scores !== null && slot >= 0 && slot < 8 ? (scores[slot] ?? prev.score) : prev.score;
     return { ...prev, boostState: 'ready', pct, score };
+  }
+  if (message.type === 'color:state') {
+    const percents = readPercents(message.payload);
+    const scores = readScores(message.payload);
+    const phase = readNumber(message.payload, 'phase', 0);
+    const overtime = phase === PHASE_OVERTIME;
+    const maskKey = overtime ? 'contenderMask' : 'activeMask';
+    const mask = readNumber(message.payload, maskKey, -1);
+    const validSlot = Number.isInteger(slot) && slot >= 0 && slot < 8;
+    const watching = mask >= 0 && validSlot ? (mask & (1 << slot)) === 0 : false;
+    return {
+      ...prev,
+      pct: percents !== null && validSlot ? (percents[slot] ?? prev.pct) : prev.pct,
+      score: scores !== null && validSlot ? (scores[slot] ?? prev.score) : prev.score,
+      overtime,
+      watching,
+    };
   }
   return prev;
 }
@@ -234,6 +252,19 @@ export const ColorClashController: VoidComponent<{
       if (scores !== null && props.slot >= 0 && props.slot < 8) {
         setScore(scores[props.slot] ?? 0);
       }
+      return;
+    }
+    if (message.type === 'color:state') {
+      const next = reduceColorControl(
+        { pct: pct(), score: score(), boostState: boostState(), overtime: overtime(), watching: watching() },
+        message,
+        props.slot,
+      );
+      setPct(next.pct);
+      setScore(next.score);
+      setOvertime(next.overtime);
+      setWatching(next.watching);
+      return;
     }
   });
 
