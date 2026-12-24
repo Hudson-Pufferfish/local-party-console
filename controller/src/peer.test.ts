@@ -1861,3 +1861,110 @@ test('buffered signal:ice candidates are discarded when setRemoteDescription rej
     globalThis.RTCPeerConnection = previousPeer;
   }
 });
+
+class ConnectingSocket extends EventTarget {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+  binaryType = 'blob';
+  readyState = ConnectingSocket.CONNECTING;
+  readonly sent: string[] = [];
+  constructor(_url: string) {
+    super();
+    connectingSockets.push(this);
+  }
+  send(data: string | ArrayBuffer): void {
+    if (typeof data === 'string') this.sent.push(data);
+  }
+  close(): void {
+    this.readyState = ConnectingSocket.CLOSED;
+  }
+}
+
+const connectingSockets: ConnectingSocket[] = [];
+
+test('reconnect after a failed connecting socket clears stale queued room:join frames', () => {
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  connectingSockets.length = 0;
+  const previousSocket = globalThis.WebSocket;
+  globalThis.WebSocket = ConnectingSocket as unknown as typeof WebSocket;
+
+  try {
+    const link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+
+    const first = connectingSockets[0];
+    if (first === undefined) throw new Error('missing first socket');
+    expect(link.sendText({ type: 'room:join', payload: { name: 'ALICE' } })).toBe('queued');
+
+    first.readyState = ConnectingSocket.CLOSED;
+    first.dispatchEvent(new Event('close'));
+
+    link.reconnect();
+    expect(connectingSockets).toHaveLength(2);
+    const second = connectingSockets[1];
+    if (second === undefined) throw new Error('missing second socket');
+
+    expect(link.sendText({ type: 'room:join', payload: { name: 'BOB' } })).toBe('queued');
+    second.readyState = ConnectingSocket.OPEN;
+    second.dispatchEvent(new Event('open'));
+
+    const joins = second.sent.filter((frame) => frame.includes('"room:join"'));
+    expect(first.sent).toEqual([]);
+    expect(joins).toEqual([JSON.stringify({ type: 'room:join', payload: { name: 'BOB' } })]);
+    link.close();
+  } finally {
+    globalThis.WebSocket = previousSocket;
+  }
+});
+
+test('reconnect while previous socket is closing clears stale queue and preserves new queued frames across late close', () => {
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  connectingSockets.length = 0;
+  const previousSocket = globalThis.WebSocket;
+  globalThis.WebSocket = ConnectingSocket as unknown as typeof WebSocket;
+
+  try {
+    const link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+
+    const first = connectingSockets[0];
+    if (first === undefined) throw new Error('missing first socket');
+    expect(link.sendText({ type: 'room:join', payload: { name: 'ALICE' } })).toBe('queued');
+
+    first.readyState = ConnectingSocket.CLOSING;
+    link.reconnect();
+    expect(connectingSockets).toHaveLength(2);
+    const second = connectingSockets[1];
+    if (second === undefined) throw new Error('missing second socket');
+
+    expect(link.sendText({ type: 'room:join', payload: { name: 'BOB' } })).toBe('queued');
+
+    // Late close from WS #1 must not clear messages queued for WS #2.
+    first.readyState = ConnectingSocket.CLOSED;
+    first.dispatchEvent(new Event('close'));
+
+    second.readyState = ConnectingSocket.OPEN;
+    second.dispatchEvent(new Event('open'));
+
+    const joins = second.sent.filter((frame) => frame.includes('"room:join"'));
+    expect(first.sent).toEqual([]);
+    expect(joins).toEqual([JSON.stringify({ type: 'room:join', payload: { name: 'BOB' } })]);
+    link.close();
+  } finally {
+    globalThis.WebSocket = previousSocket;
+  }
+});
