@@ -136,6 +136,32 @@ test('createStartGuard prevents duplicate START launches while loading and abort
   expect(guard.loading).toBe(false);
 });
 
+test('screenGames registers sumo-dash with lazy runtime, rehydrateEvent, and holistic config', async () => {
+  const manifests = listScreenManifests();
+  const sumo = manifests.find((m) => m.id === 'sumo-dash');
+  expect(sumo).toBeDefined();
+  expect(sumo?.title).toBe('SUMO DASH');
+  expect(sumo?.supportsBots).toBe(true);
+  expect(sumo?.viewConfig.mode).toBe('holistic');
+
+  const runtime = await screenGames.load('sumo-dash');
+  expect(typeof runtime.createSim).toBe('function');
+  expect(typeof runtime.eventsFromHeaderDiff).toBe('function');
+  expect(typeof runtime.rehydrateEvent).toBe('function');
+  const sim = runtime.createSim();
+  sim.startMatch([0, 1]);
+  expect(runtime.rehydrateEvent?.(sim.state)?.type).toBe('sumo:state');
+  expect(typeof runtime.createRenderer).toBe('function');
+  expect(typeof runtime.writeBotInput).toBe('function');
+  expect(typeof runtime.botLevels).toBe('function');
+  expect(typeof runtime.scoreboardHeader).toBe('function');
+  expect(typeof runtime.scoreboardRows).toBe('function');
+  expect(typeof runtime.scoreRules).toBe('function');
+  expect(typeof runtime.bannerCopy).toBe('function');
+  expect(typeof runtime.createRoundRanking).toBe('function');
+  expect(runtime.rematchEventType).toBe('sumo:rematch');
+});
+
 test('screenGames registers bomb-pass with lazy runtime and holistic config', async () => {
   const manifests = listScreenManifests();
   const bomb = manifests.find((m) => m.id === 'bomb-pass');

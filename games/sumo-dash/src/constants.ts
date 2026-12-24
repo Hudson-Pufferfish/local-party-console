@@ -41,6 +41,9 @@ export const SUMO_FLAG_ALIVE = 1;
 export const SUMO_FLAG_STUNNED = 2;
 export const SUMO_FLAG_IS_BOT = 4;
 export const SUMO_FLAG_CONTENDER = 8;
+// Set when an eliminated contender is revived for the mid-match practice break,
+// cleared when the next round's countdown starts.
+export const SUMO_FLAG_BREAK_REVIVED = 16;
 // Death stamp (only valid while SUMO_FLAG_ALIVE is clear for a contender): place - 1 in bits 19-21.
 // Flags must stay below 1 << 24 so Float32Array keeps them exact.
 export const SUMO_DEATH_PLACE_SHIFT = 19;

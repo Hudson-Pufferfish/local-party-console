@@ -10,6 +10,7 @@ import { createStickVec2, decodeStick } from '@shared/engine/input';
 import {
   SUMO_CONSTANTS as C,
   SUMO_FLAG_ALIVE,
+  SUMO_FLAG_BREAK_REVIVED,
   SUMO_FLAG_CONTENDER,
   SUMO_FLAG_STUNNED,
   stampSumoDeathPlace,
@@ -102,10 +103,16 @@ export function createSumoSimulation(): SumoSimulation {
         state[HIT] = C.hitStopFrames;
       }
       if (state[baseI + 7] > 0) {
-        state[baseI + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_STUNNED | (contender[i] === 1 ? SUMO_FLAG_CONTENDER : 0);
+        state[baseI + 8] = SUMO_FLAG_ALIVE
+          | SUMO_FLAG_STUNNED
+          | (contender[i] === 1 ? SUMO_FLAG_CONTENDER : 0)
+          | (state[baseI + 8] & SUMO_FLAG_BREAK_REVIVED);
       }
       if (state[baseJ + 7] > 0) {
-        state[baseJ + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_STUNNED | (contender[j] === 1 ? SUMO_FLAG_CONTENDER : 0);
+        state[baseJ + 8] = SUMO_FLAG_ALIVE
+          | SUMO_FLAG_STUNNED
+          | (contender[j] === 1 ? SUMO_FLAG_CONTENDER : 0)
+          | (state[baseJ + 8] & SUMO_FLAG_BREAK_REVIVED);
       }
     },
   };
@@ -232,11 +239,14 @@ export function createSumoSimulation(): SumoSimulation {
         parkNonContender(i);
         continue;
       }
+      const wasOut = (state[base + 8] & SUMO_FLAG_ALIVE) === 0;
       inputs[i].edge = 0;
       state[base + 6] = 0;
       state[base + 7] = 0;
       contender[i] = 1;
-      state[base + 8] = SUMO_FLAG_ALIVE | SUMO_FLAG_CONTENDER;
+      state[base + 8] = SUMO_FLAG_ALIVE
+        | SUMO_FLAG_CONTENDER
+        | (wasOut ? SUMO_FLAG_BREAK_REVIVED : 0);
       clampPuckInside(base, C.r0, C.puckRadius, 0);
     }
   }
@@ -618,7 +628,8 @@ export function createSumoSimulation(): SumoSimulation {
       state[base + 3] = vy;
       state[base + 4] = angle;
       state[base + 8] = (state[base + 7] > 0 ? SUMO_FLAG_ALIVE | SUMO_FLAG_STUNNED : SUMO_FLAG_ALIVE)
-        | (contender[i] === 1 ? SUMO_FLAG_CONTENDER : 0);
+        | (contender[i] === 1 ? SUMO_FLAG_CONTENDER : 0)
+        | (state[base + 8] & SUMO_FLAG_BREAK_REVIVED);
     }
 
     resolvePairs();

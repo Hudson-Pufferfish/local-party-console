@@ -193,10 +193,10 @@ Pre-allocated once on game mount (`MAX_PLAYERS = 8`). Designed to map directly i
   [base + 5] dashCooldown    (0.0 .. 1.50s)
   [base + 6] dashActiveTimer (0.0 .. 0.18s)
   [base + 7] stunTimer       (0.0 .. 0.22s)
-  [base + 8] flags           (Bit0=ALIVE, Bit1=STUNNED, Bit2=IS_BOT, Bit3=CONTENDER, Bits19-21=deathPlace-1)
+  [base + 8] flags           (Bit0=ALIVE, Bit1=STUNNED, Bit2=IS_BOT, Bit3=CONTENDER, Bit4=BREAK_REVIVED, Bits19-21=deathPlace-1)
   [base + 9] score           (round wins, 0 .. 3)
   ```
-  `flags` bit 0 is the source of truth for alive. Header `aliveMask` is rewritten from those bits every tick. `IS_BOT` stays 0 in v1. Bit 3 (`CONTENDER`) marks players active in the current round (clear for parked non-contenders in sudden death). Bits 19 to 21 of a knocked-out contender's `flags` hold the stamped elimination place minus `1` (read with `readSumoDeathPlace` in `constants.ts`; only valid while `ALIVE` is clear). `flags` stays below `1 << 24` so the `Float32Array` keeps it exact.
+  `flags` bit 0 is the source of truth for alive. Header `aliveMask` is rewritten from those bits every tick. `IS_BOT` stays 0 in v1. Bit 3 (`CONTENDER`) marks players active in the current round (clear for parked non-contenders in sudden death). Bit 4 (`BREAK_REVIVED`) marks eliminated contenders revived for the mid-match practice break so `sumo:state` rehydration keeps them `OUT` until the next `COUNTDOWN`. Bits 19 to 21 of a knocked-out contender's `flags` hold the stamped elimination place minus `1` (read with `readSumoDeathPlace` in `constants.ts`; only valid while `ALIVE` is clear). `flags` stays below `1 << 24` so the `Float32Array` keeps it exact.
 * **Total Snapshot Size:** `88 floats` = **352 bytes**. v1 copies this snapshot on `BroadcastChannel`. Stretch 2 maps it into the shared buffer.
 
 ### D. Route & Viewport Endpoints
