@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack, type VoidComponent } from 'solid-js';
 import type { PadStatePayload } from '@shared/engine/net';
 import { ControllerShell } from '@shared/ui/widgets';
 import { clickTaptic, vibrate } from '@shared/ui/haptics';
@@ -86,7 +86,7 @@ export const CyberCitadelController: VoidComponent<{
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
   const [hud, setHud] = createSignal<CyberHudState>(
-    reduceCyberControl(createInitialCyberHudState(), props.control, props.slot),
+    untrack(() => reduceCyberControl(createInitialCyberHudState(), props.control, props.slot)),
   );
   const [empFlash, setEmpFlash] = createSignal(false);
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
