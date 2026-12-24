@@ -220,6 +220,92 @@ test('VirtualJoystick does not emit an extra (0, 0) when unbound after pointerup
   expect(axes).toHaveLength(2);
 });
 
+test('SwipeZone ignores stray pointerup, clears pressed state without firing on cancel/lostpointercapture, and emits normal swipes', () => {
+  const root = new FakeElement({ left: 0, top: 0, width: 100, height: 100 });
+  const swipes: Array<[number, number, number]> = [];
+  const stop = bindSwipeZone(root, {
+    onSwipe: (x, y, ts) => swipes.push([x, y, ts]),
+    readRotation: () => 0,
+  });
+  const withId = (event: Event, pointerId: number): Event => {
+    (event as Event & { pointerId: number }).pointerId = pointerId;
+    return event;
+  };
+
+  // Stray pointerup without prior pointerdown must not call onSwipe.
+  root.dispatchEvent(withId(pointerEvent('pointerup', 80, 20, 50), 1));
+  expect(swipes).toEqual([]);
+
+  // pointerdown followed by pointercancel clears data-pressed without firing onSwipe.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 20, 50, 100), 2));
+  expect(root.attrs.get('data-pressed')).toBe('true');
+  root.dispatchEvent(withId(pointerEvent('pointercancel', 90, 50, 120), 2));
+  expect(root.attrs.get('data-pressed')).toBe('false');
+  expect(swipes).toEqual([]);
+
+  // pointerdown followed by lostpointercapture clears data-pressed without firing onSwipe.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 20, 50, 200), 3));
+  expect(root.attrs.get('data-pressed')).toBe('true');
+  root.dispatchEvent(withId(pointerEvent('lostpointercapture', 20, 50, 220), 3));
+  expect(root.attrs.get('data-pressed')).toBe('false');
+  expect(swipes).toEqual([]);
+
+  // Normal swipe emits clamped axes and timestamp, and clears data-pressed.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 10, 50, 300), 4));
+  expect(root.attrs.get('data-pressed')).toBe('true');
+  root.dispatchEvent(withId(pointerEvent('pointerup', 85, 25, 340), 4));
+  expect(root.attrs.get('data-pressed')).toBe('false');
+  expect(swipes).toEqual([[0.75, -0.25, 340]]);
+
+  stop();
+});
+
+test('SwipeZone ignores competing multi-touch pointers and resets pressed state and listeners on unbind', () => {
+  const root = new FakeElement({ left: 0, top: 0, width: 100, height: 100 });
+  const captured: number[] = [];
+  root.setPointerCapture = (id: number) => {
+    captured.push(id);
+  };
+  const swipes: Array<[number, number, number]> = [];
+  const stop = bindSwipeZone(root, {
+    onSwipe: (x, y, ts) => swipes.push([x, y, ts]),
+    readRotation: () => 0,
+  });
+  const withId = (event: Event, pointerId: number): Event => {
+    (event as Event & { pointerId: number }).pointerId = pointerId;
+    return event;
+  };
+
+  // First pointer starts at (10, 50); second pointer must not steal tracking or overwrite origin.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 10, 50, 100), 1));
+  expect(root.attrs.get('data-pressed')).toBe('true');
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 90, 90, 110), 2));
+  root.dispatchEvent(withId(pointerEvent('pointercancel', 90, 90, 115), 2));
+  root.dispatchEvent(withId(pointerEvent('lostpointercapture', 90, 90, 118), 2));
+  root.dispatchEvent(withId(pointerEvent('pointerup', 90, 90, 120), 2));
+  expect(captured).toEqual([1]);
+  expect(root.attrs.get('data-pressed')).toBe('true');
+  expect(swipes).toEqual([]);
+
+  // First pointer still completes from its original start coordinates.
+  root.dispatchEvent(withId(pointerEvent('pointerup', 60, 50, 150), 1));
+  expect(root.attrs.get('data-pressed')).toBe('false');
+  expect(swipes).toEqual([[0.5, 0, 150]]);
+
+  // Unbinding while pressed resets data-pressed to 'false' without firing onSwipe and stops listening.
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 10, 10, 200), 3));
+  expect(root.attrs.get('data-pressed')).toBe('true');
+  stop();
+  expect(root.attrs.get('data-pressed')).toBe('false');
+  expect(swipes).toEqual([[0.5, 0, 150]]);
+
+  root.dispatchEvent(withId(pointerEvent('pointerup', 90, 10, 220), 3));
+  root.dispatchEvent(withId(pointerEvent('pointerdown', 10, 10, 230), 4));
+  root.dispatchEvent(withId(pointerEvent('pointerup', 90, 10, 240), 4));
+  expect(root.attrs.get('data-pressed')).toBe('false');
+  expect(swipes).toEqual([[0.5, 0, 150]]);
+});
+
 test('OrientationProvider, ControllerStage, and OrientationToggle persist prefs, force portrait before join, and cycle with one button', () => {
   // Storage persistence + safe fallback on throwing storage
   const map = new Map<string, string>();
