@@ -75,6 +75,7 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
     const record: PeerRecord = { pc, dc, offered: false };
     peers[slot] = record;
     dc.onmessage = (event) => {
+      if (peers[slot] !== record) return;
       const data = event.data;
       if (!(data instanceof ArrayBuffer)) return;
       if (data.byteLength === 4) {
@@ -88,6 +89,7 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
       ingest(slot, new DataView(data), 'dc');
     };
     pc.onicecandidate = (event) => {
+      if (peers[slot] !== record) return;
       if (event.candidate === null || event.candidate.candidate === '') return;
       const raw = event.candidate.candidate;
       const line = raw.startsWith('a=') ? raw : `a=${raw}`;
@@ -108,8 +110,11 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
     };
     try {
       const created = await pc.createOffer();
+      if (peers[slot] !== record) return;
       await pc.setLocalDescription(created);
+      if (peers[slot] !== record) return;
       await waitForIce(pc);
+      if (peers[slot] !== record) return;
       const current = pc.localDescription?.sdp ?? created.sdp ?? '';
       const munged = mungeLanSdp(current, lanIp);
       hooks.onSdp(munged.ok);
@@ -117,6 +122,7 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
         if (pc.signalingState === 'have-local-offer') {
           await pc.setLocalDescription({ type: 'rollback' });
         }
+        if (peers[slot] !== record) return;
         await pc.setLocalDescription({ type: 'offer', sdp: munged.sdp });
       }
       if (peers[slot] !== record) return;
@@ -126,6 +132,7 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
         payload: { toSlot: slot, sdp: munged.sdp },
       });
     } catch {
+      if (peers[slot] !== record) return;
       hooks.onSdp(false);
       close(slot);
     }
