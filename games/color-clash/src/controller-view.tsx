@@ -275,7 +275,7 @@ export const ColorClashController: VoidComponent<{
       slot={props.slot}
       layout={COLOR_CLASH_MANIFEST.controllerLayout}
       onAxes={props.onAxes}
-      onButton={(down, timeStamp, bit) => props.onButton(down, timeStamp, bit)}
+      onButton={props.onButton}
       meters={{ 0: boostMeterFor(boostState(), meterActiveMs(), meterCooldownMs()) }}
       customBoardClass="color-board"
       hud={
