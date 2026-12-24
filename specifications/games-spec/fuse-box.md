@@ -143,7 +143,7 @@ Within a single `120 Hz` tick, events in the same phase are simultaneous. No rul
 2. **Ability activations:** Resolve in strict sub-order:
    1. `SHIELD` start (allowed even mid-dash; starts `10.0 s` cooldown on press).
    2. `DASH` start (rejected if mid-dash at tick start or blocked before tile `1` at dash start).
-   3. `KICK` (judged from the player's position at tick start; rejected if mid-dash at tick start; kicks the bomb on the player's own tile first, else the adjacent bomb (if the bomb under the player cannot move, the adjacent bomb is not tried) in the facing direction, including a bomb that is still sliding; no cooldown if the tile beyond the bomb in the facing direction is out of bounds, solid, or holds another bomb; a press that finds no bomb stays buffered for `0.15 s` and is retried each tick).
+   3. `KICK` (judged from the player's position at tick start; rejected if mid-dash at tick start; kicks the bomb on the player's own tile first, else the adjacent bomb (if the bomb under the player cannot move, the adjacent bomb is not tried) in the facing direction, including a bomb that is still sliding; no cooldown if the tile beyond the bomb in the facing direction is out of bounds, solid, holds another bomb, or holds a living player; a press that finds no bomb stays buffered for `0.15 s` and is retried each tick).
    4. `BOMB` place on the tile containing the player's centre (rejected if mid-dash at tick start or tile already has a bomb; `BOMB` and `DASH` pressed in the same tick both execute because `midDash` is read at tick start).
 3. **Movement:** Advance walking players and active dash travel.
 4. **Bomb slides:** Advance bombs sliding from kicks this tick or earlier ticks.
