@@ -13,7 +13,7 @@ import {
   storedSeq,
   storedToken,
 } from './peer.ts';
-import { sendAxes } from './send-input.ts';
+import { sendAxes, sendButton } from './send-input.ts';
 
 class IdleSocket extends EventTarget {
   static CONNECTING = 0;
@@ -960,4 +960,110 @@ test('watchLongTasks disconnects and clears observer if observe() throws', () =>
   expect(created[0]!.disconnected).toBe(true);
   link.close();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test('link.close() clears the send-input timer loop and stale held input state', () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  vi.useFakeTimers();
+  openSockets.length = 0;
+
+  const previousSocket = globalThis.WebSocket;
+  const previousPeer = globalThis.RTCPeerConnection;
+  globalThis.WebSocket = OpenSocket as unknown as typeof WebSocket;
+  globalThis.RTCPeerConnection = class {
+    constructor() {
+      throw new Error('no pc');
+    }
+  } as unknown as typeof RTCPeerConnection;
+
+  try {
+    const link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+    const socket = openSockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    const sentAfterClose: ArrayBuffer[] = [];
+    let closed = false;
+    socket.send = (data: string | ArrayBuffer) => {
+      if (closed && data instanceof ArrayBuffer) sentAfterClose.push(data);
+    };
+    socket.dispatchEvent(new Event('open'));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok-close',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+
+    sendAxes(1, 0, performance.now());
+    sendButton(true, performance.now());
+
+    closed = true;
+    link.close();
+    vi.advanceTimersByTime(1000);
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(sentAfterClose).toEqual([]);
+
+    // Rejoining on a fresh link must not inherit stale held/toggle button bits from before close().
+    const nextLink = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+    const nextSocket = openSockets[1];
+    if (nextSocket === undefined) throw new Error('missing next socket');
+    const nextBuffers: Uint8Array[] = [];
+    nextSocket.send = (data: string | ArrayBuffer) => {
+      if (data instanceof ArrayBuffer) nextBuffers.push(new Uint8Array(data.slice(0)));
+    };
+    nextSocket.dispatchEvent(new Event('open'));
+    nextSocket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok-next',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+
+    sendAxes(0, 0, performance.now());
+    vi.advanceTimersByTime(20);
+    expect(nextBuffers.length).toBeGreaterThan(0);
+    const buttonsByte = new DataView(nextBuffers[0]!.buffer).getUint8(5);
+    expect(buttonsByte).toBe(0);
+
+    nextLink.close();
+    // Simulate widget unmount cleanup sending release frames after close().
+    sendAxes(0, 0, performance.now());
+    sendButton(false, performance.now());
+    vi.advanceTimersByTime(1000);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    globalThis.WebSocket = previousSocket;
+    globalThis.RTCPeerConnection = previousPeer;
+  }
 });
