@@ -1,4 +1,5 @@
 import type { Envelope } from '@shared/engine/net';
+import { SUMO_FLAG_ALIVE, SUMO_FLAG_BREAK_REVIVED } from './constants';
 import { hasUniqueWinner } from './scoreboard';
 
 const TICK = 0;
@@ -12,6 +13,20 @@ const STUN = 7;
 const COUNTDOWN = 0;
 const ROUND_END = 2;
 const SLOTS = 8;
+
+export function buildSumoStateEnvelope(state: Float32Array): Envelope {
+  let aliveMask = 0;
+  for (let index = 0; index < SLOTS; index += 1) {
+    const flags = state[PLAYER + index * STRIDE + FLAGS] ?? 0;
+    if ((flags & SUMO_FLAG_ALIVE) !== 0 && (flags & SUMO_FLAG_BREAK_REVIVED) === 0) {
+      aliveMask |= 1 << index;
+    }
+  }
+  return envelope('sumo:state', {
+    aliveMask,
+    scores: scoreList(state),
+  });
+}
 
 export function eventsFromHeaderDiff(prev: Float32Array, next: Float32Array): Envelope[] {
   const events: Envelope[] = [];

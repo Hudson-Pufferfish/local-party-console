@@ -1,7 +1,7 @@
 import './screen.css';
 import type { PlayerSlot } from '@shared/engine/contracts';
 import { bannerCopy, matchWinnerTag } from './banner.ts';
-import { eventsFromHeaderDiff } from './events.ts';
+import { buildSumoStateEnvelope, eventsFromHeaderDiff } from './events.ts';
 import { levelsForMask, writeHeuristic } from './heuristic.ts';
 import { createSumoRenderer } from './renderer.ts';
 import { createSumoRoundRanking } from './round-ranking.ts';
@@ -12,6 +12,7 @@ export function createSumoScreenRuntime() {
   return {
     createSim: () => createSumoSimulation(),
     eventsFromHeaderDiff,
+    rehydrateEvent: (state: Float32Array) => buildSumoStateEnvelope(state),
     createRenderer: createSumoRenderer,
     writeBotInput: writeHeuristic,
     botLevels: levelsForMask,
