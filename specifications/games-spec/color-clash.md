@@ -149,7 +149,7 @@ export const COLOR_CLASH_MANIFEST: GameManifest = {
   * **Left Zone:** `<VirtualJoystick label="MOVE"/>` mapping continuous steering to `Int8` `[-127, 127]` (`Bytes 6..7`).
   * **Right Zone:** Oversized `<ArcadeButton label="BOOST"/>` mapped to `Bit 0` (`Byte 5`, `hapticMs: 20`), paired with a hard-edged charge/cooldown meter (`3.0s` active yellow drain bar followed by `5.0s` recharge fill bar).
 * **Feedback & Haptics:**
-  * Local press starts the visual charge/cooldown bar immediately when ready to avoid extra network traffic; host `color:boost` and `color:match_start` / `color:overtime` control-plane messages keep state synchronized.
+  * The host `color:boost` control-plane message starts the visual charge/cooldown bar for the activating slot; `color:match_start`, `color:round_start`, `color:overtime`, `color:round_end`, and `color:match_end` reset it to ready.
   * The local `BOOST` tap (`hapticMs: 20`) owns the press buzz through `navigator.vibrate()` or the iOS switch Taptic fallback.
   * On boost shove impact or Golden Tile capture, the host sends `color:haptic` (`'heavy' | 'golden'`) and the phone plays `navigator.vibrate()` / iOS Taptic switch feedback.
   * All interactive targets stay inset **$\ge 36\text{px}$** from screen edges with `setPointerCapture`. Zero continuous `rAF` loops on the phone.
