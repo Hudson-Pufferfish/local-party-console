@@ -132,12 +132,13 @@ export function createPeerMap(hooks: PeerHooks): PeerMap {
   }
 
   function close(slot: number): void {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= SLOT_COUNT) return;
+    modes[slot] = 'idle';
     const record = peers[slot];
     if (record === undefined || record === null) return;
     record.dc.close();
     record.pc.close();
     peers[slot] = null;
-    modes[slot] = 'idle';
   }
 
   function handleText(type: string, payload: unknown): void {

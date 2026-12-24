@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { encodeInto } from '@shared/engine/net/codec';
 import { CONTROLLER_REV } from '@shared/engine/net/sdp';
 import { startSession } from './session.ts';
 import { resetTabLocksForTest } from './sim-lock.ts';
@@ -207,5 +208,124 @@ test('falls back to numeric lanIp for QR target when publicHost is absent or bla
     } finally {
       session.stop();
     }
+  }
+});
+
+function wsInputFrame(slot: number, seq: number, phoneTs: number, touchLag: number): ArrayBuffer {
+  const buf = new ArrayBuffer(9);
+  new DataView(buf).setUint8(0, slot);
+  encodeInto(
+    { seq, phoneTs, touchLag, buttons: 0, axisX: 0, axisY: 0 },
+    new DataView(buf, 1, 8),
+  );
+  return buf;
+}
+
+test('resets slot telemetry on disconnect so a new player starting at seq 0 has clean metrics', async () => {
+  setupBrowserEnv({
+    lanIp: '192.168.1.42',
+    port: 8443,
+  });
+
+  const session = startSession({
+    setRoomId() {},
+    setQrUrl() {},
+    setPlayers() {},
+    setPrimary() {},
+    setSdpWarning() {},
+    setStandby() {},
+    setMatch() {},
+    setMatchOver() {},
+    setScoreRows() {},
+    setBanner() {},
+    setNotice() {},
+    setSelectedId() {},
+    setBotLobby() {},
+  });
+
+  try {
+    const socket = sockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    socket.dispatchEvent(new Event('open'));
+    await flushMicrotasks();
+
+    // Player 0 connects and sends telemetry + high seq input over WS fallback.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:players',
+        payload: {
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00', teamId: null, connected: true }],
+        },
+      }),
+    }));
+    await flushMicrotasks();
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'clock:offset', payload: { slot: 0, theta: 12 } }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'phone:tier', payload: { slot: 0, tier: '30', lowPower: true, cores: 4 } }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'phone:longtask', payload: { slot: 0, n: 5 } }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: wsInputFrame(0, 40000, 1000, 8),
+    }));
+
+    const beforeDisconnect = session.readTelemetry(0);
+    expect(beforeDisconnect?.hz).toBe(1);
+    expect(beforeDisconnect?.hasOffset).toBe(true);
+    expect(beforeDisconnect?.tier).toBe('30');
+    expect(beforeDisconnect?.longTasks).toBe(5);
+    expect(beforeDisconnect?.transport).toBe('ws');
+
+    // Player 0 leaves / is kicked -> slot telemetry resets to defaults.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:players',
+        payload: { players: [] },
+      }),
+    }));
+
+    expect(session.readTelemetry(0)).toEqual({
+      hz: 0,
+      tier: '60',
+      lowPower: false,
+      cores: 0,
+      touchMs: 0,
+      netP50: null,
+      netP99: null,
+      jitter: 0,
+      lossPct: 0,
+      longTasks: 0,
+      transport: 'idle',
+      hasOffset: false,
+    });
+
+    // New player joins slot 0 starting at seq 0 -> accepted with 0% loss and no leaked state.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:players',
+        payload: {
+          players: [{ index: 0, name: 'BOB', color: '#FF4D00', teamId: null, connected: true }],
+        },
+      }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: wsInputFrame(0, 0, 2000, 4),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: wsInputFrame(0, 1, 2016, 4),
+    }));
+
+    const afterRejoin = session.readTelemetry(0);
+    expect(afterRejoin?.hz).toBe(2);
+    expect(afterRejoin?.lossPct).toBe(0);
+    expect(afterRejoin?.longTasks).toBe(0);
+    expect(afterRejoin?.hasOffset).toBe(false);
+    expect(afterRejoin?.tier).toBe('60');
+  } finally {
+    session.stop();
   }
 });
