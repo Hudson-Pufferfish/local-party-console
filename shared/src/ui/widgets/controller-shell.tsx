@@ -86,6 +86,43 @@ export function pressControllerButton(
   pulseHaptic(hapticMs, taptic);
 }
 
+export function applyHostCooldowns(
+  pad: PadStatePayload,
+  meters: Partial<Record<ButtonBit, ButtonMeter>> | undefined,
+  triggerCooldown: (bit: ButtonBit, durationMs: number) => void,
+  clearCooldown: (bit: ButtonBit) => void,
+  nowMs: number = Date.now(),
+): void {
+  const remaining = pad.cooldownRemainingMs;
+  if (remaining !== undefined) {
+    const count = Math.min(remaining.length, 4);
+    for (let i = 0; i < count; i += 1) {
+      const bit = i as ButtonBit;
+      if (meters?.[bit] !== undefined) continue;
+      const ms = remaining[bit];
+      if (ms === undefined || !Number.isFinite(ms) || ms <= 0) {
+        clearCooldown(bit);
+      } else {
+        triggerCooldown(bit, Math.max(1, Math.round(ms)));
+      }
+    }
+    return;
+  }
+  const cooldownEndsAt = pad.cooldownEndsAt;
+  if (cooldownEndsAt === undefined) return;
+  const count = Math.min(cooldownEndsAt.length, 4);
+  for (let i = 0; i < count; i += 1) {
+    const bit = i as ButtonBit;
+    if (meters?.[bit] !== undefined) continue;
+    const endsAt = cooldownEndsAt[bit];
+    if (endsAt === undefined || !Number.isFinite(endsAt) || endsAt <= nowMs) {
+      clearCooldown(bit);
+    } else {
+      triggerCooldown(bit, Math.max(1, Math.round(endsAt - nowMs)));
+    }
+  }
+}
+
 export interface ControllerShellProps {
   readonly color: string;
   readonly name: string;
@@ -173,20 +210,8 @@ export const ControllerShell: VoidComponent<ControllerShellProps> = (props) => {
     }, durationMs);
   }
 
-  function syncHostCooldowns(cooldownEndsAt: readonly number[] | undefined): void {
-    if (cooldownEndsAt === undefined) return;
-    const now = Date.now();
-    const count = Math.min(cooldownEndsAt.length, 4);
-    for (let i = 0; i < count; i += 1) {
-      const bit = i as ButtonBit;
-      if (props.meters?.[bit] !== undefined) continue;
-      const endsAt = cooldownEndsAt[bit];
-      if (endsAt === undefined || endsAt <= now) {
-        clearCooldown(bit);
-      } else {
-        triggerCooldown(bit, Math.max(1, Math.round(endsAt - now)));
-      }
-    }
+  function syncHostCooldowns(pad: PadStatePayload): void {
+    applyHostCooldowns(pad, props.meters, triggerCooldown, clearCooldown);
   }
 
   const activePadState = createMemo<PadStatePayload | null>(() => {
@@ -212,14 +237,14 @@ export const ControllerShell: VoidComponent<ControllerShellProps> = (props) => {
     ({ slot, padState, control }) => {
       if (padState !== undefined) {
         if (padState !== null && padState.slot === slot) {
-          syncHostCooldowns(padState.cooldownEndsAt);
+          syncHostCooldowns(padState);
         }
         return;
       }
       const parsed = readPadStateMessage(control, slot);
       if (parsed !== null) {
         setPadFromControl(parsed);
-        syncHostCooldowns(parsed.cooldownEndsAt);
+        syncHostCooldowns(parsed);
       }
     },
   );

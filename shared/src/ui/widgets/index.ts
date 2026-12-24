@@ -1,6 +1,6 @@
 export { ArcadeButton } from './arcade-button.tsx';
 export { BotDifficultySelector } from './bot-difficulty-selector.tsx';
-export { ControllerShell, pressControllerButton } from './controller-shell.tsx';
+export { ControllerShell, applyHostCooldowns, pressControllerButton } from './controller-shell.tsx';
 export type { ButtonMeter, ControllerShellProps } from './controller-shell.tsx';
 export { GameCard } from './game-card.tsx';
 export { HudModal } from './hud-modal.tsx';

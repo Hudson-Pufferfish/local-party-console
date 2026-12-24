@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { PAD_STATE_TYPE } from '@shared/engine/net';
 import {
   CYBER_CITADEL_CONSTANTS as C,
@@ -101,9 +101,9 @@ test('buildCyberRehydrateEvents emits slot-scoped pad:state with remaining coold
   s[b0 + CYBER_PLAYER_OFFSET.x] = 50;
   s[b0 + CYBER_PLAYER_OFFSET.y] = 0;
   s[b0 + CYBER_PLAYER_OFFSET.railCooldown] = 1.5;
+  s[b0 + CYBER_PLAYER_OFFSET.dashCooldown] = 0.75;
 
-  const now = 100000;
-  const events = buildCyberRehydrateEvents(s, 0, now);
+  const events = buildCyberRehydrateEvents(s, 0);
   expect(events.length).toBeGreaterThanOrEqual(1);
   const padEvent = events.find((e) => e.type === PAD_STATE_TYPE);
   expect(padEvent).toBeDefined();
@@ -111,12 +111,43 @@ test('buildCyberRehydrateEvents emits slot-scoped pad:state with remaining coold
     slot: number;
     labels: string[];
     disabled: number;
-    cooldownEndsAt: number[];
+    cooldownRemainingMs: number[];
+    cooldownEndsAt?: number[];
   };
   expect(payload.slot).toBe(0);
   expect(payload.labels[3]).toBe('BOMB');
   expect(payload.disabled & 0x08).toBe(0);
-  expect(payload.cooldownEndsAt[0]).toBe(now + 1500);
+  expect(payload.cooldownRemainingMs).toEqual([1500, 750, 0, 0]);
+  expect(payload.cooldownEndsAt).toBeUndefined();
+});
+
+test('createCyberEventsDiff emits cooldownRemainingMs independent of Date.now()', () => {
+  const dateSpy = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+  const diff = createCyberEventsDiff();
+  const prev = makeState();
+  const next = new Float32Array(prev);
+  next[CYBER_HEADER.tickId] = 1;
+  next[CYBER_HEADER.phaseEnum] = CYBER_PHASE.WAVE_ACTIVE;
+  diff(prev, next);
+
+  prev.set(next);
+  next[CYBER_HEADER.tickId] = 2;
+  const b0 = playerBase(0);
+  next[b0 + CYBER_PLAYER_OFFSET.railCooldown] = 2.5;
+  next[b0 + CYBER_PLAYER_OFFSET.dashCooldown] = 1.5;
+  dateSpy.mockReturnValue(1_999_999_999_999);
+
+  const ev = diff(prev, next);
+  const p0Pad = ev.find(
+    (e) => e.type === PAD_STATE_TYPE && (e.payload as { slot: number }).slot === 0,
+  );
+  expect(p0Pad).toBeDefined();
+  const payload = p0Pad?.payload as {
+    cooldownRemainingMs: number[];
+    cooldownEndsAt?: number[];
+  };
+  expect(payload.cooldownRemainingMs).toEqual([2500, 1500, 0, 0]);
+  expect(payload.cooldownEndsAt).toBeUndefined();
 });
 
 test("buildCyberRehydrateEvents disables BOMB on rejoin in wave 2 when EMP was fired in wave 2 even if wave 1 EMP was skipped", () => {
@@ -128,7 +159,7 @@ test("buildCyberRehydrateEvents disables BOMB on rejoin in wave 2 when EMP was f
   s[b0 + CYBER_PLAYER_OFFSET.x] = 50;
   s[b0 + CYBER_PLAYER_OFFSET.y] = 0;
 
-  const events = buildCyberRehydrateEvents(s, 0, 100000);
+  const events = buildCyberRehydrateEvents(s, 0);
   const padEvent = events.find((e) => e.type === PAD_STATE_TYPE);
   expect(padEvent).toBeDefined();
   const payload = padEvent?.payload as {
@@ -138,4 +169,8 @@ test("buildCyberRehydrateEvents disables BOMB on rejoin in wave 2 when EMP was f
   };
   expect(payload.labels[3]).toBe("REVIVE");
   expect((payload.disabled & 0x08)).not.toBe(0);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

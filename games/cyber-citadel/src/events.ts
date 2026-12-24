@@ -68,7 +68,6 @@ function computeSlotPadContext(
 export function buildCyberRehydrateEvents(
   state: Float32Array,
   slot: number,
-  nowMs: number = Date.now(),
 ): Envelope[] {
   if (!Number.isInteger(slot) || slot < 0 || slot >= C.maxPlayers) return [];
   const base = playerBase(slot);
@@ -84,9 +83,9 @@ export function buildCyberRehydrateEvents(
     slot,
     labels: ['LASER', 'DASH', 'WALL', ctx.yLabel],
     disabled: ctx.disabled,
-    cooldownEndsAt: [
-      railCd > 0 ? Math.round(nowMs + railCd * 1000) : 0,
-      dashCd > 0 ? Math.round(nowMs + dashCd * 1000) : 0,
+    cooldownRemainingMs: [
+      railCd > 0 ? Math.round(railCd * 1000) : 0,
+      dashCd > 0 ? Math.round(dashCd * 1000) : 0,
       0,
       0,
     ],
@@ -154,7 +153,6 @@ export function createCyberEventsDiff(): (prev: Float32Array, next: Float32Array
       events.push(envelope('cyber:match_end', { won, wavesCleared }));
     }
 
-    const nowMs = Date.now();
     for (let s = 0; s < C.maxPlayers; s += 1) {
       const base = playerBase(s);
       const prevFlags = prev[base + CYBER_PLAYER_OFFSET.flags] ?? 0;
@@ -192,9 +190,9 @@ export function createCyberEventsDiff(): (prev: Float32Array, next: Float32Array
           disabled: ctx.disabled,
           ...(railChanged || dashChanged
             ? {
-                cooldownEndsAt: [
-                  nextRail > 0 ? Math.round(nowMs + nextRail * 1000) : 0,
-                  nextDash > 0 ? Math.round(nowMs + nextDash * 1000) : 0,
+                cooldownRemainingMs: [
+                  nextRail > 0 ? Math.round(nextRail * 1000) : 0,
+                  nextDash > 0 ? Math.round(nextDash * 1000) : 0,
                   0,
                   0,
                 ],

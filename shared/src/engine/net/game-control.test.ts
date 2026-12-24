@@ -75,4 +75,26 @@ describe('game-control message helpers', () => {
     expect(parsePadStatePayload({ slot: 8 })).toBeNull();
     expect(parsePadStatePayload({ slot: 1.5 })).toBeNull();
   });
+
+  test('parsePadStatePayload parses cooldownRemainingMs, clamps invalid values to 0, and caps length at 4', () => {
+    const parsed = parsePadStatePayload({
+      slot: 1,
+      cooldownRemainingMs: [1499.6, -50, Number.NaN, Number.POSITIVE_INFINITY, 900],
+      cooldownEndsAt: [50000, 0, 0, 0],
+    });
+    expect(parsed).toEqual({
+      slot: 1,
+      cooldownRemainingMs: [1500, 0, 0, 0],
+      cooldownEndsAt: [50000, 0, 0, 0],
+    });
+
+    const fractional = parsePadStatePayload({
+      slot: 0,
+      cooldownRemainingMs: [0, 800.4, 2499.5, 'bad', 3000],
+    });
+    expect(fractional).toEqual({
+      slot: 0,
+      cooldownRemainingMs: [0, 800, 2500, 0],
+    });
+  });
 });
