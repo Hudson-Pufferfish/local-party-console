@@ -713,3 +713,251 @@ test('a second signal:offer after a finished handshake closes the old peer and D
     globalThis.RTCPeerConnection = previousPeer;
   }
 });
+
+test('reconnect cleans up prior heartbeat timer loop and PerformanceObserver without leaking', () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  vi.useFakeTimers();
+  openSockets.length = 0;
+
+  let dcHeartbeats = 0;
+
+  class FakeChannel {
+    binaryType = 'blob';
+    readyState: RTCDataChannelState = 'open';
+    bufferedAmount = 0;
+    close(): void {
+      this.readyState = 'closed';
+    }
+    send(data: ArrayBuffer): void {
+      if (data.byteLength === 4) dcHeartbeats += 1;
+    }
+  }
+
+  class FakePeer {
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    channel = new FakeChannel();
+    createDataChannel(): FakeChannel {
+      return this.channel;
+    }
+    close(): void {
+      this.signalingState = 'closed';
+    }
+  }
+
+  class FakePerformanceObserver {
+    static instances: FakePerformanceObserver[] = [];
+    callback: PerformanceObserverCallback;
+    observed = false;
+    disconnected = false;
+
+    constructor(callback: PerformanceObserverCallback) {
+      this.callback = callback;
+      FakePerformanceObserver.instances.push(this);
+    }
+
+    observe(): void {
+      this.observed = true;
+    }
+
+    disconnect(): void {
+      this.disconnected = true;
+    }
+
+    static triggerLongTask(duration: number): void {
+      const list = {
+        getEntries: () => [{ duration } as PerformanceEntry],
+      } as PerformanceObserverEntryList;
+      for (const instance of FakePerformanceObserver.instances) {
+        if (instance.observed && !instance.disconnected) {
+          instance.callback(list, instance as unknown as PerformanceObserver);
+        }
+      }
+    }
+  }
+
+  vi.stubGlobal('WebSocket', OpenSocket);
+  vi.stubGlobal('RTCPeerConnection', FakePeer);
+  vi.stubGlobal('PerformanceObserver', FakePerformanceObserver);
+
+  const sentTexts: string[] = [];
+  const attachSend = (socket: OpenSocket): void => {
+    socket.send = (data: string | ArrayBuffer) => {
+      if (typeof data === 'string') sentTexts.push(data);
+    };
+  };
+
+  const link = connectPhone('ABCD', {
+    onJoined() {},
+    onFull() {},
+    onMount() {},
+    onPong() {},
+    onLink() {},
+  });
+
+  const firstSocket = openSockets[0];
+  if (firstSocket === undefined) throw new Error('missing first socket');
+  attachSend(firstSocket);
+  firstSocket.dispatchEvent(new Event('open'));
+  firstSocket.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({
+      type: 'room:joined',
+      payload: {
+        index: 0,
+        sessionToken: 'tok-1',
+        players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+      },
+    }),
+  }));
+
+  const firstJoinTimerCount = vi.getTimerCount();
+  expect(firstJoinTimerCount).toBeGreaterThan(0);
+
+  dcHeartbeats = 0;
+  vi.advanceTimersByTime(400);
+  const firstJoinHeartbeats = dcHeartbeats;
+  expect(firstJoinHeartbeats).toBeGreaterThan(0);
+
+  // Drop the socket, reconnect, and receive a second room:joined.
+  firstSocket.close();
+  firstSocket.dispatchEvent(new Event('close'));
+  link.reconnect();
+
+  const secondSocket = openSockets[1];
+  if (secondSocket === undefined) throw new Error('missing second socket');
+  attachSend(secondSocket);
+  secondSocket.dispatchEvent(new Event('open'));
+  secondSocket.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({
+      type: 'room:joined',
+      payload: {
+        index: 0,
+        sessionToken: 'tok-2',
+        players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+      },
+    }),
+  }));
+
+  // Reconnect must not leave a duplicate heartbeat loop running.
+  expect(vi.getTimerCount()).toBe(firstJoinTimerCount);
+
+  // Only the active PerformanceObserver reports a 30ms long task.
+  sentTexts.length = 0;
+  FakePerformanceObserver.triggerLongTask(30);
+  const longTaskMessages = sentTexts.filter((frame) => frame.includes('"phone:longtask"'));
+  expect(longTaskMessages).toHaveLength(1);
+
+  // Heartbeat cadence matches a single loop across the same 400ms window.
+  dcHeartbeats = 0;
+  vi.advanceTimersByTime(400);
+  expect(dcHeartbeats).toBe(firstJoinHeartbeats);
+
+  // Closing the link disconnects every PerformanceObserver and leaves no leaked timers.
+  link.close();
+  expect(FakePerformanceObserver.instances.length).toBeGreaterThanOrEqual(2);
+  expect(FakePerformanceObserver.instances.every((instance) => instance.disconnected)).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+
+  dcHeartbeats = 0;
+  vi.advanceTimersByTime(1000);
+  expect(dcHeartbeats).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('watchLongTasks disconnects and clears observer if observe() throws', () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  vi.useFakeTimers();
+  openSockets.length = 0;
+
+  class FakeChannel {
+    binaryType = 'blob';
+    readyState: RTCDataChannelState = 'open';
+    bufferedAmount = 0;
+    close(): void {
+      this.readyState = 'closed';
+    }
+    send(): void {}
+  }
+
+  class FakePeer {
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    channel = new FakeChannel();
+    createDataChannel(): FakeChannel {
+      return this.channel;
+    }
+    close(): void {
+      this.signalingState = 'closed';
+    }
+  }
+
+  const created: Array<{ disconnected: boolean }> = [];
+  class ThrowingObserver {
+    disconnected = false;
+    constructor(_callback: PerformanceObserverCallback) {
+      created.push(this);
+    }
+    observe(): void {
+      throw new Error('longtask unsupported');
+    }
+    disconnect(): void {
+      this.disconnected = true;
+    }
+  }
+
+  vi.stubGlobal('WebSocket', OpenSocket);
+  vi.stubGlobal('RTCPeerConnection', FakePeer);
+  vi.stubGlobal('PerformanceObserver', ThrowingObserver);
+
+  const link = connectPhone('ABCD', {
+    onJoined() {},
+    onFull() {},
+    onMount() {},
+    onPong() {},
+    onLink() {},
+  });
+  const socket = openSockets[0];
+  if (socket === undefined) throw new Error('missing socket');
+  socket.dispatchEvent(new Event('open'));
+  socket.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({
+      type: 'room:joined',
+      payload: {
+        index: 0,
+        sessionToken: 'tok-throw',
+        players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+      },
+    }),
+  }));
+
+  expect(created).toHaveLength(1);
+  expect(created[0]!.disconnected).toBe(true);
+  link.close();
+  expect(vi.getTimerCount()).toBe(0);
+});
