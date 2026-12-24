@@ -4,6 +4,15 @@ import { CONTROLLER_REV } from '@shared/engine/net/sdp';
 import { startSession } from './session.ts';
 import { resetTabLocksForTest } from './sim-lock.ts';
 
+vi.mock('phaser', () => ({
+  default: {
+    CANVAS: 1,
+    Scale: { NONE: 0 },
+    Game: class {},
+    Scene: class {},
+  },
+}));
+
 class MockSocket extends EventTarget {
   static OPEN = 1;
   binaryType = 'arraybuffer';
@@ -325,6 +334,87 @@ test('resets slot telemetry on disconnect so a new player starting at seq 0 has 
     expect(afterRejoin?.longTasks).toBe(0);
     expect(afterRejoin?.hasOffset).toBe(false);
     expect(afterRejoin?.tier).toBe('60');
+  } finally {
+    session.stop();
+  }
+});
+
+test('emits bomb:state when a player reconnects mid-match in a bomb-pass session', async () => {
+  setupBrowserEnv({
+    lanIp: '192.168.1.42',
+    port: 8443,
+  });
+
+  const session = startSession({
+    setRoomId() {},
+    setQrUrl() {},
+    setPlayers() {},
+    setPrimary() {},
+    setSdpWarning() {},
+    setStandby() {},
+    setMatch() {},
+    setMatchOver() {},
+    setScoreRows() {},
+    setBanner() {},
+    setNotice() {},
+    setSelectedId() {},
+    setBotLobby() {},
+  });
+
+  try {
+    const socket = sockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+    socket.dispatchEvent(new Event('open'));
+    await flushMicrotasks();
+
+    const dispatchPlayers = (connected0: boolean, connected1: boolean): void => {
+      socket.dispatchEvent(new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'room:players',
+          payload: {
+            players: [
+              { index: 0, name: 'ADA', color: '#FF4D00', teamId: null, connected: connected0 },
+              { index: 1, name: 'BEAU', color: '#00C853', teamId: null, connected: connected1 },
+            ],
+          },
+        }),
+      }));
+    };
+
+    const sentBombStates = () =>
+      socket.sent
+        .map((raw) => JSON.parse(raw) as { type: string; payload?: unknown })
+        .filter((frame) => frame.type === 'bomb:state');
+
+    dispatchPlayers(true, true);
+    session.selectGame('bomb-pass');
+    session.start();
+
+    await vi.waitFor(() => {
+      const started = socket.sent.some(
+        (raw) => raw.includes('"type":"room:phase"') && raw.includes('"phase":"match"'),
+      );
+      expect(started).toBe(true);
+    });
+
+    expect(sentBombStates()).toHaveLength(0);
+
+    dispatchPlayers(true, false);
+    expect(sentBombStates()).toHaveLength(0);
+
+    dispatchPlayers(true, true);
+    const states = sentBombStates();
+    expect(states).toHaveLength(1);
+    expect(states[0]).toEqual({
+      type: 'bomb:state',
+      roomId: '',
+      payload: {
+        holderIndex: -1,
+        remainingMs: 0,
+        aliveMask: 0b00000011,
+        scores: [0, 0, 0, 0, 0, 0, 0, 0],
+      },
+    });
   } finally {
     session.stop();
   }

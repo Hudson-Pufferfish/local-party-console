@@ -211,3 +211,97 @@ test('buildBombRehydrateEvent captures live holder, remaining fuse, aliveMask, s
     },
   });
 });
+
+test('buildBombRehydrateEvent keeps eliminated players OUT during practice break while revived pucks still move', () => {
+  const sim = createBombPassSimulation();
+  sim.startMatch([0, 1, 2], 42);
+  const dt = 1 / 60;
+
+  // Step through Round 1 until roundEnd.
+  let stepped = 0;
+  while (sim.state[H.phase] !== P.roundEnd && stepped < 60 * 90) {
+    sim.step(dt);
+    stepped += 1;
+  }
+  expect(sim.state[H.phase]).toBe(P.roundEnd);
+
+  let winnerSlot = -1;
+  for (let slot = 0; slot < 3; slot += 1) {
+    if (((sim.state[PLAYER + slot * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) {
+      winnerSlot = slot;
+    }
+  }
+  expect(winnerSlot).toBeGreaterThanOrEqual(0);
+  const eliminatedSlot = [0, 1, 2].find((slot) => slot !== winnerSlot)!;
+  const roundScores = Array.from({ length: 8 }, (_, slot) => sim.state[PLAYER + slot * STRIDE + 9] ?? 0);
+
+  // During roundEnd, only the round survivor is marked alive in bomb:state.
+  expect(buildBombRehydrateEvent(sim.state)).toEqual({
+    type: 'bomb:state',
+    roomId: '',
+    payload: {
+      holderIndex: -1,
+      remainingMs: 0,
+      aliveMask: 1 << winnerSlot,
+      scores: roundScores,
+    },
+  });
+
+  // Advance into the post-round practice break without emitting a spurious explosion.
+  let prev = new Float32Array(sim.state);
+  let sawBreakExplosion = false;
+  while (sim.state[H.phase] !== P.practice && stepped < 60 * 95) {
+    sim.step(dt);
+    stepped += 1;
+    const diffEvents = eventsFromHeaderDiff(prev, sim.state);
+    if (diffEvents.some((ev) => ev.type === 'bomb:explosion')) sawBreakExplosion = true;
+    prev = new Float32Array(sim.state);
+  }
+  expect(sim.state[H.phase]).toBe(P.practice);
+  expect(sawBreakExplosion).toBe(false);
+
+  // Eliminated player is revived in the arena and can move during the break.
+  const baseElim = PLAYER + eliminatedSlot * STRIDE;
+  const startX = sim.state[baseElim]!;
+  const startY = sim.state[baseElim + 1]!;
+  sim.applyInput(eliminatedSlot, 0, 127, 0);
+  for (let i = 0; i < 10; i += 1) sim.step(dt);
+  expect(Math.hypot(sim.state[baseElim]! - startX, sim.state[baseElim + 1]! - startY)).toBeGreaterThan(1);
+
+  // Rehydration during the practice break still reports eliminated players as OUT until bomb:round_start.
+  expect(buildBombRehydrateEvent(sim.state)).toEqual({
+    type: 'bomb:state',
+    roomId: '',
+    payload: {
+      holderIndex: -1,
+      remainingMs: 0,
+      aliveMask: 1 << winnerSlot,
+      scores: roundScores,
+    },
+  });
+
+  // Once the break ends and Round 2 countdown starts, all contenders are SAFE again with no explosion event.
+  prev = new Float32Array(sim.state);
+  let sawRoundStart = false;
+  while (sim.state[H.phase] !== P.countdown && stepped < 60 * 125) {
+    sim.step(dt);
+    stepped += 1;
+    const diffEvents = eventsFromHeaderDiff(prev, sim.state);
+    if (diffEvents.some((ev) => ev.type === 'bomb:explosion')) sawBreakExplosion = true;
+    if (diffEvents.some((ev) => ev.type === 'bomb:round_start')) sawRoundStart = true;
+    prev = new Float32Array(sim.state);
+  }
+  expect(sim.state[H.phase]).toBe(P.countdown);
+  expect(sawBreakExplosion).toBe(false);
+  expect(sawRoundStart).toBe(true);
+  expect(buildBombRehydrateEvent(sim.state)).toEqual({
+    type: 'bomb:state',
+    roomId: '',
+    payload: {
+      holderIndex: -1,
+      remainingMs: 0,
+      aliveMask: 0b00000111,
+      scores: roundScores,
+    },
+  });
+});

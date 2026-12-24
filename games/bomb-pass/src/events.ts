@@ -14,11 +14,13 @@ import { hasUniqueWinner, isRoundSuddenDeath, isSuddenDeath } from './scoreboard
 const SLOTS = C.maxPlayers;
 
 export function buildBombRehydrateEvent(state: Float32Array): Envelope {
+  const phase = state[H.phase] ?? 0;
   let aliveMask = 0;
   for (let index = 0; index < SLOTS; index += 1) {
-    if (((state[PLAYER + index * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) {
-      aliveMask |= 1 << index;
-    }
+    const flags = state[PLAYER + index * STRIDE + 8] ?? 0;
+    if ((flags & BOMB_FLAG_ALIVE) === 0) continue;
+    if (phase === P.practice && (flags & BOMB_FLAG_EXPLODED) !== 0) continue;
+    aliveMask |= 1 << index;
   }
   const rawHolder = Math.round(state[H.bombHolder] ?? -1);
   const holderIndex =
