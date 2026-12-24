@@ -20,6 +20,7 @@ import {
   VirtualJoystick,
 } from '@shared/ui';
 import { ControllerStage } from './controller-stage.tsx';
+import { createControlFlusher, createPendingControlQueue } from './control-queue.ts';
 import { shouldOpenStatusModalOnRelease } from './modal-press.ts';
 import {
   OrientationToggle,
@@ -161,11 +162,19 @@ export const App: VoidComponent = () => {
   const [control, setControl] = createSignal<ControllerControl | null>(null);
   const [padState, setPadState] = createSignal<PadStatePayload | null>(null);
   const [loadedView, setLoadedView] = createSignal<VoidComponent<ControllerViewProps> | null>(null);
+  const pendingControls = createPendingControlQueue();
+  const controlFlusher = createControlFlusher(pendingControls, (msg) => setControl(msg));
   let link: PhoneLink | undefined;
   let knownSlot = -1;
   let joinPending = false;
   let joinTimer = 0;
   let viewLoadNonce = 0;
+  let viewMounted = false;
+
+  function clearPendingControls(): void {
+    controlFlusher.cancel();
+    pendingControls.clear();
+  }
 
   createEffect(
     () => undefined,
@@ -257,10 +266,13 @@ export const App: VoidComponent = () => {
         onKicked: () => {
           joinPending = false;
           window.clearTimeout(joinTimer);
+          clearPendingControls();
+          viewMounted = false;
           knownSlot = -1;
           setJoined(false);
           setSlot(-1);
           setColor('var(--theme-yellow)');
+          setLoadedView(() => null);
           setGameId('');
           setPhase('lobby');
           setTheme({});
@@ -270,12 +282,23 @@ export const App: VoidComponent = () => {
         },
         onMount: (id) => {
           if (!joined()) return;
+          clearPendingControls();
+          setControl(null);
           setPadState(null);
           setTheme(localTheme(id));
+          if (gameId() !== id) {
+            viewLoadNonce += 1;
+            viewMounted = false;
+          } else {
+            viewMounted = loadedView() !== null;
+          }
           setGameId(id);
           window.scrollTo(0, 0);
         },
         onUnmount: () => {
+          clearPendingControls();
+          viewMounted = false;
+          setLoadedView(() => null);
           setGameId('');
           setTheme({});
           setControl(null);
@@ -284,21 +307,25 @@ export const App: VoidComponent = () => {
         onPhase: (nextPhase) => {
           setPhase(nextPhase);
           if (nextPhase !== 'lobby') return;
+          clearPendingControls();
+          viewMounted = false;
+          setLoadedView(() => null);
           setGameId('');
           setTheme({});
           setControl(null);
           setPadState(null);
         },
         onControl: (type, payload) => {
+          const viewReady = viewMounted && loadedView() !== null;
           if (type === PAD_STATE_TYPE) {
             const parsed = parsePadStatePayload(payload);
             if (parsed !== null && parsed.slot === knownSlot) {
               setPadState(parsed);
-              setControl({ type, payload });
+              controlFlusher.route({ type, payload }, viewReady);
             }
             return;
           }
-          setControl({ type, payload });
+          controlFlusher.route({ type, payload }, viewReady);
         },
         onPong: (sent, received) => {
           if (samples === 0) {
@@ -346,6 +373,7 @@ export const App: VoidComponent = () => {
         isJoined: joined,
       });
       return () => {
+        clearPendingControls();
         window.clearTimeout(joinTimer);
         window.cancelAnimationFrame(raf);
         document.removeEventListener('visibilitychange', persist);
@@ -363,19 +391,26 @@ export const App: VoidComponent = () => {
       viewLoadNonce += 1;
       const nonce = viewLoadNonce;
       if (!isJoined || id === '') {
+        clearPendingControls();
+        viewMounted = false;
         setLoadedView(() => null);
         return;
       }
       const cached = controllerView(id);
       if (cached !== null) {
         setLoadedView(() => cached);
+        viewMounted = true;
+        controlFlusher.flush(() => nonce === viewLoadNonce);
         return;
       }
+      viewMounted = false;
       setLoadedView(() => null);
       void loadControllerView(id).then(
         (View) => {
           if (nonce !== viewLoadNonce || !joined() || gameId() !== id) return;
           setLoadedView(() => View);
+          viewMounted = true;
+          controlFlusher.flush(() => nonce === viewLoadNonce);
         },
         () => {
           if (nonce !== viewLoadNonce) return;
@@ -406,11 +441,14 @@ export const App: VoidComponent = () => {
     if (!canQuitController(joined(), phase())) return;
     joinPending = false;
     window.clearTimeout(joinTimer);
+    clearPendingControls();
+    viewMounted = false;
     knownSlot = -1;
     link?.leave();
     setJoined(false);
     setSlot(-1);
     setColor('var(--theme-yellow)');
+    setLoadedView(() => null);
     setGameId('');
     setPhase('lobby');
     setTheme({});
