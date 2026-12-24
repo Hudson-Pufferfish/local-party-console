@@ -553,10 +553,15 @@ export function connectPhone(
   }
 
   function onIce(payload: unknown): void {
-    if (pc === null) return;
+    if (pc === null || slot < 0) return;
+    const toSlot = readToSlot(payload);
+    if (toSlot !== slot) return;
+    if (pc.remoteDescription === null) return;
     const candidate = readCandidate(payload);
     if (candidate === null) return;
-    void pc.addIceCandidate(candidate);
+    void pc.addIceCandidate(candidate).catch(() => {
+      // Ignore late or stale ICE candidates after peer reset or teardown.
+    });
   }
 
   return {

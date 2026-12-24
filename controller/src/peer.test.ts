@@ -1361,3 +1361,219 @@ test('onOffer replaces a non-stable peer when idle and close ignores stale answe
     globalThis.RTCPeerConnection = previousPeer;
   }
 });
+
+test('signal:ice ignores other slots, missing slot, and pre-offer candidates while remoteDescription is null', async () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  openSockets.length = 0;
+
+  const added: RTCIceCandidateInit[] = [];
+  class IcePeer {
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    createDataChannel() {
+      return { binaryType: 'blob', readyState: 'open', bufferedAmount: 0, close() {}, send() {} };
+    }
+    async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.remoteDescription = desc as RTCSessionDescription;
+    }
+    async createAnswer(): Promise<RTCSessionDescriptionInit> {
+      return { type: 'answer', sdp: 'ans' };
+    }
+    async setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.localDescription = desc as RTCSessionDescription;
+    }
+    async addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
+      added.push(candidate);
+    }
+    close(): void {}
+  }
+
+  const previousSocket = globalThis.WebSocket;
+  const previousPeer = globalThis.RTCPeerConnection;
+  globalThis.WebSocket = OpenSocket as unknown as typeof WebSocket;
+  globalThis.RTCPeerConnection = IcePeer as unknown as typeof RTCPeerConnection;
+
+  const candidate = {
+    candidate: 'candidate:1 1 udp 2122260223 10.0.0.72 54321 typ host',
+    sdpMid: '0',
+    sdpMLineIndex: 0,
+  };
+
+  try {
+    const link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+    const socket = openSockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+
+    // Before offer (remoteDescription === null): other slot, missing slot, and own slot must all be ignored.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { slot: 1, candidate } }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { candidate } }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { slot: 0, candidate } }),
+    }));
+    expect(added).toEqual([]);
+
+    // After offer sets remoteDescription: other slot and missing slot must still be ignored.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:offer', payload: { toSlot: 0, sdp: 'offer-sdp' } }),
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { slot: 1, candidate } }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { candidate } }),
+    }));
+    expect(added).toEqual([]);
+
+    link.close();
+  } finally {
+    globalThis.WebSocket = previousSocket;
+    globalThis.RTCPeerConnection = previousPeer;
+  }
+});
+
+test('signal:ice adds own-slot candidates after remoteDescription is set and catches addIceCandidate rejections', async () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      memory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      memory.delete(key);
+    },
+  });
+  vi.stubGlobal('location', { host: '10.0.0.72:8443' });
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  openSockets.length = 0;
+
+  const added: RTCIceCandidateInit[] = [];
+  let shouldReject = false;
+  class IcePeer {
+    signalingState: RTCSignalingState = 'stable';
+    remoteDescription: RTCSessionDescription | null = null;
+    localDescription: RTCSessionDescription | null = null;
+    onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+    createDataChannel() {
+      return { binaryType: 'blob', readyState: 'open', bufferedAmount: 0, close() {}, send() {} };
+    }
+    async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.remoteDescription = desc as RTCSessionDescription;
+    }
+    async createAnswer(): Promise<RTCSessionDescriptionInit> {
+      return { type: 'answer', sdp: 'ans' };
+    }
+    async setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+      this.localDescription = desc as RTCSessionDescription;
+    }
+    addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
+      added.push(candidate);
+      if (shouldReject) {
+        return Promise.reject(new Error('OperationError: stale candidate'));
+      }
+      return Promise.resolve();
+    }
+    close(): void {}
+  }
+
+  const previousSocket = globalThis.WebSocket;
+  const previousPeer = globalThis.RTCPeerConnection;
+  globalThis.WebSocket = OpenSocket as unknown as typeof WebSocket;
+  globalThis.RTCPeerConnection = IcePeer as unknown as typeof RTCPeerConnection;
+
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown): void => {
+    unhandled.push(reason);
+  };
+  process.on('unhandledRejection', onUnhandled);
+
+  const first = {
+    candidate: 'candidate:1 1 udp 2122260223 10.0.0.72 54321 typ host',
+    sdpMid: '0',
+    sdpMLineIndex: 0,
+  };
+  const stale = {
+    candidate: 'candidate:2 1 udp 2122260223 10.0.0.72 54322 typ host',
+    sdpMid: '0',
+    sdpMLineIndex: 0,
+  };
+
+  try {
+    const link = connectPhone('ABCD', {
+      onJoined() {},
+      onFull() {},
+      onMount() {},
+      onPong() {},
+      onLink() {},
+    });
+    const socket = openSockets[0];
+    if (socket === undefined) throw new Error('missing socket');
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'room:joined',
+        payload: {
+          index: 0,
+          sessionToken: 'tok',
+          players: [{ index: 0, name: 'ADA', color: '#FF4D00' }],
+        },
+      }),
+    }));
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:offer', payload: { toSlot: 0, sdp: 'offer-sdp' } }),
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { slot: 0, candidate: first } }),
+    }));
+    shouldReject = true;
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({ type: 'signal:ice', payload: { slot: 0, candidate: stale } }),
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(added).toEqual([first, stale]);
+    expect(unhandled).toEqual([]);
+    link.close();
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+    globalThis.WebSocket = previousSocket;
+    globalThis.RTCPeerConnection = previousPeer;
+  }
+});
