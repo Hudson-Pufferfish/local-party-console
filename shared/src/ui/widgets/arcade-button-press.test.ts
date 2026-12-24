@@ -146,3 +146,80 @@ test('pointerup with mismatched pointerId, pointercancel, duplicate pointerdown,
 
   binding.unbind();
 });
+
+test('lostpointercapture releases active pointer, ignores mismatched pointerId, clears fromPointer, and allows re-press', () => {
+  const calls: Array<[boolean, number]> = [];
+  const button = createFakeButton();
+  const binding = bindArcadeButton(button, {
+    isDisabled: () => false,
+    onPressedChange: (pressed, ts) => calls.push([pressed, ts]),
+    now: () => 500,
+  });
+
+  // Press with pointerId 7.
+  button.dispatchEvent(pointerEvent('pointerdown', 7, 100));
+  expect(button.attributes['data-pressed']).toBe('true');
+  expect(calls).toEqual([[true, 100]]);
+
+  // Mismatched lostpointercapture does not release active pointer 7.
+  button.dispatchEvent(pointerEvent('lostpointercapture', 99, 120));
+  expect(button.attributes['data-pressed']).toBe('true');
+  expect(calls).toEqual([[true, 100]]);
+
+  // Matching lostpointercapture releases button and clears fromPointer.
+  button.dispatchEvent(pointerEvent('lostpointercapture', 7, 140));
+  expect(button.attributes['data-pressed']).toBe('false');
+  expect(calls).toEqual([
+    [true, 100],
+    [false, 140],
+  ]);
+
+  // Subsequent click still fires because lostpointercapture cleared fromPointer.
+  const click = new Event('click');
+  Object.defineProperty(click, 'timeStamp', { value: 160 });
+  button.dispatchEvent(click);
+  expect(calls).toEqual([
+    [true, 100],
+    [false, 140],
+    [true, 160],
+    [false, 160],
+  ]);
+
+  // Subsequent pointerdown with a new pointerId presses again.
+  button.dispatchEvent(pointerEvent('pointerdown', 8, 180));
+  expect(button.attributes['data-pressed']).toBe('true');
+  expect(calls).toEqual([
+    [true, 100],
+    [false, 140],
+    [true, 160],
+    [false, 160],
+    [true, 180],
+  ]);
+
+  binding.unbind();
+});
+
+test('lostpointercapture after normal pointerup does not clear fromPointer before synthetic click', () => {
+  const calls: Array<[boolean, number]> = [];
+  const button = createFakeButton();
+  const binding = bindArcadeButton(button, {
+    isDisabled: () => false,
+    onPressedChange: (pressed, ts) => calls.push([pressed, ts]),
+    now: () => 500,
+  });
+
+  button.dispatchEvent(pointerEvent('pointerdown', 7, 100));
+  button.dispatchEvent(pointerEvent('pointerup', 7, 120));
+  button.dispatchEvent(pointerEvent('lostpointercapture', 7, 121));
+
+  const syntheticClick = new Event('click');
+  Object.defineProperty(syntheticClick, 'timeStamp', { value: 122 });
+  button.dispatchEvent(syntheticClick);
+
+  expect(calls).toEqual([
+    [true, 100],
+    [false, 120],
+  ]);
+
+  binding.unbind();
+});
