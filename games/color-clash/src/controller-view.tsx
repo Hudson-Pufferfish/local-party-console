@@ -268,13 +268,6 @@ export const ColorClashController: VoidComponent<{
     }
   });
 
-  function onBoost(down: boolean, timeStamp: number, bit?: number): void {
-    if (down && boostState() === 'ready' && !watching()) {
-      startBoostCycle(3000, 8000);
-    }
-    props.onButton(down, timeStamp, bit);
-  }
-
   return (
     <ControllerShell
       color={props.color}
@@ -282,7 +275,7 @@ export const ColorClashController: VoidComponent<{
       slot={props.slot}
       layout={COLOR_CLASH_MANIFEST.controllerLayout}
       onAxes={props.onAxes}
-      onButton={onBoost}
+      onButton={props.onButton}
       meters={{ 0: boostMeterFor(boostState(), meterActiveMs(), meterCooldownMs()) }}
       customBoardClass="color-board"
       hud={

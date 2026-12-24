@@ -12,6 +12,7 @@ import {
 
 function mountColorController(
   initialControl: { type: string; payload: unknown } | null = null,
+  onButton: (down: boolean, timeStamp: number, bit?: number) => void = () => {},
 ) {
   const container = document.createElement('div');
   document.body.append(container);
@@ -26,7 +27,7 @@ function mountColorController(
         slot={2}
         control={control()}
         onAxes={() => {}}
-        onButton={() => {}}
+        onButton={onButton}
       />
     ),
     container,
@@ -311,5 +312,113 @@ test('reduceColorControl rehydrates WATCHING/OVERTIME, ROUND_END, and MATCH_OVER
     );
   } finally {
     mounted.unmount();
+  }
+});
+
+test('tapping BOOST during countdown, round end, or match over leaves the boost meter ready until host color:boost arrives', () => {
+  const buttonEvents: Array<[boolean, number | undefined]> = [];
+  const mounted = mountColorController(
+    {
+      type: 'color:round_start',
+      payload: { scores: [0, 0, 0, 0, 0, 0, 0, 0], activeMask: 0b00000111 },
+    },
+    (down, _timeStamp, bit) => {
+      buttonEvents.push([down, bit]);
+    },
+  );
+
+  try {
+    const button = mounted.container.querySelector<HTMLButtonElement>('.arcade-button');
+    const meter = () => mounted.container.querySelector<HTMLElement>('.button-cooldown-meter');
+    expect(button).not.toBeNull();
+    expect(meter()?.dataset.phase).toBe('ready');
+    expect(meter()?.style.transitionDuration).toBe('0ms');
+
+    // Tap BOOST during countdown
+    button!.click();
+    flush();
+    expect(buttonEvents).toEqual([
+      [true, 0],
+      [false, 0],
+    ]);
+    expect(meter()?.dataset.phase).toBe('ready');
+    expect(meter()?.style.transitionDuration).toBe('0ms');
+
+    // Tap BOOST during round end
+    mounted.setControl({
+      type: 'color:round_end',
+      payload: { winnerIndex: 0, scores: [2, 1, 0, 0, 0, 0, 0, 0], matchOver: false },
+    });
+    button!.click();
+    flush();
+    expect(meter()?.dataset.phase).toBe('ready');
+    expect(meter()?.style.transitionDuration).toBe('0ms');
+
+    // Tap BOOST during match over
+    mounted.setControl({
+      type: 'color:match_end',
+      payload: {
+        winnerIndex: 0,
+        percents: [40, 30, 20, 0, 0, 0, 0, 0],
+        scores: [6, 3, 1, 0, 0, 0, 0, 0],
+      },
+    });
+    button!.click();
+    flush();
+    expect(meter()?.dataset.phase).toBe('ready');
+    expect(meter()?.style.transitionDuration).toBe('0ms');
+  } finally {
+    mounted.unmount();
+  }
+});
+
+test('host color:boost for the player slot drives drain (3000ms), fill (5000ms), and ready transitions', () => {
+  vi.useFakeTimers();
+  const mounted = mountColorController({
+    type: 'color:round_start',
+    payload: { scores: [0, 0, 0, 0, 0, 0, 0, 0], activeMask: 0b00000111 },
+  });
+
+  try {
+    const meter = () => mounted.container.querySelector<HTMLElement>('.button-cooldown-meter');
+
+    // Boost event for another slot does not start this phone's meter
+    mounted.setControl({
+      type: 'color:boost',
+      payload: { playerIndex: 1, activeMs: 3000, cooldownMs: 8000 },
+    });
+    expect(meter()?.dataset.phase).toBe('ready');
+    expect(meter()?.style.transitionDuration).toBe('0ms');
+
+    // Authoritative color:boost for slot 2 starts 3000ms drain -> 5000ms fill -> ready
+    mounted.setControl({
+      type: 'color:boost',
+      payload: { playerIndex: 2, activeMs: 3000, cooldownMs: 8000 },
+    });
+    expect(meter()?.dataset.phase).toBe('drain');
+    expect(meter()?.style.transitionDuration).toBe('3000ms');
+
+    vi.advanceTimersByTime(2999);
+    flush();
+    expect(meter()?.dataset.phase).toBe('drain');
+    expect(meter()?.style.transitionDuration).toBe('3000ms');
+
+    vi.advanceTimersByTime(1);
+    flush();
+    expect(meter()?.dataset.phase).toBe('fill');
+    expect(meter()?.style.transitionDuration).toBe('5000ms');
+
+    vi.advanceTimersByTime(4999);
+    flush();
+    expect(meter()?.dataset.phase).toBe('fill');
+    expect(meter()?.style.transitionDuration).toBe('5000ms');
+
+    vi.advanceTimersByTime(1);
+    flush();
+    expect(meter()?.dataset.phase).toBe('ready');
+    expect(meter()?.style.transitionDuration).toBe('0ms');
+  } finally {
+    mounted.unmount();
+    vi.useRealTimers();
   }
 });
