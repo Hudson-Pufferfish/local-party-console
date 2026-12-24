@@ -424,6 +424,10 @@ export function connectPhone(
   }
 
   function startHeartbeat(): void {
+    if (beatTimer !== 0) {
+      window.clearTimeout(beatTimer);
+      beatTimer = 0;
+    }
     const arm = (): void => {
       if (stopped || slot < 0) return;
       const now = performance.now();
@@ -444,6 +448,8 @@ export function connectPhone(
 
   function watchLongTasks(): void {
     if (typeof PerformanceObserver !== 'function') return;
+    observer?.disconnect();
+    observer = null;
     try {
       observer = new PerformanceObserver((list) => {
         const entries = list.getEntries();
@@ -455,6 +461,7 @@ export function connectPhone(
       });
       observer.observe({ entryTypes: ['longtask'] });
     } catch {
+      observer?.disconnect();
       observer = null;
     }
   }
