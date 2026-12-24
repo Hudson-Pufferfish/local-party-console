@@ -582,6 +582,7 @@ export function connectPhone(
       observer = null;
       closePeer();
       disconnectSocket();
+      markUnjoined();
     },
   };
 }
