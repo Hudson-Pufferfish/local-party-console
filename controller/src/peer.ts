@@ -211,6 +211,7 @@ export function connectPhone(
       window.clearTimeout(secondPing);
       secondPing = 0;
     }
+    queue.length = 0;
     const current = new WebSocket(url);
     current.binaryType = 'arraybuffer';
     socket = current;
@@ -243,6 +244,7 @@ export function connectPhone(
     current.addEventListener('close', () => {
       if (socket !== current) return;
       socketOpen = false;
+      queue.length = 0;
       window.clearTimeout(connectTimer);
       connectTimer = 0;
       if (!stopped) hooks.onLink(false);
