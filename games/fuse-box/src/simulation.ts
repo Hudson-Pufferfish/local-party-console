@@ -1080,7 +1080,11 @@ export function createFuseBoxSimulation(): FuseSimulation {
       nextRingAt = -1; // cancel the countdown, banner and outline; nothing closes after the round ends
       sweepEndTile = spiralCursor; // stop a sweep that is in progress
       state[FUSE_HEADER.nextRingIn] = 0;
-      state[FUSE_HEADER.roundFlags] = (state[FUSE_HEADER.roundFlags] ?? 0) & ~FUSE_ROUND_FLAG.ringSweeping;
+      let endFlags = (state[FUSE_HEADER.roundFlags] ?? 0) & ~FUSE_ROUND_FLAG.ringSweeping;
+      if (hasSoleLeader(state, LAYOUT, matchTarget)) {
+        endFlags &= ~FUSE_ROUND_FLAG.suddenDeath;
+      }
+      state[FUSE_HEADER.roundFlags] = endFlags;
       state[FUSE_HEADER.phaseEnum] = FUSE_PHASE.roundEnd;
       state[FUSE_HEADER.phaseTimer] = suddenDeathActive ? C.roundEndSuddenDeath : C.roundEnd;
     }
@@ -1129,6 +1133,7 @@ export function createFuseBoxSimulation(): FuseSimulation {
         return;
       }
       if (hasSoleLeader(state, LAYOUT, matchTarget)) {
+        state[FUSE_HEADER.roundFlags] = (state[FUSE_HEADER.roundFlags] ?? 0) & ~FUSE_ROUND_FLAG.suddenDeath;
         state[FUSE_HEADER.phaseEnum] = FUSE_PHASE.matchOver;
         state[FUSE_HEADER.phaseTimer] = 0;
         return;
