@@ -19,6 +19,45 @@ function readNum(payload: unknown, key: string, fallback: number): number {
   return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
 }
 
+export interface CyberHudState {
+  readonly wave: number;
+  readonly downed: boolean;
+}
+
+export function createInitialCyberHudState(): CyberHudState {
+  return { wave: 1, downed: false };
+}
+
+export function reduceCyberControl(
+  prev: CyberHudState,
+  message: { type: string; payload: unknown } | null,
+  slot: number,
+): CyberHudState {
+  if (message === null) return prev;
+  if (message.type === 'cyber:wave_start') {
+    const target = readNum(message.payload, 'targetSlot', -1);
+    if (target !== -1 && target !== slot) return prev;
+    return { wave: readNum(message.payload, 'wave', prev.wave), downed: false };
+  }
+  if (message.type === 'cyber:rematch' || message.type === 'game:mount') {
+    return { ...prev, downed: false };
+  }
+  if (message.type === 'cyber:wave_end') {
+    return { wave: readNum(message.payload, 'wave', prev.wave), downed: false };
+  }
+  if (message.type === 'cyber:downed') {
+    const target = readNum(message.payload, 'slot', -1);
+    if (target === slot) return { ...prev, downed: true };
+    return prev;
+  }
+  if (message.type === 'cyber:revived') {
+    const target = readNum(message.payload, 'slot', -1);
+    if (target === slot) return { ...prev, downed: false };
+    return prev;
+  }
+  return prev;
+}
+
 export const CyberCitadelController: VoidComponent<{
   color: string;
   name: string;
@@ -28,12 +67,9 @@ export const CyberCitadelController: VoidComponent<{
   onAxes: (x: number, y: number, timeStamp: number) => void;
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
-  const initialWave =
-    props.control?.type === 'cyber:wave_start' || props.control?.type === 'cyber:wave_end'
-      ? readNum(props.control.payload, 'wave', 1)
-      : 1;
-  const [wave, setWave] = createSignal(initialWave);
-  const [downed, setDowned] = createSignal(false);
+  const [hud, setHud] = createSignal<CyberHudState>(
+    reduceCyberControl(createInitialCyberHudState(), props.control, props.slot),
+  );
   const [empFlash, setEmpFlash] = createSignal(false);
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
   let tapticRef: HTMLInputElement | undefined;
@@ -51,37 +87,20 @@ export const CyberCitadelController: VoidComponent<{
     () => props.control,
     (message) => {
       if (message === null) return;
+      setHud((prev) => reduceCyberControl(prev, message, props.slot));
       if (message.type === 'cyber:wave_start') {
         const target = readNum(message.payload, 'targetSlot', -1);
-        if (target !== -1 && target !== props.slot) return;
-        setWave(readNum(message.payload, 'wave', wave()));
-        setDowned(false);
-        vibrate(20);
-        return;
-      }
-      if (message.type === 'cyber:rematch' || message.type === 'game:mount') {
-        setDowned(false);
-        return;
-      }
-      if (message.type === 'cyber:wave_end') {
-        setWave(readNum(message.payload, 'wave', wave()));
-        setDowned(false);
+        if (target === -1 || target === props.slot) vibrate(20);
         return;
       }
       if (message.type === 'cyber:downed') {
         const target = readNum(message.payload, 'slot', -1);
-        if (target === props.slot) {
-          setDowned(true);
-          vibrate([40, 30, 40]);
-        }
+        if (target === props.slot) vibrate([40, 30, 40]);
         return;
       }
       if (message.type === 'cyber:revived') {
         const target = readNum(message.payload, 'slot', -1);
-        if (target === props.slot) {
-          setDowned(false);
-          vibrate(25);
-        }
+        if (target === props.slot) vibrate(25);
         return;
       }
       if (message.type === 'cyber:emp') {
@@ -121,8 +140,8 @@ export const CyberCitadelController: VoidComponent<{
           'data-emp-flash': empFlash() ? 'true' : 'false',
         }}
         hud={
-          <p class="cyber-readout" data-downed={downed() ? 'true' : 'false'}>
-            {formatCyberReadout(wave(), downed(), empFlash())}
+          <p class="cyber-readout" data-downed={hud().downed ? 'true' : 'false'}>
+            {formatCyberReadout(hud().wave, hud().downed, empFlash())}
           </p>
         }
       />
