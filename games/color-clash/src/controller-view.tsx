@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack, type VoidComponent } from 'solid-js';
 import { ControllerShell, type ButtonMeter } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
 import { COLOR_CLASH_MANIFEST } from './manifest.ts';
@@ -97,10 +97,12 @@ export const ColorClashController: VoidComponent<{
   onAxes: (x: number, y: number, timeStamp: number) => void;
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
-  const initial = reduceColorControl(
-    { pct: 0, score: 0, boostState: 'ready', overtime: false, watching: false },
-    props.control,
-    props.slot,
+  const initial = untrack(() =>
+    reduceColorControl(
+      { pct: 0, score: 0, boostState: 'ready', overtime: false, watching: false },
+      props.control,
+      props.slot,
+    ),
   );
   const [pct, setPct] = createSignal(initial.pct);
   const [score, setScore] = createSignal(initial.score);

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, type VoidComponent } from 'solid-js';
+import { createEffect, createSignal, untrack, type VoidComponent } from 'solid-js';
 import { ControllerShell } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
 import { SUMO_DASH_MANIFEST } from './manifest.ts';
@@ -69,7 +69,7 @@ export const SumoController: VoidComponent<{
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
   const [hud, setHud] = createSignal<SumoHudState>(
-    reduceSumoControl(createInitialSumoHudState(), props.control, props.slot),
+    untrack(() => reduceSumoControl(createInitialSumoHudState(), props.control, props.slot)),
   );
 
   createEffect(() => props.control, (message) => {
