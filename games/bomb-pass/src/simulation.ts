@@ -308,6 +308,7 @@ export function createBombPassSimulation(): BombPassSimulation {
       state[base + 7] = 0;
       contender[slot] = 1;
       let flags = BOMB_FLAG_ALIVE | BOMB_FLAG_CONTENDER;
+      if (!wasAlive) flags |= BOMB_FLAG_EXPLODED;
       if ((connectedMask & (1 << slot)) === 0) flags |= BOMB_FLAG_DISCONNECTED;
       state[base + 8] = flags;
       clampPuckInside(base, 0);

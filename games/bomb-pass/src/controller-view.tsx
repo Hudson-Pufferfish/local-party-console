@@ -104,6 +104,23 @@ export function reduceBombControl(
     };
   }
 
+  if (message.type === 'bomb:state') {
+    const holder = readNumberField(message.payload, 'holderIndex');
+    const remainingMs = Math.max(0, readNumberField(message.payload, 'remainingMs') ?? 0);
+    const aliveMask = readNumberField(message.payload, 'aliveMask');
+    const scores = readScores(message.payload);
+    const bit = Number.isInteger(slot) && slot >= 0 && slot < 8 ? 1 << slot : 0;
+    const alive = aliveMask !== null && bit !== 0 ? (aliveMask & bit) !== 0 : prev.alive;
+    const holding = bit !== 0 && alive && holder === slot;
+    return {
+      holdingBomb: holding,
+      remainingMs: holding ? remainingMs : 0,
+      urgency: urgencyForRemainingMs(remainingMs, holding),
+      alive,
+      score: scores !== null ? (scores[slot] ?? prev.score) : prev.score,
+    };
+  }
+
   return prev;
 }
 

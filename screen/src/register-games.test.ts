@@ -147,6 +147,10 @@ test('screenGames registers bomb-pass with lazy runtime and holistic config', as
   const runtime = await screenGames.load('bomb-pass');
   expect(typeof runtime.createSim).toBe('function');
   expect(typeof runtime.eventsFromHeaderDiff).toBe('function');
+  expect(typeof runtime.rehydrateEvent).toBe('function');
+  const sim = runtime.createSim();
+  sim.startMatch([0, 1]);
+  expect(runtime.rehydrateEvent?.(sim.state)?.type).toBe('bomb:state');
   expect(typeof runtime.createRenderer).toBe('function');
   expect(typeof runtime.writeBotInput).toBe('function');
   expect(typeof runtime.botLevels).toBe('function');
