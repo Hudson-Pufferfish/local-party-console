@@ -413,6 +413,7 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
       if (before && !after) {
         peers.close(slot);
         loop?.clearSeq(slot);
+        ingest.clearSlot(slot);
       }
       if (!before && after) {
         reconnected = true;

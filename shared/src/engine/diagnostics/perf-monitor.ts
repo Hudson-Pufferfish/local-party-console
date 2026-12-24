@@ -49,6 +49,7 @@ export interface Ingest {
   onTier(slot: number, tier: '60' | '30', lowPower: boolean, cores: number): void;
   onLongTask(slot: number, n: number): void;
   setTransport(slot: number, mode: 'idle' | 'dc' | 'ws'): void;
+  clearSlot(slot: number): void;
   read(slot: number): TelemetryRead;
 }
 
@@ -116,6 +117,11 @@ export function createIngest(): Ingest {
     row.transport = mode;
   }
 
+  function clearSlot(slot: number): void {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= SLOTS) return;
+    slots[slot] = createSlot();
+  }
+
   function read(slot: number): TelemetryRead {
     const row = slots[slot];
     if (row === undefined) return emptyRead();
@@ -158,7 +164,7 @@ export function createIngest(): Ingest {
     };
   }
 
-  return { onInput, onHeartbeat, onOffset, onTier, onLongTask, setTransport, read };
+  return { onInput, onHeartbeat, onOffset, onTier, onLongTask, setTransport, clearSlot, read };
 }
 
 function createSlot(): SlotRing {
