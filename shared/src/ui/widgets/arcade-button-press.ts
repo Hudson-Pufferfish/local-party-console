@@ -72,7 +72,7 @@ export function bindArcadeButton(
     ) {
       return;
     }
-    if (event.type === 'pointercancel') {
+    if (event.type === 'pointercancel' || event.type === 'lostpointercapture') {
       fromPointer = false;
     }
     releasePressed(pointer.timeStamp);
@@ -81,6 +81,7 @@ export function bindArcadeButton(
   el.addEventListener('pointerdown', onDown);
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
+  el.addEventListener('lostpointercapture', onUp);
   el.addEventListener('click', onClick);
 
   return {
@@ -90,6 +91,7 @@ export function bindArcadeButton(
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('lostpointercapture', onUp);
       el.removeEventListener('click', onClick);
     },
   };
