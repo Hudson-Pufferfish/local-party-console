@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type VoidComponent } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack, type VoidComponent } from 'solid-js';
 import { ControllerShell, type ButtonMeter } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
 import { COLOR_CLASH_MANIFEST } from './manifest.ts';
@@ -35,6 +35,15 @@ export function reduceColorControl(
   slot: number,
 ): { pct: number; score: number; boostState: BoostUiState; overtime: boolean; watching: boolean } {
   if (message === null) return prev;
+  if (message.type === 'color:rematch') {
+    return {
+      pct: 0,
+      score: 0,
+      boostState: 'ready',
+      overtime: false,
+      watching: false,
+    };
+  }
   if (message.type === 'color:match_start' || message.type === 'color:round_start') {
     const scores = readScores(message.payload);
     const score = scores !== null && slot >= 0 && slot < 8 ? (scores[slot] ?? prev.score) : prev.score;
@@ -88,10 +97,12 @@ export const ColorClashController: VoidComponent<{
   onAxes: (x: number, y: number, timeStamp: number) => void;
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
-  const initial = reduceColorControl(
-    { pct: 0, score: 0, boostState: 'ready', overtime: false, watching: false },
-    props.control,
-    props.slot,
+  const initial = untrack(() =>
+    reduceColorControl(
+      { pct: 0, score: 0, boostState: 'ready', overtime: false, watching: false },
+      props.control,
+      props.slot,
+    ),
   );
   const [pct, setPct] = createSignal(initial.pct);
   const [score, setScore] = createSignal(initial.score);
@@ -144,6 +155,17 @@ export const ColorClashController: VoidComponent<{
       if (target === null || target === props.slot) {
         buzz(message.payload);
       }
+      return;
+    }
+    if (message.type === 'color:rematch') {
+      clearTimers();
+      setPct(0);
+      setScore(0);
+      setBoostState('ready');
+      setOvertime(false);
+      setWatching(false);
+      setMeterActiveMs(3000);
+      setMeterCooldownMs(8000);
       return;
     }
     if (message.type === 'color:match_start' || message.type === 'color:round_start') {

@@ -58,6 +58,10 @@ export function reduceBombControl(
 ): BombHudState {
   if (message === null) return prev;
 
+  if (message.type === 'bomb:rematch') {
+    return createInitialBombHudState();
+  }
+
   if (message.type === 'bomb:round_start') {
     const scores = readScores(message.payload);
     return {

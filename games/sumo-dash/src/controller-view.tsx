@@ -1,12 +1,24 @@
-import { createEffect, createSignal, type VoidComponent } from 'solid-js';
+import { createEffect, createSignal, untrack, type VoidComponent } from 'solid-js';
 import { ControllerShell } from '@shared/ui/widgets';
 import { vibrate } from '@shared/ui/haptics';
 import { SUMO_DASH_MANIFEST } from './manifest.ts';
 import './controller-view.css';
 
+export interface SumoControlMessage {
+  type: string;
+  payload: unknown;
+}
+
 export interface SumoHudState {
   readonly alive: boolean;
   readonly score: number;
+}
+
+export function createInitialSumoHudState(): SumoHudState {
+  return {
+    alive: true,
+    score: 0,
+  };
 }
 
 export function formatSumoReadout(alive: boolean, score: number): string {
@@ -15,10 +27,13 @@ export function formatSumoReadout(alive: boolean, score: number): string {
 
 export function reduceSumoControl(
   prev: SumoHudState,
-  message: { type: string; payload: unknown } | null,
+  message: SumoControlMessage | null,
   slot: number,
 ): SumoHudState {
   if (message === null) return prev;
+  if (message.type === 'sumo:rematch') {
+    return createInitialSumoHudState();
+  }
   if (message.type === 'sumo:state') {
     const scores = readScores(message.payload);
     const mask = readAliveMask(message.payload);
@@ -49,12 +64,12 @@ export const SumoController: VoidComponent<{
   color: string;
   name: string;
   slot: number;
-  control: { type: string; payload: unknown } | null;
+  control: SumoControlMessage | null;
   onAxes: (x: number, y: number, timeStamp: number) => void;
   onButton: (down: boolean, timeStamp: number, bit?: number) => void;
 }> = (props) => {
   const [hud, setHud] = createSignal<SumoHudState>(
-    reduceSumoControl({ alive: true, score: 0 }, props.control, props.slot),
+    untrack(() => reduceSumoControl(createInitialSumoHudState(), props.control, props.slot)),
   );
 
   createEffect(() => props.control, (message) => {
