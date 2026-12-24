@@ -126,3 +126,61 @@ test('reduceBombControl and hapticForBombControl handle holder transitions, pass
   expect(hud.score).toBe(2);
   expect(formatBombReadout(hud)).toBe('SAFE · 2 PTS');
 });
+
+test('reduceBombControl rehydrates live holder, eliminated, and safe alive players from bomb:state', () => {
+  const rehydrateMsg = {
+    type: 'bomb:state',
+    payload: {
+      holderIndex: 1,
+      remainingMs: 3600,
+      aliveMask: 0b00000110, // slot 0 eliminated, slots 1 and 2 alive
+      scores: [1, 2, 3, 0, 0, 0, 0, 0],
+    },
+  };
+
+  // Live bomb holder restores holding state, remainingMs, urgency, and score without haptic buzz.
+  const holderHud = reduceBombControl(createInitialBombHudState(), rehydrateMsg, 1);
+  expect(holderHud).toEqual({
+    holdingBomb: true,
+    remainingMs: 3600,
+    urgency: 'warn',
+    alive: true,
+    score: 2,
+  });
+  expect(formatBombReadout(holderHud)).toBe('BOMB! 03.6s');
+  expect(hapticForBombControl(rehydrateMsg, 1)).toBeNull();
+
+  // Eliminated player restores OUT state and score.
+  const outHud = reduceBombControl(createInitialBombHudState(), rehydrateMsg, 0);
+  expect(outHud).toEqual({
+    holdingBomb: false,
+    remainingMs: 0,
+    urgency: 'none',
+    alive: false,
+    score: 1,
+  });
+  expect(formatBombReadout(outHud)).toBe('OUT · 1 PTS');
+
+  // Safe alive player restores SAFE state and score.
+  const safeHud = reduceBombControl(createInitialBombHudState(), rehydrateMsg, 2);
+  expect(safeHud).toEqual({
+    holdingBomb: false,
+    remainingMs: 0,
+    urgency: 'none',
+    alive: true,
+    score: 3,
+  });
+  expect(formatBombReadout(safeHud)).toBe('SAFE · 3 PTS');
+
+  // Unassigned slot (-1) with no holder (-1) never reports holding the bomb.
+  const noHolderMsg = {
+    type: 'bomb:state',
+    payload: {
+      holderIndex: -1,
+      remainingMs: 0,
+      aliveMask: 0b00000111,
+      scores: [1, 2, 3, 0, 0, 0, 0, 0],
+    },
+  };
+  expect(reduceBombControl(createInitialBombHudState(), noHolderMsg, -1).holdingBomb).toBe(false);
+});

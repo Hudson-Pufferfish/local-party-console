@@ -11,7 +11,8 @@ import {
   BOMB_PLAYER_STRIDE as STRIDE,
   BOMB_ROUND_FLAG as RF,
 } from './constants.ts';
-import { eventsFromHeaderDiff } from './events.ts';
+import { buildBombRehydrateEvent, eventsFromHeaderDiff } from './events.ts';
+import { createBombPassSimulation } from './simulation.ts';
 
 function blankState(): Float32Array {
   const s = new Float32Array(C.stateFloats);
@@ -129,5 +130,84 @@ test('eventsFromHeaderDiff emits bomb:round_start, bomb:holder, bomb:haptic, bom
     winnerIndex: null,
     matchOver: false,
     suddenDeath: true,
+  });
+});
+
+test('buildBombRehydrateEvent captures live holder, remaining fuse, aliveMask, scores, and no-holder states', () => {
+  const sim = createBombPassSimulation();
+  sim.startMatch([0, 1, 2], 42);
+
+  // During opening practice (no active bomb holder), holderIndex is -1 and all joined slots are alive.
+  const practiceEv = buildBombRehydrateEvent(sim.state);
+  expect(practiceEv).toEqual({
+    type: 'bomb:state',
+    roomId: '',
+    payload: {
+      holderIndex: -1,
+      remainingMs: 0,
+      aliveMask: 0b00000111,
+      scores: [0, 0, 0, 0, 0, 0, 0, 0],
+    },
+  });
+
+  // Advance through practice, countdown, first detonation (eliminating 1 player), and re-arm onto a live survivor.
+  const dt = 1 / 60;
+  let stepped = 0;
+  let sawEliminatedWithLiveHolder = false;
+  while (stepped < 60 * 70) {
+    sim.step(dt);
+    stepped += 1;
+    let aliveCount = 0;
+    for (let slot = 0; slot < 3; slot += 1) {
+      if (((sim.state[PLAYER + slot * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) aliveCount += 1;
+    }
+    if (
+      sim.state[H.phase] === P.active
+      && aliveCount === 2
+      && (sim.state[H.bombHolder] | 0) >= 0
+      && sim.state[H.bombTimer] < C.fuseDuration - 1
+    ) {
+      sawEliminatedWithLiveHolder = true;
+      break;
+    }
+  }
+  expect(sawEliminatedWithLiveHolder).toBe(true);
+
+  // Give slot 0 a non-zero score to confirm scores are forwarded accurately.
+  sim.state[PLAYER + 0 * STRIDE + 9] = 2;
+
+  const holder = Math.round(sim.state[H.bombHolder]);
+  let expectedAliveMask = 0;
+  for (let slot = 0; slot < 3; slot += 1) {
+    if (((sim.state[PLAYER + slot * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) {
+      expectedAliveMask |= 1 << slot;
+    }
+  }
+
+  const activeEv = buildBombRehydrateEvent(sim.state);
+  expect(activeEv).toEqual({
+    type: 'bomb:state',
+    roomId: '',
+    payload: {
+      holderIndex: holder,
+      remainingMs: Math.max(0, Math.round(sim.state[H.bombTimer] * 1000)),
+      aliveMask: expectedAliveMask,
+      scores: [2, 0, 0, 0, 0, 0, 0, 0],
+    },
+  });
+  expect((expectedAliveMask & (1 << holder)) !== 0).toBe(true);
+  expect(expectedAliveMask).not.toBe(0b00000111);
+
+  // Zeroed / invalid holder state must never report a dead slot as holding the bomb.
+  const invalid = new Float32Array(C.stateFloats);
+  expect(buildBombRehydrateEvent(invalid)).toEqual({
+    type: 'bomb:state',
+    roomId: '',
+    payload: {
+      holderIndex: -1,
+      remainingMs: 0,
+      aliveMask: 0,
+      scores: [0, 0, 0, 0, 0, 0, 0, 0],
+    },
   });
 });

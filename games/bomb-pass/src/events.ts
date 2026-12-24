@@ -13,6 +13,29 @@ import { hasUniqueWinner, isRoundSuddenDeath, isSuddenDeath } from './scoreboard
 
 const SLOTS = C.maxPlayers;
 
+export function buildBombRehydrateEvent(state: Float32Array): Envelope {
+  let aliveMask = 0;
+  for (let index = 0; index < SLOTS; index += 1) {
+    if (((state[PLAYER + index * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) {
+      aliveMask |= 1 << index;
+    }
+  }
+  const rawHolder = Math.round(state[H.bombHolder] ?? -1);
+  const holderIndex =
+    Number.isFinite(rawHolder)
+    && rawHolder >= 0
+    && rawHolder < SLOTS
+    && (aliveMask & (1 << rawHolder)) !== 0
+      ? rawHolder
+      : -1;
+  return envelope('bomb:state', {
+    holderIndex,
+    remainingMs: holderIndex >= 0 ? Math.max(0, Math.round((state[H.bombTimer] ?? 0) * 1000)) : 0,
+    aliveMask,
+    scores: scoreList(state),
+  });
+}
+
 export function eventsFromHeaderDiff(prev: Float32Array, next: Float32Array): Envelope[] {
   const events: Envelope[] = [];
   const prevPhase = prev[H.phase] ?? 0;
