@@ -27,6 +27,8 @@ const CHANNEL: RTCDataChannelInit = {
   id: 0,
 };
 
+const MAX_PENDING_ICE = 64;
+
 const routeInput = {
   channelOpen: false,
   channelAgeMs: 0,
@@ -158,6 +160,7 @@ export function connectPhone(
   let socketOpen = false;
   let pc: RTCPeerConnection | null = null;
   let dc: RTCDataChannel | null = null;
+  let pendingIce: RTCIceCandidateInit[] | null = null;
   let slot = -1;
   let startedAt = 0;
   let answering = false;
@@ -467,6 +470,7 @@ export function connectPhone(
   }
 
   function closePeer(): void {
+    pendingIce = null;
     dc?.close();
     dc = null;
     if (pc !== null) {
@@ -521,15 +525,27 @@ export function connectPhone(
     void answer(sdp);
   }
 
+  function addIceCandidate(peer: RTCPeerConnection, candidate: RTCIceCandidateInit): void {
+    void peer.addIceCandidate(candidate).catch(() => {
+      // Ignore late or stale ICE candidates after peer reset or teardown.
+    });
+  }
+
   async function answer(sdp: string): Promise<void> {
     const current = pc;
     if (current === null) {
       answering = false;
       return;
     }
+    const queued: RTCIceCandidateInit[] = [];
+    pendingIce = queued;
     try {
       await current.setRemoteDescription({ type: 'offer', sdp });
-      if (pc !== current) return;
+      if (pc !== current || current.signalingState === 'closed') return;
+      if (pendingIce === queued) pendingIce = null;
+      for (const candidate of queued) {
+        addIceCandidate(current, candidate);
+      }
       const created = await current.createAnswer();
       if (pc !== current) return;
       await current.setLocalDescription(created);
@@ -548,20 +564,24 @@ export function connectPhone(
       }
       return;
     } finally {
+      if (pendingIce === queued) pendingIce = null;
       if (pc === current) answering = false;
     }
   }
 
   function onIce(payload: unknown): void {
-    if (pc === null || slot < 0) return;
+    if (pc === null || pc.signalingState === 'closed' || slot < 0) return;
     const toSlot = readToSlot(payload);
     if (toSlot !== slot) return;
-    if (pc.remoteDescription === null) return;
     const candidate = readCandidate(payload);
     if (candidate === null) return;
-    void pc.addIceCandidate(candidate).catch(() => {
-      // Ignore late or stale ICE candidates after peer reset or teardown.
-    });
+    if (pc.remoteDescription === null) {
+      if (pendingIce !== null && pendingIce.length < MAX_PENDING_ICE) {
+        pendingIce.push(candidate);
+      }
+      return;
+    }
+    addIceCandidate(pc, candidate);
   }
 
   return {
