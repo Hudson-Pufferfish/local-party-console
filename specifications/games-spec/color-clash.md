@@ -252,11 +252,12 @@ Pre-allocated once on game mount (`MAX_PLAYERS = 8`). Uses the exact 88-float pr
   [1] phaseEnum         (0=COUNTDOWN, 1=ROUND_ACTIVE, 2=ROUND_END, 3=MATCH_OVER, 4=PRACTICE, 5=OVERTIME)
   [2] phaseTimer        (seconds remaining in current phase)
   [3] arenaSize         (800.0 world units, square side length)
-  [4] goldenCell        (-1 when inactive; 0..1599 linear cell index during OVERTIME)
+  [4] goldenCell        (-1 when inactive; 0..1599 linear cell index during OVERTIME; kept through ROUND_END and MATCH_OVER)
   [5] activeMask        (8-bit bitmask of active pucks on the floor)
   [6] hitStopFrames     (hit-stop shake trigger 0..2)
   [7] winnerSlot        (-1 while undecided; 0..7 once match winner is locked)
   ```
+  `goldenCell` keeps the overtime cell index through `PHASE_ROUND_END` and `PHASE_MATCH_OVER` so `events.ts` can detect overtime wins on `color:match_end`. `beginPractice` and `beginCountdown` reset it to `-1`. Readers guard on `PHASE_OVERTIME`.
 * **Per-Player State Stride (`10` floats per player $\times$ `8` slots = `80` floats, Indices `8..87`):**
   For player `i` (`0..7`), base offset is `base = 8 + i * 10`:
   ```text
