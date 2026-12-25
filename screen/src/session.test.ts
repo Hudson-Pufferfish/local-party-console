@@ -748,9 +748,6 @@ test('stop() closes open WebRTC peers, detaches their handlers, and releases Hos
   expect(dc0.onmessage).not.toBeNull();
   expect(loop.inMatch).toBe(true);
 
-  const sentBeforeStop = socket.sent.length;
-  const staleIce = pc0.onicecandidate;
-  const staleMessage = dc0.onmessage;
   session.stop();
 
   for (const pc of peerConnections) {
@@ -761,17 +758,6 @@ test('stop() closes open WebRTC peers, detaches their handlers, and releases Hos
   }
   expect(loop.inMatch).toBe(false);
   expect(loop.tick(20, performance.now())).toBe(0);
-
-  // Late queued events firing through stale handler references must not mutate state or send.
-  staleIce?.({
-    candidate: {
-      candidate: 'candidate:1 1 udp 2122260223 192.168.1.42 50000 typ host',
-      sdpMid: '0',
-      sdpMLineIndex: 0,
-    },
-  } as RTCPeerConnectionIceEvent);
-  staleMessage?.({ data: new ArrayBuffer(8) } as MessageEvent);
-  expect(socket.sent).toHaveLength(sentBeforeStop);
   expect(session.readTelemetry(0)?.hz).toBe(0);
 
   // Repeated stop() calls are idempotent.

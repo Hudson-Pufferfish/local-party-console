@@ -273,20 +273,25 @@ test('close() detaches dc.onmessage and pc.onicecandidate before closing the pee
     }),
   );
 
+  const onHeartbeat = vi.fn();
+  const send = vi.fn();
   const peers = createPeerMap({
     onPacket() {},
-    onHeartbeat() {},
+    onHeartbeat,
     onOffset() {},
     onTier() {},
     onLongTask() {},
     isPrimary: () => true,
     onSdp() {},
-    send() {},
+    send,
   });
 
   await peers.offer(0, LAN_IP);
-  expect(pc.dc.onmessage).not.toBeNull();
-  expect(pc.onicecandidate).not.toBeNull();
+  const staleIce = pc.onicecandidate;
+  const staleMessage = pc.dc.onmessage;
+  expect(staleMessage).not.toBeNull();
+  expect(staleIce).not.toBeNull();
+  send.mockClear();
 
   peers.close(0);
 
@@ -299,4 +304,17 @@ test('close() detaches dc.onmessage and pc.onicecandidate before closing the pee
     'dc.close:onmessage=null',
     'pc.close:onicecandidate=null',
   ]);
+
+  // Late queued events firing through stale handler references must be ignored.
+  staleIce?.({
+    candidate: {
+      candidate: VALID_HOST_CANDIDATE,
+      sdpMid: '0',
+      sdpMLineIndex: 0,
+    },
+  } as RTCPeerConnectionIceEvent);
+  staleMessage?.({ data: dcHeartbeatFrame(0, 100) } as MessageEvent);
+  expect(send).not.toHaveBeenCalled();
+  expect(onHeartbeat).not.toHaveBeenCalled();
+  expect(peers.mode(0)).toBe('idle');
 });
