@@ -305,3 +305,44 @@ test('buildBombRehydrateEvent keeps eliminated players OUT during practice break
     },
   });
 });
+
+test('eventsFromHeaderDiff includes aliveMask on bomb:round_start excluding parked slots in sudden death', () => {
+  // Round Sudden Death: slots 0 and 1 parked (no BOMB_FLAG_ALIVE), slots 2 and 3 alive.
+  const prevRsd = blankState();
+  prevRsd[H.phase] = P.roundEnd;
+  prevRsd[H.roundFlags] = RF.roundSuddenDeath;
+  setPuck(prevRsd, 0, 0, 0, 0, 0);
+  setPuck(prevRsd, 1, 0, 0, 0, 0);
+  setPuck(prevRsd, 2, 0, 0, BOMB_FLAG_EXPLODED, 0);
+  setPuck(prevRsd, 3, 0, 0, BOMB_FLAG_EXPLODED, 0);
+
+  const nextRsd = new Float32Array(prevRsd);
+  nextRsd[H.phase] = P.countdown;
+  nextRsd[H.tick] = 100;
+  setPuck(nextRsd, 2, 240, 0, BOMB_FLAG_ALIVE, 0);
+  setPuck(nextRsd, 3, -240, 0, BOMB_FLAG_ALIVE, 0);
+
+  const rsdEvent = eventsFromHeaderDiff(prevRsd, nextRsd).find((ev) => ev.type === 'bomb:round_start');
+  expect(rsdEvent?.payload).toMatchObject({
+    suddenDeath: true,
+    aliveMask: 0b00001100,
+  });
+
+  // Match Sudden Death: slot 1 parked (no BOMB_FLAG_ALIVE), slots 0 and 2 tied and alive.
+  const prevMsd = blankState();
+  prevMsd[H.phase] = P.roundEnd;
+  prevMsd[H.roundFlags] = RF.matchSuddenDeath;
+  setPuck(prevMsd, 0, 0, 0, BOMB_FLAG_ALIVE, 9);
+  setPuck(prevMsd, 1, 0, 0, 0, 4);
+  setPuck(prevMsd, 2, 0, 0, BOMB_FLAG_ALIVE, 9);
+
+  const nextMsd = new Float32Array(prevMsd);
+  nextMsd[H.phase] = P.countdown;
+  nextMsd[H.tick] = 200;
+
+  const msdEvent = eventsFromHeaderDiff(prevMsd, nextMsd).find((ev) => ev.type === 'bomb:round_start');
+  expect(msdEvent?.payload).toMatchObject({
+    suddenDeath: true,
+    aliveMask: 0b00000101,
+  });
+});

@@ -137,6 +137,7 @@ export function eventsFromHeaderDiff(prev: Float32Array, next: Float32Array): En
       countdownMs: Math.round(C.countdown * 1000),
       scores: scoreList(next),
       suddenDeath: isSuddenDeath(next),
+      aliveMask: aliveMask(next),
     }));
   }
 
@@ -153,6 +154,14 @@ function aliveCount(state: Float32Array): number {
     if (((state[PLAYER + index * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) count += 1;
   }
   return count;
+}
+
+function aliveMask(state: Float32Array): number {
+  let mask = 0;
+  for (let index = 0; index < SLOTS; index += 1) {
+    if (((state[PLAYER + index * STRIDE + 8] ?? 0) & BOMB_FLAG_ALIVE) !== 0) mask |= 1 << index;
+  }
+  return mask;
 }
 
 function roundWinner(prev: Float32Array, next: Float32Array): number | null {
