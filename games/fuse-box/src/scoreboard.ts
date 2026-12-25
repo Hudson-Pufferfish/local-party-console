@@ -65,9 +65,11 @@ export function maxScoreForState(state: Float32Array): number {
 }
 
 export function isSuddenDeath(state: Float32Array, win?: number): boolean {
+  const target = win ?? targetScoreForState(state);
+  if (hasSoleLeader(state, SCORE_LAYOUT, target)) return false;
   const roundFlags = (state[FUSE_HEADER.roundFlags] ?? 0) | 0;
   if ((roundFlags & FUSE_ROUND_FLAG.suddenDeath) !== 0) return true;
-  return isLeaderTie(state, SCORE_LAYOUT, win ?? targetScoreForState(state));
+  return isLeaderTie(state, SCORE_LAYOUT, target);
 }
 
 export function hasUniqueWinner(state: Float32Array, win?: number): boolean {
