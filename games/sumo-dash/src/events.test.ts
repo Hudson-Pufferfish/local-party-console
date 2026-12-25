@@ -6,7 +6,7 @@ import {
   SUMO_FLAG_STUNNED,
   stampSumoDeathPlace,
 } from './constants.ts';
-import { buildSumoStateEnvelope } from './events.ts';
+import { buildSumoStateEnvelope, eventsFromHeaderDiff } from './events.ts';
 import { createSumoSimulation } from './simulation.ts';
 
 const PHASE = 1;
@@ -118,5 +118,65 @@ test('buildSumoStateEnvelope keeps eliminated players OUT during practice break 
       aliveMask: 0b11,
       scores: [1, 0, 0, 0, 0, 0, 0, 0],
     },
+  });
+});
+
+test('eventsFromHeaderDiff skips parked non-contender elimination on ROUND_END -> PRACTICE and sends aliveMask on round_start', () => {
+  const sim = createSumoSimulation();
+  sim.startMatch([0, 1, 2]);
+
+  let guard = 0;
+  while (sim.state[PHASE] !== 1 && guard < 4500) {
+    sim.step(DT);
+    guard += 1;
+  }
+  expect(sim.state[PHASE]).toBe(1);
+
+  const radius = sim.state[ARENA] ?? SUMO_CONSTANTS.r0;
+  sim.state[PLAYER + 0 * STRIDE + SCORE] = 8;
+  sim.state[PLAYER + 1 * STRIDE + SCORE] = 8;
+  sim.state[PLAYER + 2 * STRIDE + SCORE] = 3;
+  sim.state[PLAYER + 0 * STRIDE] = radius + 40;
+  sim.state[PLAYER + 0 * STRIDE + 1] = 0;
+  sim.state[PLAYER + 1 * STRIDE] = radius + 40;
+  sim.state[PLAYER + 1 * STRIDE + 1] = 0;
+  sim.state[PLAYER + 2 * STRIDE] = 0;
+  sim.state[PLAYER + 2 * STRIDE + 1] = 0;
+  sim.step(DT);
+  expect(sim.state[PHASE]).toBe(2);
+
+  let breakEvents: ReturnType<typeof eventsFromHeaderDiff> = [];
+  guard = 0;
+  while (sim.state[PHASE] === 2 && guard < 200) {
+    const prev = sim.state.slice();
+    sim.step(DT);
+    const nextPhase: number = sim.state[PHASE] ?? -1;
+    if (nextPhase === 4) {
+      breakEvents = eventsFromHeaderDiff(prev, sim.state);
+    }
+    guard += 1;
+  }
+  expect(sim.state[PHASE]).toBe(4);
+  expect(breakEvents.filter((e) => e.type === 'sumo:elimination')).toEqual([]);
+  expect(
+    breakEvents.filter((e) => e.type === 'sumo:haptic' && (e.payload as { intensity?: string }).intensity === 'out'),
+  ).toEqual([]);
+
+  let startEvent: ReturnType<typeof eventsFromHeaderDiff>[number] | undefined;
+  guard = 0;
+  while (sim.state[PHASE] === 4 && guard < 3000) {
+    const prev = sim.state.slice();
+    sim.step(DT);
+    const events = eventsFromHeaderDiff(prev, sim.state);
+    startEvent = events.find((e) => e.type === 'sumo:round_start') ?? startEvent;
+    guard += 1;
+  }
+  expect(sim.state[PHASE]).toBe(0);
+  expect(sim.state[5]).toBe(0b011);
+  expect(startEvent?.payload).toEqual({
+    roundNumber: 20,
+    countdownMs: 3000,
+    scores: [8, 8, 3, 0, 0, 0, 0, 0],
+    aliveMask: 0b011,
   });
 });

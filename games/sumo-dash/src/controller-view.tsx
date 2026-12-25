@@ -44,8 +44,9 @@ export function reduceSumoControl(
   }
   if (message.type === 'sumo:round_start') {
     const scores = readScores(message.payload);
+    const mask = readAliveMask(message.payload);
     return {
-      alive: true,
+      alive: mask !== null && slot >= 0 && slot < 8 ? (mask & (1 << slot)) !== 0 : true,
       score: scores !== null ? (scores[slot] ?? 0) : prev.score,
     };
   }
