@@ -126,6 +126,20 @@ test('boss flank marker colors reflect FLANK_A_HIT and FLANK_B_HIT independently
   expect(markers[1]!.color).toBe(CYBER_PALETTE.hazardOrange);
 });
 
+test('boss flank marker colors reflect FLANK_B_HIT alone', () => {
+  const markers = renderBossFlankMarkers(BOSS_WEAK_FLAG.FLANK_B_HIT);
+  expect(markers).toHaveLength(2);
+  expect(markers[0]!.color).toBe(CYBER_PALETTE.hazardOrange);
+  expect(markers[1]!.color).toBe(CYBER_PALETTE.warningRed);
+});
+
+test('boss flank markers are both hazardOrange when no flags are set', () => {
+  const markers = renderBossFlankMarkers(0);
+  expect(markers).toHaveLength(2);
+  expect(markers[0]!.color).toBe(CYBER_PALETTE.hazardOrange);
+  expect(markers[1]!.color).toBe(CYBER_PALETTE.hazardOrange);
+});
+
 test('boss flank markers are both warningRed when FLANK_A_HIT and FLANK_B_HIT are set', () => {
   const markers = renderBossFlankMarkers(BOSS_WEAK_FLAG.FLANK_A_HIT | BOSS_WEAK_FLAG.FLANK_B_HIT);
   expect(markers).toHaveLength(2);
