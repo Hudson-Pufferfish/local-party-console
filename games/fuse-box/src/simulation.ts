@@ -724,7 +724,8 @@ export function createFuseBoxSimulation(): FuseSimulation {
             || destCol >= n
             || destRow < 0
             || destRow >= n
-            || isCellSolidOrBomb(destCol, destRow);
+            || isCellSolidOrBomb(destCol, destRow)
+            || hasLivingPlayerOnTile(destCol, destRow);
           if (!blocked) {
             kickBombIdx[slot] = bIdx;
             kickDirs[slot] = facing;
