@@ -171,10 +171,26 @@ test('Bomb Pass round ranking locks same-blast places, marks BOMB and REPLAY, an
   expect(replayLive.rows.find((row) => row.slot === 2)).toMatchObject({
     value: 'OUT',
     place: 3,
-    preview: 0,
+    preview: 1,
     finalized: true,
   });
   expect(replayLive.rows.find((row) => row.slot === 3)).toMatchObject({
+    value: 'OUT',
+    place: 3,
+    preview: 1,
+    finalized: true,
+  });
+
+  again[H.roundFlags] = RF.matchSuddenDeath;
+  const matchSuddenLive = replay.read(again, NAMES, PLAYERS);
+  expect(matchSuddenLive.stage).toBe('live');
+  expect(matchSuddenLive.rows.find((row) => row.slot === 2)).toMatchObject({
+    value: 'OUT',
+    place: 3,
+    preview: 0,
+    finalized: true,
+  });
+  expect(matchSuddenLive.rows.find((row) => row.slot === 3)).toMatchObject({
     value: 'OUT',
     place: 3,
     preview: 0,
