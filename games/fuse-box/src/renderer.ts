@@ -244,7 +244,7 @@ export function createFuseBoxRenderer(
     gone = true;
     board = null;
     timerText = null;
-    game.destroy(true);
+    game.destroy(false, false);
   }
 
   return { draw, destroy };
