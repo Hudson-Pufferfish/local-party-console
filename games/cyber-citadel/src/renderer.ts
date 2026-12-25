@@ -316,6 +316,12 @@ export function createCyberCitadelRenderer(
             1,
           );
           g.fillCircle(sx + perpX, sy + perpY, 6 * scale);
+          g.fillStyle(
+            (weakMask & BOSS_WEAK_FLAG.FLANK_B_HIT) !== 0
+              ? CYBER_PALETTE.warningRed
+              : CYBER_PALETTE.hazardOrange,
+            1,
+          );
           g.fillCircle(sx - perpX, sy - perpY, 6 * scale);
 
           // Boss HP arc
