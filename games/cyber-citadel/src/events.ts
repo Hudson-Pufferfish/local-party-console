@@ -57,9 +57,10 @@ function computeSlotPadContext(
   if ((flags & CYBER_FLAG.EMP_JOINED) !== 0) {
     return { yLabel: 'JOINED', disabled };
   }
+  const phase = state[CYBER_HEADER.phaseEnum] ?? CYBER_PHASE.COUNTDOWN;
   const x = state[base + CYBER_PLAYER_OFFSET.x] ?? 0;
   const y = state[base + CYBER_PLAYER_OFFSET.y] ?? 0;
-  if (!empFiredThisWave && x * x + y * y <= EMP_RING_SQ) {
+  if (phase === CYBER_PHASE.WAVE_ACTIVE && !empFiredThisWave && x * x + y * y <= EMP_RING_SQ) {
     return { yLabel: 'BOMB', disabled };
   }
   return { yLabel: 'REVIVE', disabled: disabled | 0x08 };

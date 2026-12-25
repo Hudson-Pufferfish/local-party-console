@@ -4,6 +4,7 @@ import {
   CYBER_CITADEL_CONSTANTS as C,
   CYBER_FLAG,
   CYBER_HEADER,
+  CYBER_PHASE,
   CYBER_PLAYER_OFFSET,
   ENEMY_STATE_FLAG,
   ENEMY_TYPE,
@@ -21,6 +22,7 @@ export function isInsideEmpRing(x: number, y: number): boolean {
 export function tryJoinEmp(w: CyberWorld, slot: number): boolean {
   if (w.empFiredThisWave) return false;
   const state = w.state;
+  if (state[CYBER_HEADER.phaseEnum] !== CYBER_PHASE.WAVE_ACTIVE) return false;
   const base = playerBase(slot);
   const flags = state[base + CYBER_PLAYER_OFFSET.flags]!;
   if ((flags & CYBER_FLAG.ACTIVE) === 0) return false;

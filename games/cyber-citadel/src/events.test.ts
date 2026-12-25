@@ -171,6 +171,26 @@ test("buildCyberRehydrateEvents disables BOMB on rejoin in wave 2 when EMP was f
   expect((payload.disabled & 0x08)).not.toBe(0);
 });
 
+test('pad:state disables button Y during COUNTDOWN and WAVE_BREAK even inside the Core ring', () => {
+  for (const phase of [CYBER_PHASE.COUNTDOWN, CYBER_PHASE.WAVE_BREAK]) {
+    const s = makeState();
+    s[CYBER_HEADER.phaseEnum] = phase;
+    const b0 = playerBase(0);
+    s[b0 + CYBER_PLAYER_OFFSET.x] = 50;
+    s[b0 + CYBER_PLAYER_OFFSET.y] = 0;
+
+    const events = buildCyberRehydrateEvents(s, 0);
+    const padEvent = events.find((e) => e.type === PAD_STATE_TYPE);
+    expect(padEvent).toBeDefined();
+    const payload = padEvent?.payload as {
+      labels: string[];
+      disabled: number;
+    };
+    expect(payload.labels[3]).toBe('REVIVE');
+    expect(payload.disabled & 0x08).not.toBe(0);
+  }
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

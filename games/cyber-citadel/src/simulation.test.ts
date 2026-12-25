@@ -843,3 +843,47 @@ test('rejoining while RESPAWNING keeps the remaining respawn timer', () => {
   expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.ACTIVE).toBe(0);
   expect(sim.state[b0 + CYBER_PLAYER_OFFSET.downTimer]).toBeCloseTo(5 - C.dt, 4);
 });
+
+test('WAVE_BREAK resets empCharge and blocks REVIVE_EMP from sticking or firing on Wave 2 start', () => {
+  const sim = createCyberCitadelSimulation();
+  sim.startMatch([0], 42);
+  sim.jumpToWave(1);
+  sim.clearSpawnQueueForTest();
+
+  const b0 = playerBase(0);
+  const droneId = sim.spawnEnemyForTest(ENEMY_TYPE.DRONE, -360, -360, 0, 100);
+
+  // Move inside Core ring, join EMP, and charge partially
+  sim.state[b0 + CYBER_PLAYER_OFFSET.x] = 50;
+  sim.state[b0 + CYBER_PLAYER_OFFSET.y] = 0;
+  sim.applyInput(0, BUTTON_BIT.REVIVE_EMP, 0, 0);
+  sim.step(C.dt);
+  sim.applyInput(0, 0, 0, 0);
+  for (let i = 0; i < 180; i += 1) sim.step(C.dt);
+  expect(sim.state[CYBER_HEADER.empCharge]!).toBeGreaterThan(0.4);
+
+  // End Wave 1 -> WAVE_BREAK: empCharge must reset to 0 and EMP_JOINED cleared
+  sim.damageEnemyForTest(droneId, 9999);
+  sim.step(C.dt);
+  expect(sim.state[CYBER_HEADER.phaseEnum]).toBe(CYBER_PHASE.WAVE_BREAK);
+  expect(sim.state[CYBER_HEADER.empCharge]).toBe(0);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.EMP_JOINED).toBe(0);
+
+  // Tapping REVIVE_EMP during WAVE_BREAK must not set EMP_JOINED
+  sim.state[b0 + CYBER_PLAYER_OFFSET.x] = 50;
+  sim.state[b0 + CYBER_PLAYER_OFFSET.y] = 0;
+  sim.applyInput(0, BUTTON_BIT.REVIVE_EMP, 0, 0);
+  sim.step(C.dt);
+  sim.applyInput(0, 0, 0, 0);
+  expect(sim.state[b0 + CYBER_PLAYER_OFFSET.flags]! & CYBER_FLAG.EMP_JOINED).toBe(0);
+
+  // Advance through WAVE_BREAK into Wave 2 and wait 3.1s with zero inputs: EMP must not fire
+  for (let i = 0; i < Math.ceil((C.waveBreakSec + 0.1) / C.dt); i += 1) {
+    sim.step(C.dt);
+    if (sim.state[CYBER_HEADER.phaseEnum] === CYBER_PHASE.WAVE_ACTIVE) break;
+  }
+  expect(sim.state[CYBER_HEADER.phaseEnum]).toBe(CYBER_PHASE.WAVE_ACTIVE);
+  expect(sim.state[CYBER_HEADER.wave]).toBe(2);
+  for (let i = 0; i < Math.ceil(3.1 / C.dt); i += 1) sim.step(C.dt);
+  expect(sim.state[CYBER_HEADER.empFiredCount]).toBe(0);
+});

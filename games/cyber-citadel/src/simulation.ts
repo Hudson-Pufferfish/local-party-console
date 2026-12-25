@@ -518,6 +518,8 @@ function processStage6DamageAndLifecycle(w: CyberWorld, dt: number): void {
     } else {
       state[CYBER_HEADER.phaseEnum] = CYBER_PHASE.WAVE_BREAK;
       state[CYBER_HEADER.phaseTimer] = C.waveBreakSec;
+      state[CYBER_HEADER.empCharge] = 0;
+      w.empJoinedCount = 0;
       respawnAllPlayersForWaveBreak(w);
       const healed = state[CYBER_HEADER.coreHp]! + C.coreMaxHp * C.waveBreakCoreHealPct;
       state[CYBER_HEADER.coreHp] = healed > C.coreMaxHp ? C.coreMaxHp : healed;
