@@ -28,7 +28,7 @@ interface SavedBaseline {
 export function createRoundPanelModel(): RoundPanelModel {
   let baseline: SavedBaseline | null = null;
   let frozenRows: readonly RoundPanelRankRow[] = [];
-  let t0 = 0;
+  let t0 = -Infinity;
   let previousStage: RoundStage | null = null;
   let savedScores: SavedBaseline = {};
 
@@ -140,6 +140,7 @@ export function createRoundPanelModel(): RoundPanelModel {
           saveTotals(totals);
         } else {
           frozenRows = view.rows;
+          t0 = -Infinity;
           previousStage = 'final';
           saveTotals(totals);
           return {
@@ -191,7 +192,7 @@ export function createRoundPanelModel(): RoundPanelModel {
     reset(): void {
       baseline = null;
       frozenRows = [];
-      t0 = 0;
+      t0 = -Infinity;
       previousStage = null;
       savedScores = {};
     },
