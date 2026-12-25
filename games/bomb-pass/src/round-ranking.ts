@@ -15,8 +15,8 @@ import {
   readBombDeathPlace,
 } from './constants.ts';
 import {
+  isMatchSuddenDeath,
   isRoundSuddenDeath,
-  isSuddenDeath,
   SCORE_LAYOUT,
   targetScoreForCount,
   type RoundRankRow,
@@ -66,7 +66,7 @@ export function createBombPassRoundRanking(): {
       }
 
       const count = slots.length;
-      const sudden = isSuddenDeath(state, targetScoreForCount(count));
+      const sudden = isMatchSuddenDeath(state, targetScoreForCount(count));
       const replay = stage === 'final' && isRoundSuddenDeath(state);
       const rows: RoundRankRow[] = [];
 
