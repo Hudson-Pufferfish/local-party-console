@@ -7,6 +7,7 @@ import {
   gridReadAuxTerrain,
   gridTileUnderPoint,
 } from '@shared/physics/2d';
+import { PAD_STATE_TYPE, type PadStatePayload } from '@shared/engine/net';
 import {
   FUSE_BOX_CONSTANTS as C,
   FUSE_BUTTON,
@@ -19,6 +20,7 @@ import {
   FUSE_ROUND_FLAG,
 } from './constants.ts';
 import { bannerCopy } from './banner.ts';
+import { buildFuseRehydrateEvents } from './events.ts';
 import { shrinkTimerText } from './ring-schedule.ts';
 import { createFuseBoxSimulation } from './simulation.ts';
 import {
@@ -28,6 +30,7 @@ import {
   readBombMax,
   readFlameRange,
   readGridSize,
+  readShieldMask,
   readSpeedStep,
 } from './state.ts';
 import type { FuseRoundSetupContext, FuseSimulation } from './types.ts';
@@ -1099,5 +1102,74 @@ describe('fuse-box simulation (33 edge-case rules + sudden death)', () => {
 
   test('Rule 21: wall deaths on different ticks keep strict placement', () => {
     expect(wallScoringRound([[1, 1], [3, 3], [5, 5], [7, 7]])).toEqual([0, 1, 2, 3]);
+  });
+
+  test('Sudden Death resets shield, cooldowns, and rehydrated pad state for sitting-out players (#302)', () => {
+    const sim = createFuseBoxSimulation();
+    sim.startMatch([0, 1, 2], {
+      seed: 302,
+      onRoundStart(ctx) {
+        if (ctx.roundIndex === 1) {
+          ctx.setScore(0, 5);
+          ctx.setScore(1, 6);
+          ctx.setScore(2, 0);
+          clearRow(ctx, 1, 1, 5);
+          clearRow(ctx, 5, 1, 5);
+          clearRow(ctx, 11, 9, 11);
+          ctx.setPlayerTile(1, 1, 1, GRID_DIR.east);
+          ctx.setPlayerTile(0, 1, 5, GRID_DIR.east);
+          ctx.setPlayerTile(2, 11, 11, GRID_DIR.west);
+        }
+        if (ctx.suddenDeath) {
+          ctx.setPlayerTile(0, 6, 5, GRID_DIR.east);
+          ctx.setPlayerTile(1, 5, 6, GRID_DIR.west);
+        }
+      },
+    });
+    expect(sim.getMatchTarget()).toBe(6);
+    skipCountdown(sim);
+
+    // Slot 1 drops a bomb first; slot 0 drops a bomb 0.2s later so slot 1 dies first (+0 -> 6),
+    // slot 0 dies second (+1 -> 6), and slot 2 survives (+2 -> 2) and sits out Sudden Death.
+    tapButton(sim, 1, FUSE_BUTTON.bomb);
+    stepSeconds(sim, 0.2);
+    tapButton(sim, 0, FUSE_BUTTON.bomb);
+
+    // Wait until slot 1 is eliminated while slot 0's bomb is still burning.
+    stepSeconds(sim, C.bombFuse - 0.15);
+    expect(isAlive(sim, 1)).toBe(false);
+    expect(isAlive(sim, 0)).toBe(true);
+
+    // Slot 2 activates shield right before round 1 ends.
+    tapButton(sim, 2, FUSE_BUTTON.shield);
+    expect(readShieldMask(sim.state) & (1 << 2)).not.toBe(0);
+
+    // Slot 0's bomb detonates and ends round 1.
+    stepSeconds(sim, 0.2);
+    expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.roundEnd);
+    expect(sim.state[playerBase(0) + FUSE_PLAYER_OFFSET.score]).toBe(6);
+    expect(sim.state[playerBase(1) + FUSE_PLAYER_OFFSET.score]).toBe(6);
+    expect(sim.state[playerBase(2) + FUSE_PLAYER_OFFSET.score]).toBe(2);
+
+    // Advance into Sudden Death countdown, then skip countdown and play 5.0s of active Sudden Death.
+    stepSeconds(sim, C.roundEnd + 0.05);
+    expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.countdown);
+    expect((sim.state[FUSE_HEADER.roundFlags]! | 0) & FUSE_ROUND_FLAG.suddenDeath).not.toBe(0);
+    expect(sim.state[FUSE_HEADER.suddenDeathMask]).toBe(0b011);
+
+    skipCountdown(sim);
+    stepSeconds(sim, 5.0);
+    expect(sim.state[FUSE_HEADER.phaseEnum]).toBe(FUSE_PHASE.active);
+
+    const base2 = playerBase(2);
+    expect(readShieldMask(sim.state) & (1 << 2)).toBe(0);
+    expect(sim.state[base2 + FUSE_PLAYER_OFFSET.dashCooldown]).toBe(0);
+    expect(sim.state[base2 + FUSE_PLAYER_OFFSET.shieldCooldown]).toBe(0);
+    expect(sim.state[base2 + FUSE_PLAYER_OFFSET.kickCooldown]).toBe(0);
+
+    const rehydrate = buildFuseRehydrateEvents(sim.state, 2);
+    const padEnv = rehydrate.find((e) => e.type === PAD_STATE_TYPE);
+    expect(padEnv).toBeDefined();
+    expect((padEnv!.payload as PadStatePayload).cooldownRemainingMs).toEqual([0, 0, 0, 0]);
   });
 });

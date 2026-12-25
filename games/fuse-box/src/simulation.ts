@@ -458,6 +458,19 @@ export function createFuseBoxSimulation(): FuseSimulation {
         state[base + FUSE_PLAYER_OFFSET.y] = 0;
         state[base + FUSE_PLAYER_OFFSET.vx] = 0;
         state[base + FUSE_PLAYER_OFFSET.vy] = 0;
+        state[base + FUSE_PLAYER_OFFSET.dashCooldown] = 0;
+        state[base + FUSE_PLAYER_OFFSET.shieldCooldown] = 0;
+        state[base + FUSE_PLAYER_OFFSET.kickCooldown] = 0;
+        bombCarry[slot] = C.startBombs;
+        bombMax[slot] = C.startBombs;
+        flameRange[slot] = C.startRange;
+        speedStep[slot] = 0;
+        shieldTimer[slot] = 0;
+        dashTimer[slot] = 0;
+        eliminatedTick[slot] = -1;
+        wallKilled[slot] = 0;
+        deathPlace[slot] = 0;
+        clearChannel(slot);
         syncPlayerFlags(slot);
       }
     }
