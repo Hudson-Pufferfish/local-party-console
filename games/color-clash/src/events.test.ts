@@ -12,6 +12,7 @@ import {
 } from './constants';
 import { buildColorStateEnvelope, eventsFromHeaderDiff } from './events';
 import { targetScoreForCount, targetScoreForState } from './scoreboard';
+import { createColorClashSimulation } from './simulation';
 
 const TICK = 0;
 const PHASE = 1;
@@ -146,4 +147,68 @@ test('buildColorStateEnvelope snapshots phase, percents, scores, activeMask, and
     activeMask: 0b00000011,
     contenderMask: 0b00000011,
   });
+});
+
+test('color:match_end emits overtime: true when the deciding round ended in overtime', () => {
+  const sim = createColorClashSimulation();
+  sim.startMatch([0, 1]);
+  const matchTarget = sim.getMatchTarget();
+  const prev = new Float32Array(sim.state);
+  const dt = 1 / 60;
+  let matchEnd: { overtime?: boolean; winnerIndex?: number } | undefined;
+
+  // No input: every round ties at 0% into PHASE_OVERTIME and resolves on timeout for slot 0.
+  for (let i = 0; i < 60 * 600 && !matchEnd; i += 1) {
+    prev.set(sim.state);
+    sim.step(dt);
+    const ev = eventsFromHeaderDiff(prev, sim.state, matchTarget).find((e) => e.type === 'color:match_end');
+    if (ev) {
+      matchEnd = ev.payload as { overtime?: boolean; winnerIndex?: number };
+    }
+  }
+
+  expect(matchEnd).toBeDefined();
+  expect(matchEnd?.winnerIndex).toBe(0);
+  expect(matchEnd?.overtime).toBe(true);
+});
+
+test('color:match_end emits overtime: false when the deciding round ended in regulation after an overtime round', () => {
+  const sim = createColorClashSimulation();
+  sim.startMatch([0, 1]);
+  const matchTarget = sim.getMatchTarget();
+  const prev = new Float32Array(sim.state);
+  const dt = 1 / 60;
+  let matchEnd: { overtime?: boolean } | undefined;
+  let sawOvertime = false;
+  let sawFirstRoundEnd = false;
+  let lastRoundEndOvertime: boolean | undefined;
+
+  for (let i = 0; i < 60 * 600 && !matchEnd; i += 1) {
+    // Once round 1 ends in overtime, steer player 0 on subsequent rounds so they win in regulation.
+    if (sawFirstRoundEnd && sim.state[PHASE] === PHASE_ROUND_ACTIVE) {
+      sim.applyInput(0, 0, 127, 0);
+    }
+    prev.set(sim.state);
+    sim.step(dt);
+    if (sim.state[PHASE] === PHASE_OVERTIME) {
+      sawOvertime = true;
+    }
+    if (sim.state[PHASE] === PHASE_ROUND_END) {
+      sawFirstRoundEnd = true;
+    }
+    const events = eventsFromHeaderDiff(prev, sim.state, matchTarget);
+    const roundEnd = events.find((e) => e.type === 'color:round_end');
+    if (roundEnd) {
+      lastRoundEndOvertime = (roundEnd.payload as { overtime?: boolean }).overtime;
+    }
+    const ev = events.find((e) => e.type === 'color:match_end');
+    if (ev) {
+      matchEnd = ev.payload as { overtime?: boolean };
+    }
+  }
+
+  expect(sawOvertime).toBe(true);
+  expect(lastRoundEndOvertime).toBe(false);
+  expect(matchEnd).toBeDefined();
+  expect(matchEnd?.overtime).toBe(false);
 });
