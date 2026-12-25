@@ -45,7 +45,11 @@ export function reduceColorControl(
       watching: false,
     };
   }
-  if (message.type === 'color:match_start' || message.type === 'color:round_start') {
+  if (
+    message.type === 'color:match_start'
+    || message.type === 'color:round_start'
+    || message.type === 'color:practice'
+  ) {
     const scores = readScores(message.payload);
     const score = scores !== null && slot >= 0 && slot < 8 ? (scores[slot] ?? prev.score) : prev.score;
     const mask = readNumber(message.payload, 'activeMask', -1);
@@ -78,14 +82,14 @@ export function reduceColorControl(
   if (message.type === 'color:round_end') {
     const scores = readScores(message.payload);
     const score = scores !== null && slot >= 0 && slot < 8 ? (scores[slot] ?? prev.score) : prev.score;
-    return { ...prev, boostState: 'ready', score };
+    return { ...prev, boostState: 'ready', overtime: false, watching: false, score };
   }
   if (message.type === 'color:match_end') {
     const percents = readPercents(message.payload);
     const pct = percents !== null && slot >= 0 && slot < 8 ? (percents[slot] ?? prev.pct) : prev.pct;
     const scores = readScores(message.payload);
     const score = scores !== null && slot >= 0 && slot < 8 ? (scores[slot] ?? prev.score) : prev.score;
-    return { ...prev, boostState: 'ready', pct, score };
+    return { ...prev, boostState: 'ready', overtime: false, watching: false, pct, score };
   }
   if (message.type === 'color:state') {
     const percents = readPercents(message.payload);
@@ -186,7 +190,11 @@ export const ColorClashController: VoidComponent<{
       setMeterCooldownMs(8000);
       return;
     }
-    if (message.type === 'color:match_start' || message.type === 'color:round_start') {
+    if (
+      message.type === 'color:match_start'
+      || message.type === 'color:round_start'
+      || message.type === 'color:practice'
+    ) {
       clearTimers();
       setPct(0);
       setBoostState('ready');
@@ -235,6 +243,8 @@ export const ColorClashController: VoidComponent<{
     if (message.type === 'color:round_end') {
       clearTimers();
       setBoostState('ready');
+      setOvertime(false);
+      setWatching(false);
       const scores = readScores(message.payload);
       if (scores !== null && props.slot >= 0 && props.slot < 8) {
         setScore(scores[props.slot] ?? 0);
@@ -244,6 +254,8 @@ export const ColorClashController: VoidComponent<{
     if (message.type === 'color:match_end') {
       clearTimers();
       setBoostState('ready');
+      setOvertime(false);
+      setWatching(false);
       const percents = readPercents(message.payload);
       if (percents !== null && props.slot >= 0 && props.slot < 8) {
         setPct(percents[props.slot] ?? 0);

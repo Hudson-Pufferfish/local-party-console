@@ -5,6 +5,7 @@ import {
   PHASE_COUNTDOWN,
   PHASE_MATCH_OVER,
   PHASE_OVERTIME,
+  PHASE_PRACTICE,
   PHASE_ROUND_ACTIVE,
   PHASE_ROUND_END,
 } from './constants.ts';
@@ -99,6 +100,13 @@ export function eventsFromHeaderDiff(
       scores: scoreList(next),
       matchOver: hasUniqueWinner(next, matchTarget),
       overtime: prevPhase === PHASE_OVERTIME,
+    }));
+  }
+
+  if (nextPhase === PHASE_PRACTICE && prevPhase !== PHASE_PRACTICE && prevTick > 0) {
+    events.push(envelope('color:practice', {
+      activeMask: Math.trunc(next[MASK] ?? 0),
+      scores: scoreList(next),
     }));
   }
 

@@ -123,10 +123,10 @@ test('reduceColorControl and ColorClashController reset post-mount HUD state and
     },
     2,
   );
-  expect(hud.watching).toBe(true);
-  expect(hud.overtime).toBe(true);
+  expect(hud.watching).toBe(false);
+  expect(hud.overtime).toBe(false);
   expect(formatColorReadout(hud.pct, hud.boostState, hud.overtime, hud.watching, hud.score)).toBe(
-    '4 PTS · 15.0% · WATCHING',
+    '4 PTS · 15.0% · READY',
   );
 
   hud = reduceColorControl(hud, { type: 'color:rematch', payload: { action: 'restart' } }, 2);
@@ -420,5 +420,96 @@ test('host color:boost for the player slot drives drain (3000ms), fill (5000ms),
   } finally {
     mounted.unmount();
     vi.useRealTimers();
+  }
+});
+
+test('color:round_end, color:match_end, and color:practice clear overtime/watching and sync practice activeMask', () => {
+  const stuck = {
+    pct: 22.5,
+    score: 2,
+    boostState: 'boosting' as const,
+    overtime: true,
+    watching: true,
+  };
+
+  expect(
+    reduceColorControl(stuck, { type: 'color:round_end', payload: { scores: [4, 2, 3, 0, 0, 0, 0, 0] } }, 2),
+  ).toEqual({
+    pct: 22.5,
+    score: 3,
+    boostState: 'ready',
+    overtime: false,
+    watching: false,
+  });
+
+  expect(
+    reduceColorControl(
+      stuck,
+      {
+        type: 'color:match_end',
+        payload: { percents: [40, 20, 30, 0, 0, 0, 0, 0], scores: [6, 2, 4, 0, 0, 0, 0, 0] },
+      },
+      2,
+    ),
+  ).toEqual({
+    pct: 30,
+    score: 4,
+    boostState: 'ready',
+    overtime: false,
+    watching: false,
+  });
+
+  // Active slot during practice clears overtime and watching, resets pct/boost, updates score.
+  expect(
+    reduceColorControl(
+      stuck,
+      { type: 'color:practice', payload: { activeMask: 0b00000111, scores: [4, 2, 3, 0, 0, 0, 0, 0] } },
+      2,
+    ),
+  ).toEqual({
+    pct: 0,
+    score: 3,
+    boostState: 'ready',
+    overtime: false,
+    watching: false,
+  });
+
+  // Parked slot excluded from activeMask during sudden-death practice shows WATCHING.
+  expect(
+    reduceColorControl(
+      { ...stuck, watching: false },
+      { type: 'color:practice', payload: { activeMask: 0b00000011, scores: [4, 4, 1, 0, 0, 0, 0, 0] } },
+      2,
+    ),
+  ).toEqual({
+    pct: 0,
+    score: 1,
+    boostState: 'ready',
+    overtime: false,
+    watching: true,
+  });
+
+  // Verify mounted controller updates DOM readout through round_end, practice, and match_end.
+  const mounted = mountColorController({ type: 'color:overtime', payload: { contenderMask: 0b011 } });
+  try {
+    const readout = () => mounted.container.querySelector('.color-readout')?.textContent;
+    expect(readout()).toBe('0.0% · WATCHING');
+
+    mounted.setControl({ type: 'color:round_end', payload: { scores: [4, 2, 3, 0, 0, 0, 0, 0] } });
+    expect(readout()).toBe('3 PTS · 0.0% · READY');
+
+    mounted.setControl({
+      type: 'color:practice',
+      payload: { activeMask: 0b00000011, scores: [4, 4, 1, 0, 0, 0, 0, 0] },
+    });
+    expect(readout()).toBe('1 PTS · 0.0% · WATCHING');
+
+    mounted.setControl({
+      type: 'color:match_end',
+      payload: { percents: [40, 30, 15, 0, 0, 0, 0, 0], scores: [6, 4, 1, 0, 0, 0, 0, 0] },
+    });
+    expect(readout()).toBe('1 PTS · 15.0% · READY');
+  } finally {
+    mounted.unmount();
   }
 });

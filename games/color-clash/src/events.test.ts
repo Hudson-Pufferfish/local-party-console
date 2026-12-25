@@ -124,6 +124,29 @@ test('color:round_end matchOver follows the locked matchTarget when a slot is wi
   expect((roundEnd?.payload as { matchOver: boolean }).matchOver).toBe(false);
 });
 
+test('eventsFromHeaderDiff emits color:practice with activeMask and scores on transition into PHASE_PRACTICE', () => {
+  const prev = new Float32Array(88);
+  const next = new Float32Array(88);
+  prev[TICK] = 400;
+  prev[PHASE] = PHASE_ROUND_END;
+  next[TICK] = 401;
+  next[PHASE] = PHASE_PRACTICE;
+  next[MASK] = 0b00000101;
+  next[PLAYER + 0 * STRIDE + SCORE] = 4;
+  next[PLAYER + 2 * STRIDE + SCORE] = 4;
+
+  const events = eventsFromHeaderDiff(prev, next);
+  const practice = events.find((e) => e.type === 'color:practice');
+  expect(practice?.payload).toEqual({
+    activeMask: 0b00000101,
+    scores: [4, 0, 4, 0, 0, 0, 0, 0],
+  });
+
+  // Initial match start (prevTick === 0) does not emit color:practice.
+  prev[TICK] = 0;
+  expect(eventsFromHeaderDiff(prev, next).some((e) => e.type === 'color:practice')).toBe(false);
+});
+
 test('buildColorStateEnvelope snapshots phase, percents, scores, activeMask, and contenderMask', () => {
   const state = new Float32Array(88);
   state[PHASE] = PHASE_OVERTIME;
