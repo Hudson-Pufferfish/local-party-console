@@ -550,7 +550,6 @@ export function createColorClashSimulation(): ColorClashSimulation {
 
   function enterRoundEnd(winnerSlot: number): void {
     state[WINNER] = winnerSlot;
-    state[GOLDEN] = -1;
     awardRoundPoints(winnerSlot);
     state[PHASE] = PHASE_ROUND_END;
     state[TIMER] = C.roundEnd;
