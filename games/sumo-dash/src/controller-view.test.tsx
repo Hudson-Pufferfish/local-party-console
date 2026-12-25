@@ -101,6 +101,13 @@ test('reduceSumoControl applies sumo:state and ignores invalid payload fields', 
     0,
   );
   expect(formatSumoReadout(hud.alive, hud.score)).toBe('ALIVE · 3 PTS');
+
+  hud = reduceSumoControl(
+    hud,
+    { type: 'sumo:round_start', payload: { aliveMask: 0b011, scores: [8, 8, 4, 0, 0, 0, 0, 0] } },
+    2,
+  );
+  expect(formatSumoReadout(hud.alive, hud.score)).toBe('OUT · 4 PTS');
 });
 
 test('SumoController and reduceSumoControl reset alive and score on post-mount sumo:rematch', () => {

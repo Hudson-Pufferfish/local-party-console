@@ -4,6 +4,7 @@ import { hasUniqueWinner } from './scoreboard';
 
 const TICK = 0;
 const PHASE = 1;
+const MASK = 5;
 const HIT = 6;
 const PLAYER = 8;
 const STRIDE = 10;
@@ -11,6 +12,7 @@ const FLAGS = 8;
 const SCORE = 9;
 const STUN = 7;
 const COUNTDOWN = 0;
+const ACTIVE = 1;
 const ROUND_END = 2;
 const SLOTS = 8;
 
@@ -34,16 +36,18 @@ export function eventsFromHeaderDiff(prev: Float32Array, next: Float32Array): En
   const nextPhase = next[PHASE] ?? 0;
   const alive = aliveCount(next);
 
-  for (let index = 0; index < SLOTS; index += 1) {
-    const wasAlive = ((prev[PLAYER + index * STRIDE + FLAGS] ?? 0) & 1) !== 0;
-    const isAlive = ((next[PLAYER + index * STRIDE + FLAGS] ?? 0) & 1) !== 0;
-    if (!wasAlive || isAlive) continue;
-    events.push(envelope('sumo:elimination', {
-      playerIndex: index,
-      knockedBy: null,
-      aliveCount: alive,
-    }));
-    events.push(envelope('sumo:haptic', { intensity: 'out' }));
+  if (prevPhase === ACTIVE) {
+    for (let index = 0; index < SLOTS; index += 1) {
+      const wasAlive = ((prev[PLAYER + index * STRIDE + FLAGS] ?? 0) & 1) !== 0;
+      const isAlive = ((next[PLAYER + index * STRIDE + FLAGS] ?? 0) & 1) !== 0;
+      if (!wasAlive || isAlive) continue;
+      events.push(envelope('sumo:elimination', {
+        playerIndex: index,
+        knockedBy: null,
+        aliveCount: alive,
+      }));
+      events.push(envelope('sumo:haptic', { intensity: 'out' }));
+    }
   }
 
   if (impactStarted(prev, next)) {
@@ -66,6 +70,7 @@ export function eventsFromHeaderDiff(prev: Float32Array, next: Float32Array): En
       roundNumber: scoreSum(next) + 1,
       countdownMs: 3000,
       scores: scoreList(next),
+      aliveMask: (next[MASK] ?? 0) | 0,
     }));
   }
 
