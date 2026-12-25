@@ -2,9 +2,24 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { encodeInto } from '@shared/engine/net/codec';
 import { CONTROLLER_REV } from '@shared/engine/net/sdp';
 import { SNAPSHOT_BYTES } from '@shared/platform/memory';
+import type { HostLoop } from './host-loop.ts';
 import { screenGames, type ScreenGameRuntime } from './register-games.ts';
 import { startSession } from './session.ts';
 import { resetTabLocksForTest } from './sim-lock.ts';
+
+const hostLoops: HostLoop[] = [];
+
+vi.mock('./host-loop.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./host-loop.ts')>();
+  return {
+    ...actual,
+    createHostLoop: (...args: Parameters<typeof actual.createHostLoop>) => {
+      const instance = actual.createHostLoop(...args);
+      hostLoops.push(instance);
+      return instance;
+    },
+  };
+});
 
 vi.mock('phaser', () => ({
   default: {
@@ -39,18 +54,32 @@ class MockChannel {
   close(): void {}
 }
 
+class MockDataChannel {
+  binaryType = 'arraybuffer';
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  closed = false;
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
 class MockPeerConnection extends EventTarget {
   iceGatheringState: RTCIceGatheringState = 'complete';
   signalingState: RTCSignalingState = 'stable';
   localDescription: RTCSessionDescriptionInit | null = null;
   onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null = null;
+  dc: MockDataChannel | null = null;
+  closed = false;
+
+  constructor() {
+    super();
+    peerConnections.push(this);
+  }
 
   createDataChannel(): RTCDataChannel {
-    return {
-      binaryType: 'arraybuffer',
-      onmessage: null,
-      close() {},
-    } as unknown as RTCDataChannel;
+    this.dc = new MockDataChannel();
+    return this.dc as unknown as RTCDataChannel;
   }
 
   async createOffer(): Promise<RTCSessionDescriptionInit> {
@@ -73,11 +102,14 @@ class MockPeerConnection extends EventTarget {
     this.signalingState = 'have-local-offer';
   }
 
-  close(): void {}
+  close(): void {
+    this.closed = true;
+  }
 }
 
 const sockets: MockSocket[] = [];
 const channels: MockChannel[] = [];
+const peerConnections: MockPeerConnection[] = [];
 
 function setupBrowserEnv(
   hostBody: Record<string, unknown>,
@@ -86,6 +118,8 @@ function setupBrowserEnv(
   const isPrimary = options.primary ?? true;
   sockets.length = 0;
   channels.length = 0;
+  peerConnections.length = 0;
+  hostLoops.length = 0;
   const memory = new Map<string, string>([['party-host-ABCD', 'host-secret']]);
   const win = Object.assign(new EventTarget(), {
     requestAnimationFrame: () => 1,
@@ -649,4 +683,83 @@ test('keeps existing renderer when secondary holistic mirror receives repeated g
   } finally {
     session.stop();
   }
+});
+
+test('stop() closes open WebRTC peers, detaches their handlers, and releases HostLoop', async () => {
+  setupBrowserEnv({
+    lanIp: '192.168.1.42',
+    port: 8443,
+  });
+
+  const session = startSession({
+    setRoomId() {},
+    setQrUrl() {},
+    setPlayers() {},
+    setPrimary() {},
+    setSdpWarning() {},
+    setStandby() {},
+    setMatch() {},
+    setMatchOver() {},
+    setScoreRows() {},
+    setBanner() {},
+    setNotice() {},
+    setSelectedId() {},
+    setBotLobby() {},
+  });
+
+  const socket = sockets[0];
+  if (socket === undefined) throw new Error('missing socket');
+  socket.dispatchEvent(new Event('open'));
+  await flushMicrotasks();
+
+  socket.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({
+      type: 'room:players',
+      payload: {
+        players: [
+          { index: 0, name: 'ADA', color: '#FF4D00', teamId: null, connected: true },
+          { index: 1, name: 'BEAU', color: '#00C853', teamId: null, connected: true },
+        ],
+      },
+    }),
+  }));
+  await flushMicrotasks();
+
+  session.selectGame('sumo-dash');
+  session.start();
+
+  await vi.waitFor(() => {
+    const started = socket.sent.some(
+      (raw) => raw.includes('"type":"room:phase"') && raw.includes('"phase":"match"'),
+    );
+    expect(started).toBe(true);
+  });
+
+  expect(peerConnections).toHaveLength(2);
+  const pc0 = peerConnections[0];
+  const dc0 = pc0?.dc;
+  const loop = hostLoops[0];
+  if (pc0 === undefined || dc0 === null || dc0 === undefined || loop === undefined) {
+    throw new Error('expected active peer connection, data channel, and host loop');
+  }
+  expect(pc0.closed).toBe(false);
+  expect(dc0.closed).toBe(false);
+  expect(pc0.onicecandidate).not.toBeNull();
+  expect(dc0.onmessage).not.toBeNull();
+  expect(loop.inMatch).toBe(true);
+
+  session.stop();
+
+  for (const pc of peerConnections) {
+    expect(pc.closed).toBe(true);
+    expect(pc.dc?.closed).toBe(true);
+    expect(pc.onicecandidate).toBeNull();
+    expect(pc.dc?.onmessage).toBeNull();
+  }
+  expect(loop.inMatch).toBe(false);
+  expect(loop.tick(20, performance.now())).toBe(0);
+  expect(session.readTelemetry(0)?.hz).toBe(0);
+
+  // Repeated stop() calls are idempotent.
+  expect(() => session.stop()).not.toThrow();
 });
