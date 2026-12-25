@@ -445,6 +445,14 @@ export function startSession(handlers: SessionHandlers): ScreenSession {
     const gameId = readGameId(payload);
     const local = gameId === null ? undefined : screenGames.get(gameId);
     if (local !== undefined && gameId !== null) {
+      if (selectedId !== gameId) {
+        destroyRenderer();
+        mirrorAux = null;
+        roundAdapter = null;
+        roundAdapterRuntime = null;
+        roundModel.reset();
+        if (mountedBotNames === null) botNames = ['', '', '', '', '', '', '', ''];
+      }
       selectedId = gameId;
       activeRuntime = screenGames.getLoaded(gameId) ?? null;
       handlers.setSelectedId(gameId);

@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { encodeInto } from '@shared/engine/net/codec';
 import { CONTROLLER_REV } from '@shared/engine/net/sdp';
+import { SNAPSHOT_BYTES } from '@shared/platform/memory';
+import { screenGames, type ScreenGameRuntime } from './register-games.ts';
 import { startSession } from './session.ts';
 import { resetTabLocksForTest } from './sim-lock.ts';
 
@@ -30,6 +32,9 @@ class MockSocket extends EventTarget {
 
 class MockChannel {
   onmessage: ((event: MessageEvent) => void) | null = null;
+  constructor(_name: string) {
+    channels.push(this);
+  }
   postMessage(): void {}
   close(): void {}
 }
@@ -72,9 +77,15 @@ class MockPeerConnection extends EventTarget {
 }
 
 const sockets: MockSocket[] = [];
+const channels: MockChannel[] = [];
 
-function setupBrowserEnv(hostBody: Record<string, unknown>): void {
+function setupBrowserEnv(
+  hostBody: Record<string, unknown>,
+  options: { primary?: boolean } = {},
+): void {
+  const isPrimary = options.primary ?? true;
   sockets.length = 0;
+  channels.length = 0;
   const memory = new Map<string, string>([['party-host-ABCD', 'host-secret']]);
   const win = Object.assign(new EventTarget(), {
     requestAnimationFrame: () => 1,
@@ -101,9 +112,14 @@ function setupBrowserEnv(hostBody: Record<string, unknown>): void {
     locks: {
       request: (
         _name: string,
-        _options: LockOptions,
+        lockOptions: LockOptions,
         cb: (lock: Lock | null) => Promise<void> | void,
-      ) => Promise.resolve(cb({ name: _name, mode: 'exclusive' } as Lock)),
+      ) => {
+        if (!isPrimary && lockOptions.ifAvailable === true) {
+          return Promise.resolve(cb(null));
+        }
+        return Promise.resolve(cb({ name: _name, mode: 'exclusive' } as Lock));
+      },
     },
   });
   vi.stubGlobal('WebSocket', MockSocket);
@@ -415,6 +431,221 @@ test('emits bomb:state when a player reconnects mid-match in a bomb-pass session
         scores: [0, 0, 0, 0, 0, 0, 0, 0],
       },
     });
+  } finally {
+    session.stop();
+  }
+});
+
+function createFakeCanvas(): HTMLCanvasElement {
+  return {
+    width: 800,
+    height: 800,
+    style: { width: '', height: '' },
+    getContext: () => ({
+      fillStyle: '',
+      fillRect() {},
+    }),
+  } as unknown as HTMLCanvasElement;
+}
+
+function createFakeScreenRuntime(): {
+  runtime: ScreenGameRuntime;
+  createRenderer: ReturnType<typeof vi.fn>;
+  draw: ReturnType<typeof vi.fn>;
+  destroy: ReturnType<typeof vi.fn>;
+  lastReadState: () => Float32Array | null;
+  lastReadAux: () => Uint8Array | null | undefined;
+} {
+  let stateReader: (() => Float32Array) | null = null;
+  let auxReader: (() => Uint8Array | null) | undefined;
+  const draw = vi.fn();
+  const destroy = vi.fn();
+  const createRenderer = vi.fn(
+    (
+      _canvas: HTMLCanvasElement,
+      readState: () => Float32Array,
+      readAux?: () => Uint8Array | null,
+    ) => {
+      stateReader = readState;
+      auxReader = readAux;
+      return { draw, destroy };
+    },
+  );
+  const runtime: ScreenGameRuntime = {
+    createSim: () => ({
+      state: new Float32Array(SNAPSHOT_BYTES / 4),
+      applyInput() {},
+      step() {},
+      startMatch() {},
+    }),
+    createRenderer,
+  };
+  return {
+    runtime,
+    createRenderer,
+    draw,
+    destroy,
+    lastReadState: () => stateReader?.() ?? null,
+    lastReadAux: () => auxReader?.(),
+  };
+}
+
+test('destroys stale renderer and resets mirrorAux when secondary holistic mirror switches games without game:unmount', async () => {
+  setupBrowserEnv({ lanIp: '192.168.1.42', port: 8443 }, { primary: false });
+
+  const sumo = createFakeScreenRuntime();
+  const bomb = createFakeScreenRuntime();
+  const loaded = new Map<string, ScreenGameRuntime>();
+  vi.spyOn(screenGames, 'getLoaded').mockImplementation((id) => loaded.get(id));
+  vi.spyOn(screenGames, 'load').mockImplementation(async (id) => {
+    const runtime = id === 'sumo-dash' ? sumo.runtime : bomb.runtime;
+    loaded.set(id, runtime);
+    return runtime;
+  });
+
+  let primaryFlag = true;
+  const session = startSession({
+    setRoomId() {},
+    setQrUrl() {},
+    setPlayers() {},
+    setPrimary(value) {
+      primaryFlag = value;
+    },
+    setSdpWarning() {},
+    setStandby() {},
+    setMatch() {},
+    setMatchOver() {},
+    setScoreRows() {},
+    setBanner() {},
+    setNotice() {},
+    setSelectedId() {},
+    setBotLobby() {},
+  });
+
+  try {
+    const socket = sockets[0];
+    const channel = channels[0];
+    if (socket === undefined || channel === undefined) throw new Error('missing socket or channel');
+    socket.dispatchEvent(new Event('open'));
+    await flushMicrotasks();
+    expect(primaryFlag).toBe(false);
+
+    const sumoManifest = screenGames.get('sumo-dash')?.manifest;
+    const bombManifest = screenGames.get('bomb-pass')?.manifest;
+    if (sumoManifest === undefined || bombManifest === undefined) throw new Error('missing manifests');
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'game:mount',
+        payload: { gameId: 'sumo-dash', manifest: sumoManifest, players: [] },
+      }),
+    }));
+    session.attachMatch(createFakeCanvas());
+    await flushMicrotasks();
+
+    const snap1 = new ArrayBuffer(SNAPSHOT_BYTES);
+    new Float32Array(snap1)[0] = 7;
+    const aux1 = new Uint8Array([9, 8, 7]).buffer;
+    channel.onmessage?.({ data: { epoch: 1, bytes: snap1, auxBytes: aux1 } } as MessageEvent);
+
+    expect(sumo.createRenderer).toHaveBeenCalledTimes(1);
+    expect(sumo.draw).toHaveBeenCalled();
+    expect(sumo.destroy).toHaveBeenCalledTimes(0);
+    expect(Array.from(sumo.lastReadAux() ?? [])).toEqual([9, 8, 7]);
+    const sumoDrawsBeforeSwitch = sumo.draw.mock.calls.length;
+
+    // Switch games directly via game:mount without an intervening game:unmount.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'game:mount',
+        payload: { gameId: 'bomb-pass', manifest: bombManifest, players: [] },
+      }),
+    }));
+    expect(sumo.destroy).toHaveBeenCalledTimes(1);
+    await flushMicrotasks();
+
+    // Even before a new snapshot arrives, bomb-pass mounts with cleared mirrorAux.
+    expect(bomb.createRenderer).toHaveBeenCalledTimes(1);
+    expect(bomb.lastReadAux()).toBeNull();
+    const bombDrawsBeforeSnap = bomb.draw.mock.calls.length;
+
+    const snap2 = new ArrayBuffer(SNAPSHOT_BYTES);
+    new Float32Array(snap2)[0] = 42;
+    channel.onmessage?.({ data: { epoch: 2, bytes: snap2 } } as MessageEvent);
+
+    expect(sumo.draw).toHaveBeenCalledTimes(sumoDrawsBeforeSwitch);
+    expect(bomb.createRenderer).toHaveBeenCalledTimes(1);
+    expect(bomb.draw.mock.calls.length).toBeGreaterThan(bombDrawsBeforeSnap);
+    expect(bomb.lastReadState()?.[0]).toBe(42);
+    expect(bomb.lastReadAux()).toBeNull();
+  } finally {
+    session.stop();
+  }
+});
+
+test('keeps existing renderer when secondary holistic mirror receives repeated game:mount for the same game', async () => {
+  setupBrowserEnv({ lanIp: '192.168.1.42', port: 8443 }, { primary: false });
+
+  const sumo = createFakeScreenRuntime();
+  vi.spyOn(screenGames, 'getLoaded').mockReturnValue(sumo.runtime);
+  vi.spyOn(screenGames, 'load').mockResolvedValue(sumo.runtime);
+
+  const session = startSession({
+    setRoomId() {},
+    setQrUrl() {},
+    setPlayers() {},
+    setPrimary() {},
+    setSdpWarning() {},
+    setStandby() {},
+    setMatch() {},
+    setMatchOver() {},
+    setScoreRows() {},
+    setBanner() {},
+    setNotice() {},
+    setSelectedId() {},
+    setBotLobby() {},
+  });
+
+  try {
+    const socket = sockets[0];
+    const channel = channels[0];
+    if (socket === undefined || channel === undefined) throw new Error('missing socket or channel');
+    socket.dispatchEvent(new Event('open'));
+    await flushMicrotasks();
+
+    const sumoManifest = screenGames.get('sumo-dash')?.manifest;
+    if (sumoManifest === undefined) throw new Error('missing sumo-dash manifest');
+
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'game:mount',
+        payload: { gameId: 'sumo-dash', manifest: sumoManifest, players: [] },
+      }),
+    }));
+    session.attachMatch(createFakeCanvas());
+    await flushMicrotasks();
+
+    const snap1 = new ArrayBuffer(SNAPSHOT_BYTES);
+    channel.onmessage?.({ data: { epoch: 1, bytes: snap1 } } as MessageEvent);
+    expect(sumo.createRenderer).toHaveBeenCalledTimes(1);
+    expect(sumo.destroy).toHaveBeenCalledTimes(0);
+    const drawsBeforeRematch = sumo.draw.mock.calls.length;
+
+    // Play Again sends a repeated game:mount for the same gameId.
+    socket.dispatchEvent(new MessageEvent('message', {
+      data: JSON.stringify({
+        type: 'game:mount',
+        payload: { gameId: 'sumo-dash', manifest: sumoManifest, players: [], botNames: [] },
+      }),
+    }));
+    await flushMicrotasks();
+
+    const snap2 = new ArrayBuffer(SNAPSHOT_BYTES);
+    channel.onmessage?.({ data: { epoch: 2, bytes: snap2 } } as MessageEvent);
+
+    expect(sumo.destroy).toHaveBeenCalledTimes(0);
+    expect(sumo.createRenderer).toHaveBeenCalledTimes(1);
+    expect(sumo.draw.mock.calls.length).toBeGreaterThan(drawsBeforeRematch);
   } finally {
     session.stop();
   }
