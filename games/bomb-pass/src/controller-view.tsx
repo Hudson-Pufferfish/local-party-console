@@ -64,11 +64,13 @@ export function reduceBombControl(
 
   if (message.type === 'bomb:round_start') {
     const scores = readScores(message.payload);
+    const mask = readNumberField(message.payload, 'aliveMask');
+    const alive = mask !== null ? (mask & (1 << slot)) !== 0 : true;
     return {
       holdingBomb: false,
       urgency: 'none',
       remainingMs: 0,
-      alive: true,
+      alive,
       score: scores !== null ? (scores[slot] ?? prev.score) : prev.score,
     };
   }

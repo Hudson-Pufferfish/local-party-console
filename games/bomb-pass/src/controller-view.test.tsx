@@ -204,3 +204,61 @@ test('reduceBombControl resets holding, elimination, and score on bomb:rematch',
   expect(hud).toEqual(createInitialBombHudState());
   expect(formatBombReadout(hud)).toBe('SAFE · 0 PTS');
 });
+
+test('reduceBombControl respects aliveMask on bomb:round_start and defaults alive to true when omitted', () => {
+  const outHud = { ...createInitialBombHudState(), alive: false, score: 2 };
+
+  // Parked slot excluded from aliveMask stays OUT with its score updated.
+  const parked = reduceBombControl(
+    outHud,
+    {
+      type: 'bomb:round_start',
+      payload: {
+        roundNumber: 3,
+        countdownMs: 3000,
+        scores: [0, 3, 4, 4, 0, 0, 0, 0],
+        suddenDeath: true,
+        aliveMask: 0b00001100,
+      },
+    },
+    1,
+  );
+  expect(parked.alive).toBe(false);
+  expect(parked.score).toBe(3);
+  expect(formatBombReadout(parked)).toBe('OUT · 3 PTS');
+
+  // Contender included in aliveMask is marked SAFE.
+  const contender = reduceBombControl(
+    outHud,
+    {
+      type: 'bomb:round_start',
+      payload: {
+        roundNumber: 3,
+        countdownMs: 3000,
+        scores: [0, 3, 4, 4, 0, 0, 0, 0],
+        suddenDeath: true,
+        aliveMask: 0b00001100,
+      },
+    },
+    2,
+  );
+  expect(contender.alive).toBe(true);
+  expect(formatBombReadout(contender)).toBe('SAFE · 4 PTS');
+
+  // Missing aliveMask defaults alive to true.
+  const legacy = reduceBombControl(
+    outHud,
+    {
+      type: 'bomb:round_start',
+      payload: {
+        roundNumber: 2,
+        countdownMs: 3000,
+        scores: [0, 2, 0, 0, 0, 0, 0, 0],
+        suddenDeath: false,
+      },
+    },
+    1,
+  );
+  expect(legacy.alive).toBe(true);
+  expect(formatBombReadout(legacy)).toBe('SAFE · 2 PTS');
+});
