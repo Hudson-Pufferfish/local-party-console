@@ -616,7 +616,7 @@ export function createSumoSimulation(): SumoSimulation {
           state[base + 5] = C.dashCooldown;
         }
       }
-      if (state[base + 6] <= 0) {
+      if (state[base + 6] <= 0 && state[base + 7] <= 0) {
         const speed = Math.hypot(vx, vy);
         if (speed > C.vMax) {
           const scale = C.vMax / speed;

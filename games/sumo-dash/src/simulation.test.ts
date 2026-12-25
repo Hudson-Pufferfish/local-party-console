@@ -1106,3 +1106,42 @@ test('sudden death excludes trailing players, repeats on simultaneous wipe, and 
     'HUDSON WINS',
   );
 });
+
+test('stunned victim retains dash-ram knockback speed above vMax and decelerates via friction', () => {
+  const sim = createSumoSimulation();
+  sim.startMatch([0, 1]);
+  reachActive(sim);
+
+  const rammer = slotBase(0);
+  const victim = slotBase(1);
+  sim.state[rammer] = -25;
+  sim.state[rammer + 1] = 0;
+  sim.state[rammer + 2] = SUMO_CONSTANTS.dashSpeed;
+  sim.state[rammer + 3] = 0;
+  sim.state[rammer + 6] = SUMO_CONSTANTS.dashActive;
+  sim.state[rammer + 7] = 0;
+
+  sim.state[victim] = 25;
+  sim.state[victim + 1] = 0;
+  sim.state[victim + 2] = 0;
+  sim.state[victim + 3] = 0;
+  sim.state[victim + 6] = 0;
+  sim.state[victim + 7] = 0;
+
+  sim.step(DT);
+  const speed1 = Math.hypot(sim.state[victim + 2] ?? 0, sim.state[victim + 3] ?? 0);
+  expect(sim.state[victim + 7]).toBeGreaterThan(0.2);
+  expect(speed1).toBeGreaterThan(1000);
+
+  sim.step(DT);
+  const speed2 = Math.hypot(sim.state[victim + 2] ?? 0, sim.state[victim + 3] ?? 0);
+  expect(sim.state[victim + 7]).toBeGreaterThan(0.2);
+  expect(speed2).toBeGreaterThan(SUMO_CONSTANTS.vMax * 2);
+  expect(speed2).toBeLessThan(speed1);
+
+  sim.step(DT);
+  const speed3 = Math.hypot(sim.state[victim + 2] ?? 0, sim.state[victim + 3] ?? 0);
+  expect(sim.state[victim + 7]).toBeGreaterThan(0.19);
+  expect(speed3).toBeGreaterThan(SUMO_CONSTANTS.vMax * 2);
+  expect(speed3).toBeLessThan(speed2);
+});
