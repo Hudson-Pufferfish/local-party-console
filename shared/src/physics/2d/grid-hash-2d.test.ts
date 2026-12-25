@@ -117,3 +117,28 @@ test('UniformGridHash queryRay traverses DDA cells for axis, diagonal, clipped, 
   expect(grid.queryRay(-600, -600, -500, -500, out)).toBe(0);
   expect(grid.queryRay(Number.NaN, 0, 100, 0, out)).toBe(0);
 });
+
+test('UniformGridHash queryRay visits corner-adjacent cells on anti-diagonal corner ties', () => {
+  const grid = new UniformGridHash({
+    minX: -400,
+    minY: -400,
+    width: 800,
+    height: 800,
+    cellSize: 40,
+    maxEntities: 16,
+  });
+
+  grid.insert(1, -40, 40, 0);
+  grid.insert(2, 0, 0, 0);
+  grid.insert(3, 40, -40, 0);
+
+  const out = new Int32Array(16);
+
+  const fwdCount = grid.queryRay(-100, 100, 100, -100, out);
+  const fwdHits = Array.from(out.subarray(0, fwdCount)).sort((a, b) => a - b);
+  expect(fwdHits).toEqual([1, 2, 3]);
+
+  const revCount = grid.queryRay(100, -100, -100, 100, out);
+  const revHits = Array.from(out.subarray(0, revCount)).sort((a, b) => a - b);
+  expect(revHits).toEqual([1, 2, 3]);
+});

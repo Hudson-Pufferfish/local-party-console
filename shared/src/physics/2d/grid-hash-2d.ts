@@ -353,11 +353,22 @@ export class UniformGridHash {
           break;
         }
       } else {
-        if (cx !== endCx && stepX !== 0) {
+        const moveX = cx !== endCx && stepX !== 0;
+        const moveY = cy !== endCy && stepY !== 0;
+        if (!moveX && !moveY) {
+          break;
+        }
+        if (moveX && moveY) {
+          count = this.collectCellBand(cx + stepX, cy, padCells, stamp, out, count, cap);
+          if (count >= cap) break;
+          count = this.collectCellBand(cx, cy + stepY, padCells, stamp, out, count, cap);
+          if (count >= cap) break;
+        }
+        if (moveX) {
           cx += stepX;
           tMaxX += tDeltaX;
         }
-        if (cy !== endCy && stepY !== 0) {
+        if (moveY) {
           cy += stepY;
           tMaxY += tDeltaY;
         }
